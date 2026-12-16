@@ -31,6 +31,8 @@ lighting and layer formats were **measured from the vanilla 2.1 sprites**, not g
   * **RGB-on-black glow** (`draw_as_glow`, additive, usually in `working_visualisations`);
   * a **greyscale mask** (`apply_runtime_tint`, tint alpha 0.5).
 * **Colour:** dark (mean value 0.26–0.38), warm (R > G > B), saturation 0.24–0.5, near-black crevices.
+* **Edges:** thin, bright glints on convex edges facing the sun. Vanilla's brightest 1 % of pixels
+  reach 0.89–0.93; the material library's edge highlights match that.
 
 ## Quick start
 

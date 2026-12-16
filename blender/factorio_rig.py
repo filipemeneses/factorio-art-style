@@ -67,7 +67,7 @@ DEFAULTS = {
     "world_strength": 0.55,
     "view_transform": "Standard",
     "look": "Medium High Contrast",
-    "exposure": -0.45,
+    "exposure": -0.2,
     "ground_color": [0.20, 0.17, 0.13],      # warm bounce light from dirt
     "contact_ao": True,
     "contact_ao_distance": 0.45,   # metres; how far the dark skirt reaches from the base
@@ -404,6 +404,21 @@ MATERIALS = {
     "FA_Rubber":          ("#1c1a18", "#2a2826", "#2a2826", 0.20, 0.05, 0.80, 0.0),
     "FA_Mask":            ("#a8a8a8", "#8f8a80", "#6b5a4a", 0.40, 0.10, 0.55, 0.0),
 }
+# Edge highlights. Vanilla's crisp, bright edge lines come from rounded edges catching the western
+# sun (plus Wube's paint-over). Every edge is rounded in shading by a Bevel normal, and convex edges
+# become a lighter, smoother, more specular worn metal. Tuned (with exposure -0.2) so the demo's
+# brightest pixels match vanilla buildings: p99 value ~0.90, ~2 % of pixels above 0.85.
+# Override per entity with an "edge_highlights" object in the entity config, then re-run the
+# `materials` command.
+EDGE_HIGHLIGHTS = {
+    "radius": 0.015,       # m of rounding; about 1 px at 64 px per tile, so edges stay crisp
+                           # and thin parts (hazard trims) keep their own colour
+    "amount": 1.0,         # how far convex edges move toward the highlight colour (0 = off)
+    "color": "#f4efe6",    # worn, polished metal
+    "roughness": 0.18,     # on the edge (faces keep their own)
+    "specular": 1.0,       # Specular IOR Level on the edge (faces use 0.35)
+    "metallic": 0.3,       # added on the edge
+}
 LAMPS = {
     "FA_Lamp_Green":  ("#2bff4a", 8.0),
     "FA_Lamp_Orange": ("#ff8a1c", 10.0),
@@ -412,7 +427,8 @@ LAMPS = {
 }
 
 
-def _weathered_material(name, paint, bare, rust, wear_amt, rust_amt, rough, metal):
+def _weathered_material(name, paint, bare, rust, wear_amt, rust_amt, rough, metal, edge=None):
+    eh = {**EDGE_HIGHLIGHTS, **(edge or {})}
     mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
     nt = node_tree_of(mat)
     nt.nodes.clear()
@@ -471,8 +487,8 @@ def _weathered_material(name, paint, bare, rust, wear_amt, rust_amt, rough, meta
 
     ao = node("ShaderNodeAmbientOcclusion", -1150, -350, samples=16)
     ao.inputs["Distance"].default_value = 0.5
-    bevel = node("ShaderNodeBevel", -1150, -600, samples=8)
-    bevel.inputs["Radius"].default_value = 0.025
+    bevel = node("ShaderNodeBevel", -1150, -600, samples=16)   # also the rounded shading normal
+    bevel.inputs["Radius"].default_value = eh["radius"]
     geo = node("ShaderNodeNewGeometry", -1150, -800)
     dot = node("ShaderNodeVectorMath", -950, -650, operation="DOT_PRODUCT")
     L.new(bevel.outputs["Normal"], dot.inputs[0])
@@ -512,6 +528,13 @@ def _weathered_material(name, paint, bare, rust, wear_amt, rust_amt, rough, meta
     speckle = map_range(noise_fine.outputs["Fac"], 0.3, 0.7, -800, 750, to_min=0.78, to_max=1.12)
     # grime multiplier: darken occluded areas (the deep Factorio crevices)
     grime = map_range(ao.outputs["AO"], 0.0, 1.0, -800, -500, to_min=0.12, to_max=1.0)
+    # edge highlight mask: rounded edges that are convex (short-range AO stays high there, while
+    # concave corners are occluded and keep their grime)
+    ao_short = node("ShaderNodeAmbientOcclusion", -1150, -1150, samples=16)
+    ao_short.inputs["Distance"].default_value = eh["radius"] * 2.5
+    convex = map_range(ao_short.outputs["AO"], 0.7, 0.95, -800, -1150)
+    edge_hi = math_node("MULTIPLY", math_node("MULTIPLY", edge, convex, -650, -1100), eh["amount"],
+                        -500, -1100, clamp=True)
 
     c1 = mix_rgb(wear, hex_lin(paint), hex_lin(bare), -150, -200)
     c2 = mix_rgb(rust_mask, c1, hex_lin(rust), 50, -100)
@@ -519,15 +542,22 @@ def _weathered_material(name, paint, bare, rust, wear_amt, rust_amt, rough, meta
     c2 = mul_rgb(c2, speckle, 300, 300)
     c2 = mul_rgb(c2, streak, 300, 600)
     c3 = mul_rgb(c2, grime, 300, -500)
+    c4 = mix_rgb(edge_hi, c3, hex_lin(eh["color"]), 420, -500)
 
-    bsdf = node("ShaderNodeBsdfPrincipled", 500, 0)
-    L.new(c3, bsdf.inputs["Base Color"])
+    def lerp(a, b, t, x, y):  # a + (b - a) * t, a may be a socket
+        return math_node("ADD", a, math_node("MULTIPLY", math_node("SUBTRACT", b, a, x - 150, y), t, x - 75, y),
+                         x, y, clamp=True)
+
+    bsdf = node("ShaderNodeBsdfPrincipled", 700, 0)
+    L.new(c4, bsdf.inputs["Base Color"])
+    L.new(bevel.outputs["Normal"], bsdf.inputs["Normal"])
     rough_n = math_node("ADD", rough, math_node("MULTIPLY", rust_mask, 0.25, 250, 150), 350, 200, clamp=True)
-    L.new(rough_n, bsdf.inputs["Roughness"])
+    L.new(lerp(rough_n, eh["roughness"], edge_hi, 520, 200), bsdf.inputs["Roughness"])
     metal_n = math_node("ADD", metal, math_node("MULTIPLY", wear, 0.6, 250, 300), 350, 350, clamp=True)
+    metal_n = math_node("ADD", metal_n, math_node("MULTIPLY", edge_hi, eh["metallic"], 400, 450), 520, 350, clamp=True)
     L.new(metal_n, bsdf.inputs["Metallic"])
-    bsdf.inputs["Specular IOR Level"].default_value = 0.35
-    out = node("ShaderNodeOutputMaterial", 800, 0)
+    L.new(lerp(0.35, eh["specular"], edge_hi, 520, 500), bsdf.inputs["Specular IOR Level"])
+    out = node("ShaderNodeOutputMaterial", 1000, 0)
     L.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
     mat.diffuse_color = (*hex_lin(paint), 1.0)        # viewport colour
     return mat
@@ -550,12 +580,13 @@ def _lamp_material(name, color, strength):
     return mat
 
 
-def create_material_library():
+def create_material_library(edge_highlights=None):
+    """(Re)build the FA_* materials. edge_highlights overrides keys of EDGE_HIGHLIGHTS."""
     made = []
     for name, (paint, bare, rust, wear, rust_amt, rough, metal) in MATERIALS.items():
-        made.append(_weathered_material(name, paint, bare, rust, wear, rust_amt, rough, metal))
+        made.append(_weathered_material(name, paint, bare, rust, wear, rust_amt, rough, metal, edge_highlights))
     bpy.data.materials["FA_Mask"]["fa_mask"] = True
-    made.append(_hazard_material())
+    made.append(_hazard_material(edge_highlights))
     for name, (color, strength) in LAMPS.items():
         made.append(_lamp_material(name, color, strength))
     for m in made:
@@ -564,9 +595,9 @@ def create_material_library():
     return made
 
 
-def _hazard_material():
+def _hazard_material(edge_highlights=None):
     """Yellow/black diagonal hazard stripes, grimed like the rest."""
-    base = _weathered_material("FA_Hazard", "#d9a520", "#8f8a80", "#5a3a24", 0.6, 0.3, 0.6, 0.0)
+    base = _weathered_material("FA_Hazard", "#d9a520", "#8f8a80", "#5a3a24", 0.6, 0.3, 0.6, 0.0, edge_highlights)
     nt = base.node_tree
     N, L = nt.nodes, nt.links
     coord = next(n for n in N if n.bl_idname == "ShaderNodeTexCoord")
@@ -1041,7 +1072,7 @@ def _cli(argv):
             cfg["samples"], cfg["supersample"] = 16, 1
 
     if a.cmd == "materials":
-        create_material_library()
+        create_material_library(cfg.get("edge_highlights"))
     elif a.cmd == "setup":
         setup_rig(bpy.context.scene, cfg)
     elif a.cmd == "render":

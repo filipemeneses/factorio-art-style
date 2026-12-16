@@ -69,7 +69,9 @@ It also creates an empty **`FA_Pivot`** at the origin. Parent your model to it i
 `materials` adds Cycles materials tuned to the vanilla palette. Paint colours from the measured
 clusters are combined with:
 * AO-driven cavity grime,
-* edge wear (Bevel-node edge detection),
+* **edge highlights**: every edge is rounded in shading by a 1.5 cm Bevel normal, and convex
+  edges become polished light metal that glints in the sun (concave corners keep their grime),
+* edge wear,
 * rust blotches,
 * dirt creeping up from the ground,
 * vertical rust streaks,
@@ -78,6 +80,17 @@ clusters are combined with:
 `FA_Paint_Cream/Blue/Green/RustRed`, `FA_Steel_Dark`, `FA_Iron_Rusty`, `FA_Copper`, `FA_Brass`,
 `FA_Concrete`, `FA_Rubber`, `FA_Hazard` (stripes), `FA_Mask`, `FA_Lamp_Green/Orange/Blue/Red`.
 Duplicate one and change the paint colour to make your own.
+
+Edge highlights are tuned so the demo's brightest pixels match vanilla. To change them for one
+entity, add an `edge_highlights` object to its config and re-run `materials` with that config:
+
+```json
+"edge_highlights": { "radius": 0.015, "amount": 1.0, "color": "#f4efe6",
+                     "roughness": 0.18, "specular": 1.0, "metallic": 0.3 }
+```
+
+`radius` is in metres: much above 0.02 the highlight swallows thin parts such as hazard trims.
+`amount` 0 turns highlights off.
 
 ---
 
@@ -130,7 +143,8 @@ in the anim pass, so anything in front of a moving part correctly hides it.
 | `target_offset` | `[0,0,0]` | nudge the camera target (metres) |
 | `sun_rotation_deg`, `sun_strength`, `sun_angle_deg`, `sun_color` | `[0,-40,3]`, `3.6`, `1.0`, warm white | lighting |
 | `world_color`, `world_strength` | cool grey, `0.55` | sky ambient |
-| `view_transform`, `look`, `exposure` | `Standard`, `Medium High Contrast`, `-0.45` | colour management. Calibrated so values land in vanilla's range. |
+| `view_transform`, `look`, `exposure` | `Standard`, `Medium High Contrast`, `-0.2` | colour management. Calibrated with the edge highlights so values match vanilla buildings. |
+| `edge_highlights` | see [Material library](#material-library) | used by the `materials` command, not by `render` |
 | `contact_ao`, `contact_ao_distance` | `true`, `0.45` m | dark skirt around the base |
 | `integration_distance` | `1.2` m | radius for the `integration` pass |
 | `main_emission` | `0` | emission multiplier in main passes (`0` = lamps off) |
@@ -270,8 +284,9 @@ taken after the entities are removed, so the ground texture doesn't skew the num
 * **Shadow darkness should equal vanilla's (0.50).** The engine sets it. A lighter value means your
   shadow sprite has partial alpha.
 * **Shadow reach grows with height.** It's measured east of the footprint, in tiles.
-* **Fine detail and the p99 highlights** are where hand-modelled vanilla usually still leads. The
-  demo scores 0.72× vanilla's detail and −0.08 highlights. Brightness and saturation are on par.
+* **Fine detail and the p99 highlights** are where a plain render usually falls behind. With
+  the material library's edge highlights, the demo scores 0.95× vanilla's detail and +0.03
+  highlights. Before them it scored 0.72× and −0.08.
 
 **It never touches your own game.**
 * **Separate profile:** Factorio runs with a throwaway profile (its own config, mods folder and

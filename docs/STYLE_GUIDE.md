@@ -95,15 +95,22 @@ Rig defaults: Sun rotation `(0°, -40°, 3°)` gives 50° elevation, light towar
 north. Colour management is Standard with "Medium High Contrast" and a slight negative exposure.
 Filmic and AgX render too flat and washed out compared with vanilla.
 
-**Calibrated values.** These were tuned on the demo machine until its opaque pixels landed in
-vanilla's measured ranges. The result was value p05 0.014, mean 0.27, p95 0.73, saturation 0.36,
-and R>G>B.
+**Calibrated values.** These were tuned on the demo machine, together with the edge highlights
+(§5), until its main sprite matched vanilla buildings' main sprites:
+
+| Opaque pixels of the main sprite | Value mean | p95 | p99 | Pixels above 0.85 |
+|---|---|---|---|---|
+| Vanilla (assembling machines 1/2, chemical plant, electric furnace, centrifuge) | 0.29–0.32 | 0.69–0.80 | 0.89–0.93 | 1.2–3.9 % |
+| Demo machine | 0.29 | 0.79 | 0.91 | 2.0 % |
+
+In-game beside assembling machine 2 (`tools/ingame_shot.py`), the demo now measures mean +0.01,
+p99 +0.03 and 0.95× its fine detail, with an identical shadow.
 
 | Setting | Value |
 |---|---|
 | Sun strength | 3.6, colour `(1.0, 0.96, 0.90)`, angle 1° |
 | Sky (world) | 0.55, colour `(0.78, 0.82, 0.90)` |
-| Exposure | −0.45 (Standard view, Medium High Contrast look) |
+| Exposure | −0.2 (Standard view, Medium High Contrast look) |
 | Ground | invisible, but blocks light from below and bounces warm `(0.20, 0.17, 0.13)` |
 | Contact AO | ground-only AO pass with a 0.45 m radius, merged under the body as a black skirt |
 
@@ -159,8 +166,11 @@ Rules that fall out of this:
 ### Materials & weathering
 * **Rusted, painted steel** is the default. Paint is worn through on edges and corners, and
   rust collects in cavities.
-* **Edge wear highlights.** Thin, bright, desaturated lines on convex edges help readability at
-  1 px. (The rig's materials use Cycles *Pointiness* or Bevel for this.)
+* **Edge highlights.** Thin (1–2 px), bright, desaturated glints on convex edges carry most of
+  vanilla's brightest pixels and make shapes read at 64 px/tile. They're brightest on edges facing
+  up and west, toward the sun. The rig rounds every edge in shading with a 1.5 cm Bevel normal, and
+  turns convex edges into polished light metal (`EDGE_HIGHLIGHTS` in `factorio_rig.py`). Without
+  it, the demo's p99 was 0.80 and only 0.5 % of its pixels were above 0.85.
 * **Cavity grime.** AO-driven darkening plus brown dirt in concave areas.
 * **Greebles.** Rivets, bolts, cables, small pipes, hatches and vents. Vanilla is *dense* with
   detail, but every detail reads as a clear light/dark shape at 64 px/tile.
