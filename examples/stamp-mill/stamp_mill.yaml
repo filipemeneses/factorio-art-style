@@ -5,6 +5,9 @@
 # motion), assembling machine 2 (paint, detail density).
 # Colour, as on assembling machine 2: blue walls and press frame for the second hue family; brass
 # gears and fan blades, a copper riser and red flywheels for the strong accents.
+# Form, as on vanilla's machines: a chamfered hall whose walls lean in, a lying tank on the roof,
+# pipes that bend and spill over the edges, and a rounded deck inside the footprint. Still boxier
+# than vanilla: the press gantry, the belt and the roof plane keep long straight lines.
 #
 #   python tools/kit.py look stamp_mill.yaml --blockout   # stage 1: grey blockout, motion check
 #   python tools/kit.py look stamp_mill.yaml              # stage 2: materials, quick still
@@ -24,15 +27,20 @@ render:
   samples: 96
 
 parts:
-  # low steel skid; the machine mass covers most of it, like vanilla's ground-hugging bases
-  - {id: deck, type: plinth, size: [4.85, 4.85], height: 0.1, plates: 0.8}
+  # low steel skid with rounded corners, a little inside the footprint so the machinery, not a
+  # square slab, makes the outline
+  - {id: deck, type: plinth, size: [4.5, 4.5], height: 0.1, corner: 0.7}
 
-  # machine hall over the back 60 % of the footprint
+  # machine hall over the back 60 % of the footprint: chamfered corners and walls leaning in, like
+  # vanilla's assembling machines, rather than a CAD box
   - id: hall
     type: housing
     on: deck.top
     at: [-0.55, 0.95]
     size: [3.75, 2.6, 1.7]
+    corner: 0.45
+    corner_style: chamfer
+    batter: 0.14
     roof_paint: "@light"
     mask: true
     greebles: 9
@@ -41,7 +49,16 @@ parts:
       - {face: south, at: [-1.55, 1.05], size: [0.45, 0.6]}
   - {id: stack, type: chimney, on: hall.top, at: [-1.35, 0.65], height: 2.5, radius: 0.28}
   - {id: roof-fan, type: fan, on: hall.top, at: [0.25, 0.35], radius: 0.52, turns: 0.5, blade_paint: brass}
-  - {id: roof-rail, type: railing, on: hall.top, at: [-0.2, -1.12], length: 3.0, posts: 6}
+  # a lying tank breaks up the roof; its pipe runs diagonally to the chamfered corner and spills
+  # over the edge down to the deck
+  - {id: roof-tank, type: tank, on: hall.top, at: [-0.85, -0.5], axis: x, radius: 0.27, height: 1.0, bands: 2}
+  - id: roof-drop
+    type: pipe
+    radius: 0.09
+    path:
+      - {at: roof-tank.west, offset: [0.05, 0, -0.05]}
+      - {at: hall.west, offset: [0.17, -1.075, 1.05]}
+      - {at: hall.west, offset: [0.17, -1.075, -0.8]}
   - {id: hall-ladder, type: ladder, on: hall.west, at: [0.75, 0.0], height: 1.7}
   - {id: status, type: lamp, on: hall.south, at: [1.65, 1.35], color: green}
 

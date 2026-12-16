@@ -117,12 +117,12 @@ disappears.
 
 | Type | Parameters (defaults) | Notes |
 |---|---|---|
-| `plinth` | `size` (footprint − 0.2), `height` 0.16, `paint` @deck, `trim` @trim, `bolts` true, `plates` 0 | Base slab. `plates: 0.8` lays a tread-plate deck of 0.8 m plates. |
-| `housing` | `size` [2, 2, 1.2], `paint` @paint, `frame` @frame, `roof_paint` @paint, `panels` riveted, `roof` lip, `louvres` [], `hatch`, `mask` false, `greebles` 0 | Machine body: corner posts, skirt, seams, rivets, roof plates. `panels`: riveted / true / false. `roof`: lip / flat / none. `louvres: [{face, at: [u, h], size: [w, h]}]`. `mask: true` adds runtime-tint panels. `greebles: N` scatters N roof details. |
-| `tank` | `radius` 0.7, `height` 1.6, `paint` @light, `bands` 3, `top` dome, `ladder` false | Vertical tank. `top`: dome / flat. |
-| `hopper` | `top` [1.4, 1.4], `bottom` [0.5, 0.5], `height` 0.9, `legs` 0.5, `paint` @frame, `load` @ore, `fill` 0.8, `chunks` 70, `heap` 0 | Open bin on legs. `legs: 0` gives a truck bed; `load: null` leaves it empty. `chunks`: rounded lumps per m² on the load. `heap: h` piles the load into a mound h m high. |
+| `plinth` | `size` (footprint − 0.2), `height` 0.16, `paint` @deck, `trim` @trim, `bolts` true, `plates` 0, `corner` 0.3 | Base slab with rounded corners. `plates: 0.8` lays a tread-plate deck of 0.8 m plates. Keep it a little inside the footprint so the machinery, not a square slab, makes the outline. |
+| `housing` | `size` [2, 2, 1.2], `paint` @paint, `frame` @frame, `roof_paint` @paint, `panels` riveted, `roof` lip, `louvres` [], `hatch`, `mask` false, `greebles` 0, `corner` 0.15, `corner_style` round, `batter` 0 | Machine body: skirt, seams, belt rail, rivets, roof plates. `corner` rounds the vertical corners (`corner_style: chamfer` cuts them at 45°, as on assembling machines; `corner: 0` gives a box with corner posts). `batter: m` leans the walls in by m at the top; parts mounted on a leaning wall move in and lean with it. `panels`: riveted / true / false. `roof`: lip / flat / none. `louvres: [{face, at: [u, h], size: [w, h]}]` (rounded vents). `mask: true` adds runtime-tint panels. `greebles: N` scatters N roof details at random angles. |
+| `tank` | `radius` 0.7, `height` 1.6, `paint` @light, `bands` 3, `top` dome, `ladder` false, `axis` z | Upright tank. `top`: dome / flat. `axis: x` or `y` lays it on two saddles (`height` is then its length), domed at both ends: vanilla lays tanks across roofs and beside bodies. |
+| `hopper` | `top` [1.4, 1.4], `bottom` [0.5, 0.5], `height` 0.9, `legs` 0.5, `paint` @frame, `load` @ore, `fill` 0.8, `chunks` 70, `heap` 0, `corner` 0.08 | Open bin on legs with rounded corners and a rolled rim. `legs: 0` gives a truck bed; `load: null` leaves it empty. `chunks`: rounded lumps per m² on the load. `heap: h` piles the load into a mound h m high. |
 | `chimney` | `radius` 0.22, `height` 2, `paint` @frame, `bands` 3, `cap` true, `glow` false | Its top is reported as a smoke point. |
-| `pipe` | `path`, `radius` 0.11, `paint` @frame, `flanges` true | Flanges at the ends, elbows at the corners. |
+| `pipe` | `path`, `radius` 0.11, `paint` @frame, `flanges` true, `bend` 2.5 × radius | Corners bend with radius `bend` (0 for mitred elbows); collars at the bends, flanges at the ends. Run pipes diagonally and over edges: they break the long straight lines. |
 | `port` | `side` south, `offset` 0, `length` 0.6, `height` 0.35, `radius` 0.13 | Pipe stub ending on the footprint edge, like vanilla pipe connections. Placed by `side`/`offset`, not `on`. |
 | `beam` | `from`, `to`, `size` 0.12 | Strut between two points. |
 | `cable` | `path`, `radius` 0.025, `paint` rubber | |
@@ -143,7 +143,7 @@ For shapes the library has no part for. They still get bevels and weathered mate
 
 | Type | Parameters (defaults) |
 |---|---|
-| `box` | `size` [1, 1, 0.5], `paint` @paint, `bevel` 0.02 |
+| `box` | `size` [1, 1, 0.5], `paint` @paint, `bevel` 0.02, `corner` 0, `batter` 0 (as for `housing`) |
 | `cylinder` | `radius` 0.3, `height` 0.6, `axis` z (x or y lies it down), `paint` @paint, `top_radius` (cone), `bands` 0, `rims` false, `bolts` 0, `top` flat, `band_paint` @metal |
 
 Round bodies read less boxy than housings and catch the sun the way vanilla's drums and turret
@@ -164,9 +164,9 @@ crusher head, a bin, a pump), not the whole building, and assemble them with kit
 
 | Type | Parameters (defaults) | Notes |
 |---|---|---|
-| `pedestal` | `radius` 0.75, `height` 0.45, `paint` @frame, `trim` @trim | Turret base. Give turret base parts `base: true`. |
+| `pedestal` | `radius` 0.75, `height` 0.45, `paint` @frame, `trim` @trim, `legs` 4, `gear_ring` true | Turret base: round footing, splayed legs to round feet and a toothed slewing ring, as vanilla's turrets stand. `legs: 0` gives an octagonal slab; `gear_ring: false` a plain ring. Give turret base parts `base: true`. |
 | `barrel` | `length` 1, `radius` 0.07, `jacket` 0.11, `muzzle` true | Points to the part's front: mount it on a north face to aim north. |
-| `wheel` | `radius` 0.32, `width` 0.24, `bolts` 6 | Stands on the ground, axle along x. |
+| `wheel` | `radius` 0.32, `width` 0.24, `bolts` 6 | Stands on the ground, axle along x. Staggered tread blocks. |
 
 ### Moving parts
 

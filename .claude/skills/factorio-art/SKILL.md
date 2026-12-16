@@ -61,6 +61,8 @@ Set `BLENDER_EXE` if Blender is not on PATH.
 | % strong colour low | Brass or copper parts the camera sees: an `ammo_belt` over a turret, brass rims (`band_paint: brass`), gears or fan blades (`paint: brass`, `blade_paint: brass`), copper pipes, red tail lamps and brass rams on a vehicle's tailgate. Not on north faces or behind tall parts. |
 | % cool colour low | An olive `green` or `blue` part of some size: an ammo drum, a motor, a panel, wall paint (`paint: blue`). Tiny parts and cupolas behind rims don't register. |
 | % cool colour high | Fewer green or blue parts, or keep the blue to walls that face east (in shade). |
+| % straight lines high | Boxes aligned to the grid. Housings and boxes: `corner_style: chamfer` with `corner: 0.3`+ and `batter: 0.1`+. Lay a tank across the roof (`tank` with `axis: x`). Run pipes diagonally and over edges (they bend by default). Drop railings and long conveyors; prefer round greebles. One part at a time rarely moves it: change the vocabulary of the whole model. |
+| % straight outline high | A slab or box makes the silhouette: shrink the `plinth` inside the footprint with a big `corner`, let pipes, tanks and wheels form the edges. Turrets: the default legged `pedestal`. |
 | warmth or chroma high | Drop hazard trim first (`trim: null`, no `@trim` boxes): it is the most saturated, busiest material. Then big rusty-iron areas (`frame: steel`), `render: {weathering: {rust_tones: 0.2, dust: 0.7}}`, fewer accent parts. |
 | fine detail low | `greebles: N` on roofs, `panels: riveted`, louvres, more small parts. |
 | fine detail high, noisy | Hazard stripes, then ore loads (`chunks` lower), tiny parts, `greebles` down. A loaded vehicle can stay above an empty peer: say so in the report. |

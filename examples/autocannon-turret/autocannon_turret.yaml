@@ -10,7 +10,9 @@
 # stripes made the sprite too busy next to the gun turret's plain base. Colour is concentrated as
 # on the gun turret: a plain dark-steel head, brass rims and a brass ammo belt over the dome for
 # the strong colour, an olive ammo drum for the second hue family. A rusty head with brass trim
-# was too colourful overall; a middle band added hard edges.
+# was too colourful overall; a middle band added hard edges. The pedestal stands on four splayed
+# legs under a toothed slewing ring, as vanilla's turrets do; an octagonal slab read as a CAD
+# footing. Its teeth draw bright edges of their own, so the packer's edge pass is lighter.
 name: fa-autocannon-turret
 title: Autocannon turret
 kind: turret
@@ -20,7 +22,7 @@ loop: 1
 palette: {paint: steel, light: cream, accent: red, frame: steel, metal: bare_steel}
 prototype: {copy: ammo-turret/gun-turret}
 render: {samples: 64}
-pack: {edges: 0.3}             # the brass rims already draw bright edges
+pack: {edges: 0.15}            # the brass rims and the slewing ring's teeth already draw bright edges
 
 parts:
   # pedestal: never rotates (base: true)

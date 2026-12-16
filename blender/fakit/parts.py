@@ -19,7 +19,7 @@ import zlib
 
 from mathutils import Vector
 
-from .geo import resolve_material, set_smooth
+from .geo import add_bevel, add_solidify, resolve_material, rrect, set_smooth
 
 
 def resolve(b, key):
@@ -29,14 +29,17 @@ def resolve(b, key):
 # Defaults per part type. The compiler merges these under the spec's own keys.
 # ---------------------------------------------------------------------------------------------
 DEFAULTS = {
-    "plinth":    {"size": None, "height": 0.16, "paint": "@deck", "trim": "@trim", "bolts": True, "plates": 0.0},
+    "plinth":    {"size": None, "height": 0.16, "paint": "@deck", "trim": "@trim", "bolts": True, "plates": 0.0,
+                  "corner": 0.3},
     "housing":   {"size": [2.0, 2.0, 1.2], "paint": "@paint", "frame": "@frame", "roof_paint": "@paint", "panels": "riveted",
-                  "roof": "lip", "louvres": [], "hatch": None, "mask": False, "greebles": 0},
-    "tank":      {"radius": 0.7, "height": 1.6, "paint": "@light", "bands": 3, "top": "dome", "ladder": False},
+                  "roof": "lip", "louvres": [], "hatch": None, "mask": False, "greebles": 0, "corner": 0.15,
+                  "corner_style": "round", "batter": 0.0},
+    "tank":      {"radius": 0.7, "height": 1.6, "paint": "@light", "bands": 3, "top": "dome", "ladder": False,
+                  "axis": "z"},
     "hopper":    {"top": [1.4, 1.4], "bottom": [0.5, 0.5], "height": 0.9, "legs": 0.5, "paint": "@frame",
-                  "load": "@ore", "fill": 0.8, "chunks": 70, "heap": 0.0},
+                  "load": "@ore", "fill": 0.8, "chunks": 70, "heap": 0.0, "corner": 0.08},
     "chimney":   {"radius": 0.22, "height": 2.0, "paint": "@frame", "bands": 3, "cap": True, "glow": False},
-    "pipe":      {"path": None, "radius": 0.11, "paint": "@frame", "flanges": True},
+    "pipe":      {"path": None, "radius": 0.11, "paint": "@frame", "flanges": True, "bend": None},
     "port":      {"side": "south", "offset": 0.0, "length": 0.6, "height": 0.35, "radius": 0.13,
                   "paint": "@metal"},
     "beam":      {"from": None, "to": None, "size": 0.12, "paint": "@metal"},
@@ -54,14 +57,14 @@ DEFAULTS = {
     "mesh":      {"file": None, "size": 1.0, "paint": "@metal", "fit": "height", "orient": [0, 0, 0],
                   "weld": 0.002, "smooth": 30.0},
     # generic blocks, for shapes the library has no part for
-    "box":       {"size": [1.0, 1.0, 0.5], "paint": "@paint", "bevel": 0.02},
+    "box":       {"size": [1.0, 1.0, 0.5], "paint": "@paint", "bevel": 0.02, "corner": 0.0, "batter": 0.0},
     "cylinder":  {"radius": 0.3, "height": 0.6, "axis": "z", "paint": "@paint", "top_radius": None,
                   "bands": 0, "rims": False, "bolts": 0, "top": "flat", "band_paint": "@metal"},
     "frustum":   {"top": [0.8, 0.8], "bottom": [1.0, 1.0], "height": 0.4, "paint": "@paint"},
     # turrets and vehicles
     "wheel":     {"radius": 0.32, "width": 0.24, "paint": "@metal", "bolts": 6},
     "barrel":    {"length": 1.0, "radius": 0.07, "jacket": 0.11, "paint": "@metal", "muzzle": True},
-    "pedestal":  {"radius": 0.75, "height": 0.45, "paint": "@frame", "trim": "@trim"},
+    "pedestal":  {"radius": 0.75, "height": 0.45, "paint": "@frame", "trim": "@trim", "legs": 4, "gear_ring": True},
     # moving parts -----------------------------------------------------------------------------
     "fan":       {"radius": 0.45, "blades": 6, "turns": 0.5, "paint": "@metal", "blade_paint": "@frame"},
     "flywheel":  {"radius": 0.7, "width": 0.16, "spokes": 6, "turns": 1, "paint": "@accent", "stand": True,
@@ -133,7 +136,8 @@ def ore_chunks(b, name, lo, hi, n, rng, mat="@ore", parent=None):
 def plinth(b, p):
     w, d = p["size"]
     h = p["height"]
-    b.frustum("slab", (w - 0.08, d - 0.08), (w, d), h, (0, 0, 0), p["paint"], bevel=0.02)
+    c = max(0.0, min(float(p["corner"]), w / 2 - 0.1, d / 2 - 0.1))
+    b.rbox("slab", (w, d, h), (0, 0, h / 2), p["paint"], corner=c, batter=0.04, bevel=0.02)
     if p["trim"]:
         # hazard strip along the south edge and short returns on east/west
         b.box("trim_s", (w - 0.3, 0.04, h * 0.55), (0, -d / 2 + 0.035, h * 0.45), p["trim"], bevel=0.006)
@@ -147,6 +151,10 @@ def plinth(b, p):
         pw, pd = (w - 0.3) / nx, (d - 0.3) / ny
         for i in range(nx):
             for j in range(ny):
+                cx, cy = -w / 2 + 0.15 + pw * (i + 0.5), -d / 2 + 0.15 + pd * (j + 0.5)
+                ox, oy = abs(cx) + pw / 2 - (w / 2 - c), abs(cy) + pd / 2 - (d / 2 - c)
+                if c and ox > 0 and oy > 0 and math.hypot(ox, oy) > c - 0.12:
+                    continue                        # this plate would cross the rounded corner
                 b.box(f"plate{i}_{j}", (pw - 0.04, pd - 0.04, 0.03),
                       (-w / 2 + 0.15 + pw * (i + 0.5), -d / 2 + 0.15 + pd * (j + 0.5), h + 0.015),
                       p["paint"], bevel=0.008)
@@ -154,93 +162,119 @@ def plinth(b, p):
     if p["bolts"]:
         for sx in (-1, 1):
             for sy in (-1, 1):
-                b.cyl(f"anchor{sx}{sy}", 0.06, 0.05, (sx * (w / 2 - 0.16), sy * (d / 2 - 0.16), h + 0.02),
+                k = 0.16 + c * 0.3
+                b.cyl(f"anchor{sx}{sy}", 0.06, 0.05, (sx * (w / 2 - k), sy * (d / 2 - k), h + 0.02),
                       "@metal", verts=6, bevel=0.0)
     return {"body": ((-w / 2 + 0.04, -d / 2 + 0.04, 0), (w / 2 - 0.04, d / 2 - 0.04, h))}
 
 
 def housing(b, p):
-    """A painted machine body: framed box with panel seams, rivets, roof lip, louvres, hatch."""
+    """A painted machine body: panel seams, rivets, roof lip, louvres, hatch. `corner` rounds the
+    vertical corners and `batter` leans the walls in (metres inset at the top): vanilla's bodies
+    are rounded and battered, not CAD boxes, and that breaks the long straight lines."""
     w, d, h = p["size"]
     paint, frame = p["paint"], p["frame"]
-    b.box("shell", (w, d, h), (0, 0, h / 2), paint, bevel=0.025)
-    # corner posts (frame) a bit proud of the shell
-    post = min(0.14, w * 0.08, d * 0.08)
-    for sx in (-1, 1):
-        for sy in (-1, 1):
-            b.box(f"post{sx}{sy}", (post, post, h + 0.04),
-                  (sx * (w / 2 - post * 0.35), sy * (d / 2 - post * 0.35), (h + 0.04) / 2), frame, bevel=0.012)
+    c = max(0.0, min(float(p["corner"]), w / 2 - 0.05, d / 2 - 0.05))
+    bt = max(0.0, min(float(p["batter"]), w / 4, d / 4))
+    tw, td = w - 2 * bt, d - 2 * bt                       # the top outline
+    kc = c * min(tw / w, td / d)                          # corner radius at the top
+    a = math.atan2(bt, h)                                 # wall lean
+
+    def inset(z):                                         # how far a wall has moved in at height z
+        return bt * min(1.0, max(0.0, z / h))
+    sg = 1 if p["corner_style"] == "chamfer" else 6       # chamfered corners, as on assembling machines
+
+    b.rbox("shell", (w, d, h), (0, 0, h / 2), paint, corner=c, batter=bt, bevel=0.025, seg=sg)
+    if c < 0.05 and bt == 0:
+        # corner posts (frame) a bit proud of the shell
+        post = min(0.14, w * 0.08, d * 0.08)
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                b.box(f"post{sx}{sy}", (post, post, h + 0.04),
+                      (sx * (w / 2 - post * 0.35), sy * (d / 2 - post * 0.35), (h + 0.04) / 2), frame, bevel=0.012)
     # base skirt and roof rail
-    b.box("skirt", (w + 0.06, d + 0.06, 0.12), (0, 0, 0.06), frame, bevel=0.015)
+    b.rbox("skirt", (w + 0.06, d + 0.06, 0.12), (0, 0, 0.06), frame, corner=c + 0.03 if c else 0, bevel=0.015,
+           seg=sg)
     if p["roof"] == "lip":
-        b.box("roof_rim", (w + 0.08, d + 0.08, 0.07), (0, 0, h + 0.035), frame, bevel=0.012)
-        b.frustum("roof", (w - 0.22, d - 0.22), (w - 0.02, d - 0.02), 0.1, (0, 0, h + 0.05), p["roof_paint"],
-                  bevel=0.012)
+        b.rbox("roof_rim", (tw + 0.08, td + 0.08, 0.07), (0, 0, h + 0.035), frame, corner=kc + 0.04 if c else 0,
+               bevel=0.012, seg=sg)
+        b.rbox("roof", (tw - 0.02, td - 0.02, 0.1), (0, 0, h + 0.1), p["roof_paint"], corner=kc, batter=0.1,
+               bevel=0.012, seg=sg)
         top = h + 0.15
     elif p["roof"] == "flat":
-        b.box("roof", (w + 0.06, d + 0.06, 0.06), (0, 0, h + 0.03), p["roof_paint"], bevel=0.012)
+        b.rbox("roof", (tw + 0.06, td + 0.06, 0.06), (0, 0, h + 0.03), p["roof_paint"],
+               corner=kc + 0.03 if c else 0, bevel=0.012, seg=sg)
         top = h + 0.06
     else:
         top = h
     # roof panel seams: raised strips that break the big lit plane into plates
     if p["panels"] and p["roof"] in ("lip", "flat"):
-        nx = max(1, round(w / 0.95))
+        nx = max(1, round(tw / 0.95))
         for i in range(1, nx):
-            x = -w / 2 + w * i / nx
-            b.box(f"roofseam_x{i}", (0.05, d - 0.3, 0.035), (x, 0, top + 0.012), frame, bevel=0.008)
-        ny = max(1, round(d / 1.1))
+            x = -tw / 2 + tw * i / nx
+            b.box(f"roofseam_x{i}", (0.05, td - 0.3, 0.035), (x, 0, top + 0.012), frame, bevel=0.008)
+        ny = max(1, round(td / 1.1))
         for j in range(1, ny):
-            y = -d / 2 + d * j / ny
-            b.box(f"roofseam_y{j}", (w - 0.3, 0.05, 0.035), (0, y, top + 0.012), frame, bevel=0.008)
-    # panel seams on the south and west faces (the two the camera and sun see best)
+            y = -td / 2 + td * j / ny
+            b.box(f"roofseam_y{j}", (tw - 0.3, 0.05, 0.035), (0, y, top + 0.012), frame, bevel=0.008)
+    # panel seams on the south and side faces (the ones the camera and sun see best)
     if p["panels"]:
+        zc = h / 2 + 0.02
         n = max(1, round(w / 0.9))
         for i in range(1, n):
             x = -w / 2 + w * i / n
-            b.box(f"seam_s{i}", (0.05, 0.03, h - 0.2), (x, -d / 2 - 0.012, h / 2 + 0.02), frame, bevel=0.008)
+            if abs(x) > w / 2 - c - 0.05:
+                continue
+            b.box(f"seam_s{i}", (0.05, 0.03, h - 0.2), (x, -d / 2 + inset(zc) - 0.012, zc), frame,
+                  rot=(-a, 0, 0), bevel=0.008)
         nd = max(1, round(d / 0.9))
         for i in range(1, nd):
             y = -d / 2 + d * i / nd
+            if abs(y) > d / 2 - c - 0.05:
+                continue
             for sx in (-1, 1):
                 b.box(f"seam_{'e' if sx > 0 else 'w'}{i}", (0.03, 0.05, h - 0.2),
-                      (sx * (w / 2 + 0.012), y, h / 2 + 0.02), frame, bevel=0.008)
-        # horizontal belt rail around the body
+                      (sx * (w / 2 - inset(zc) + 0.012), y, zc), frame, rot=(0, -sx * a, 0), bevel=0.008)
+        # belt rail round the body, following the rounded corners
         zr = h * 0.62
-        b.box("rail_s", (w + 0.02, 0.05, 0.07), (0, -d / 2 - 0.015, zr), frame, bevel=0.01)
-        b.box("rail_e", (0.05, d + 0.02, 0.07), (w / 2 + 0.015, 0, zr), frame, bevel=0.01)
-        b.box("rail_w", (0.05, d + 0.02, 0.07), (-w / 2 - 0.015, 0, zr), frame, bevel=0.01)
+        b.rbox("rail", (w - 2 * inset(zr) + 0.03, d - 2 * inset(zr) + 0.03, 0.07), (0, 0, zr), frame,
+               corner=c * (w - 2 * inset(zr)) / w + 0.015 if c else 0, bevel=0.01, seg=sg)
         if p["panels"] == "riveted":
-            rn = max(3, int(w / 0.22))
-            rivet_row(b, "rv_s_hi", (-w / 2 + 0.14, -d / 2 - 0.03, h - 0.1), (w / 2 - 0.14, -d / 2 - 0.03, h - 0.1),
-                      rn, "-y")
-            rivet_row(b, "rv_s_lo", (-w / 2 + 0.14, -d / 2 - 0.03, 0.2), (w / 2 - 0.14, -d / 2 - 0.03, 0.2),
-                      rn, "-y")
-            rivet_row(b, "rv_top_s", (-w / 2 + 0.14, -d / 2 + 0.06, top + 0.012),
-                      (w / 2 - 0.14, -d / 2 + 0.06, top + 0.012), rn, "+z")
+            span = w / 2 - max(c, 0.09) - 0.05
+            rn = max(3, int(2 * span / 0.22))
+            for nm, z in (("rv_s_hi", h - 0.1), ("rv_s_lo", 0.2)):
+                y = -d / 2 + inset(z) - 0.03
+                rivet_row(b, nm, (-span, y, z), (span, y, z), rn, "-y")
+            rivet_row(b, "rv_top_s", (-tw / 2 + 0.14, -td / 2 + 0.06, top + 0.012),
+                      (tw / 2 - 0.14, -td / 2 + 0.06, top + 0.012), max(3, int(tw / 0.22)), "+z")
     # louvres: list of {face, at:[u, v], size:[w, h]}
     for i, lv in enumerate(p["louvres"] or []):
-        _louvre_on_face(b, f"louvre{i}", p, lv)
+        _louvre_on_face(b, f"louvre{i}", p, lv, inset, a)
     if p["hatch"]:
         hw, hh = p["hatch"] if isinstance(p["hatch"], (list, tuple)) else (0.55, 0.8)
-        y = -d / 2 - 0.02
-        b.box("hatch", (hw, 0.04, hh), (w * 0.28, y, hh / 2 + 0.16), frame, bevel=0.012)
-        b.box("hatch_handle", (0.05, 0.05, 0.16), (w * 0.28 + hw / 2 - 0.1, y - 0.04, hh / 2 + 0.16), "@metal",
-              bevel=0.006)
+        zc = hh / 2 + 0.16
+        y = -d / 2 + inset(zc) - 0.02
+        b.rbox("hatch", (hw, 0.04, hh), (w * 0.28, y, zc), frame, corner=0.0, rot=(-a, 0, 0), bevel=0.012)
+        b.box("hatch_handle", (0.05, 0.05, 0.16), (w * 0.28 + hw / 2 - 0.1, y - 0.04, zc), "@metal",
+              rot=(-a, 0, 0), bevel=0.006)
         for z in (0.3, hh - 0.0):
-            b.box(f"hinge{z}", (0.05, 0.06, 0.09), (w * 0.28 - hw / 2, y - 0.02, z), "@metal", bevel=0.006)
+            b.box(f"hinge{z}", (0.05, 0.06, 0.09), (w * 0.28 - hw / 2, -d / 2 + inset(z) - 0.04, z), "@metal",
+                  rot=(-a, 0, 0), bevel=0.006)
     if p["mask"]:
         mw = min(w * 0.6, 1.4)
-        b.box("mask_band", (mw, 0.035, 0.22), (-w * 0.12, -d / 2 - 0.02, h * 0.8), "mask", bevel=0.008)
-        md = min(0.5, d * 0.22)
-        b.box("mask_band_top", (mw, md, 0.035), (-w * 0.12, -d / 2 + 0.05 + md / 2, top + 0.015), "mask",
+        zm = h * 0.8
+        b.box("mask_band", (mw, 0.035, 0.22), (-w * 0.12, -d / 2 + inset(zm) - 0.02, zm), "mask", rot=(-a, 0, 0),
               bevel=0.008)
+        md = min(0.5, td * 0.22)
+        b.box("mask_band_top", (min(mw, tw - 2 * kc), md, 0.035), (-w * 0.12, -td / 2 + 0.05 + md / 2, top + 0.015),
+              "mask", bevel=0.008)
     if p["greebles"]:
-        greeble_area(b, "gr", (-w / 2 + 0.25, -d / 2 + 0.25, top), (w / 2 - 0.25, d / 2 - 0.25, top),
+        greeble_area(b, "gr", (-tw / 2 + 0.25, -td / 2 + 0.25, top), (tw / 2 - 0.25, td / 2 - 0.25, top),
                      int(p["greebles"]), _rng(p))
-    return {"body": ((-w / 2, -d / 2, 0), (w / 2, d / 2, top))}
+    return {"body": ((-w / 2, -d / 2, 0), (w / 2, d / 2, top)), "batter": bt}
 
 
-def _louvre_on_face(b, name, p, lv):
+def _louvre_on_face(b, name, p, lv, inset=lambda z: 0.0, lean=0.0):
     w, d, h = p["size"]
     face = lv.get("face", "south")
     u, v = lv.get("at", [0, h / 2])
@@ -254,8 +288,9 @@ def _louvre_on_face(b, name, p, lv):
             b.box(f"{name}_slat{i}", (lw, lh / slats * 0.55, 0.04), (u, yy, h + 0.06), "@frame",
                   rot=(math.radians(35), 0, 0), bevel=0.004)
         return
-    # vertical faces: build as if on the south face, then map
+    # vertical faces: build as if on the south face, then map (moved in and leaning with the wall)
     def m(x, y_out, z):
+        y_out -= inset(z)
         if face == "south":
             return (x, -d / 2 - y_out, z)
         if face == "north":
@@ -264,31 +299,45 @@ def _louvre_on_face(b, name, p, lv):
             return (w / 2 + y_out, x, z)
         return (-w / 2 - y_out, -x, z)
     rz = {"south": 0, "north": math.pi, "east": math.pi / 2, "west": -math.pi / 2}[face]
-    b.box(name + "_frame", (lw + 0.08, 0.05, lh + 0.08), m(u, 0.0, v), "@metal", rot=(0, 0, rz), bevel=0.01)
-    b.box(name + "_back", (lw, 0.03, lh), m(u, -0.01, v), "rubber", rot=(0, 0, rz), bevel=0.0)
+    # a rounded frame, like vanilla's vents
+    rc = min(lw, lh) * 0.3
+    b.rbox(name + "_frame", (lw + 0.08, lh + 0.08, 0.05), m(u, 0.0, v), "@metal", corner=rc + 0.04,
+           rot=(math.pi / 2 - lean, 0, rz), bevel=0.01)
+    b.rbox(name + "_back", (lw, lh, 0.03), m(u, -0.01, v), "rubber", corner=rc, rot=(math.pi / 2 - lean, 0, rz),
+           bevel=0.0)
     for i in range(slats):
         zz = v - lh / 2 + lh * (i + 0.5) / slats
-        b.box(f"{name}_slat{i}", (lw, 0.03, lh / slats * 0.6), m(u, 0.03, zz), "@metal",
-              rot=(math.radians(-30), 0, rz), bevel=0.004)
+        t = abs(zz - v) / (lh / 2)                  # slats shorten towards the rounded ends
+        sw = lw - 2 * rc * (1 - math.sqrt(max(0.0, 1 - max(0.0, (t * lh / 2 - (lh / 2 - rc)) / rc) ** 2)))
+        b.box(f"{name}_slat{i}", (sw, 0.03, lh / slats * 0.6), m(u, 0.03, zz), "@metal",
+              rot=(math.radians(-30) - lean, 0, rz), bevel=0.004)
 
 
 def greeble_area(b, name, lo, hi, n, rng):
-    """Small boxes, junction boxes, pipe stubs and valves scattered on a horizontal surface."""
+    """Small boxes, junction boxes, drums, pipe stubs and valves scattered on a horizontal surface,
+    turned to random angles: vanilla's machinery jumble is not aligned to the grid."""
     for i in range(n):
         x = rng.uniform(lo[0], hi[0])
         y = rng.uniform(lo[1], hi[1])
         z = lo[2]
-        kind = rng.choice(["box", "box", "stub", "jbox", "valve"])
+        kind = rng.choice(["box", "drum", "stub", "jbox", "valve"])
+        yaw = rng.uniform(0, math.pi)
         if kind == "box":
             s = (rng.uniform(0.15, 0.35), rng.uniform(0.12, 0.3), rng.uniform(0.08, 0.2))
-            b.box(f"{name}{i}", s, (x, y, z + s[2] / 2), rng.choice(["@metal", "@frame"]), bevel=0.012)
+            b.rbox(f"{name}{i}", s, (x, y, z + s[2] / 2), rng.choice(["@metal", "@frame"]), corner=0.03,
+                   rot=(0, 0, yaw), bevel=0.012)
+        elif kind == "drum":
+            rr, ln = rng.uniform(0.05, 0.08), rng.uniform(0.14, 0.24)
+            b.aligned_cyl(f"{name}{i}", rr, ln, (x, y, z + rr), (math.cos(yaw), math.sin(yaw), 0),
+                          rng.choice(["@metal", "@light", "@frame"]), verts=20)
         elif kind == "stub":
             hh = rng.uniform(0.12, 0.3)
             b.cyl(f"{name}{i}", 0.06, hh, (x, y, z + hh / 2), "copper", verts=16)   # vanilla's brass/copper pipe cluster
             b.cyl(f"{name}{i}c", 0.085, 0.04, (x, y, z + hh), "@metal", verts=16)
         elif kind == "jbox":
-            b.box(f"{name}{i}", (0.2, 0.14, 0.18), (x, y, z + 0.09), "green", bevel=0.012)
-            b.box(f"{name}{i}l", (0.06, 0.03, 0.06), (x - 0.05, y - 0.075, z + 0.12), "lamp_green", bevel=0.0)
+            b.box(f"{name}{i}", (0.2, 0.14, 0.18), (x, y, z + 0.09), "green", rot=(0, 0, yaw * 0.3), bevel=0.012)
+            b.box(f"{name}{i}l", (0.06, 0.03, 0.06), (x - 0.05, y - 0.075, z + 0.12), "lamp_green",
+                  rot=(0, 0, yaw * 0.3), bevel=0.0)
         else:
             b.cyl(f"{name}{i}", 0.04, 0.16, (x, y, z + 0.08), "@metal", verts=12)
             b.torus(f"{name}{i}w", 0.08, 0.018, (x, y, z + 0.17), "@accent")
@@ -300,7 +349,44 @@ def greebles(b, p):
     return {"body": ((-aw / 2, -ad / 2, 0), (aw / 2, ad / 2, 0.2))}
 
 
+def _lying_tank(b, p):
+    """Tank on its side, along x or y (`height` is its length): domed ends, bands, two saddles and
+    a manway on top. Vanilla machines lay tanks across their roofs and beside their bodies."""
+    r, L, ax = p["radius"], p["height"], p["axis"]
+    zc = r + 0.12
+    along = (1, 0, 0) if ax == "x" else (0, 1, 0)
+
+    def at(t, z=zc):                                # point t metres along the axis
+        return (along[0] * t, along[1] * t, z)
+    b.aligned_cyl("shell", r, L, at(0), along, p["paint"], verts=48, bevel=0.01)
+    for s in (-1, 1):
+        b.aligned_cyl(f"end{s}", r * 0.97, r * 0.3, at(s * (L / 2 + r * 0.15)), along, p["paint"], verts=48,
+                      bevel=0.0)
+        o = b.objects[-1]
+        me = o.data                                 # taper the end cap into a shallow dome
+        for v in me.vertices:
+            if v.co.z * s > 0:
+                v.co.x *= 0.45
+                v.co.y *= 0.45
+        b.aligned_cyl(f"endring{s}", r + 0.02, 0.05, at(s * L / 2), along, "@metal", verts=48, bevel=0.006)
+    for i in range(p["bands"]):
+        t = -L / 2 + L * (i + 1) / (p["bands"] + 1)
+        b.aligned_cyl(f"band{i}", r + 0.022, 0.06, at(t), along, "@metal", verts=48, bevel=0.006)
+    for k, s in enumerate((-1, 1)):                 # saddles
+        t = s * L * 0.3
+        sw = (0.14, r * 1.6) if ax == "x" else (r * 1.6, 0.14)
+        b.rbox(f"saddle{k}", (sw[0], sw[1], zc), (along[0] * t, along[1] * t, zc / 2), "@frame", corner=0.03,
+               bevel=0.01)
+    b.cyl("manway", 0.14, 0.1, (0, 0, zc + r + 0.03), "@metal", verts=24)
+    bolt_ring(b, "manway_bolt", (0, 0, zc + r + 0.08), 0.1, 8, "z", r=0.014)
+    ext = L / 2 + r * 0.3
+    hx, hy = (ext, r) if ax == "x" else (r, ext)
+    return {"body": ((-hx, -hy, 0), (hx, hy, zc + r + 0.08))}
+
+
 def tank(b, p):
+    if p["axis"] in ("x", "y"):
+        return _lying_tank(b, p)
     r, h = p["radius"], p["height"]
     b.cyl("base_ring", r + 0.06, 0.1, (0, 0, 0.05), "@metal", verts=48)
     b.cyl("shell", r, h, (0, 0, h / 2 + 0.05), p["paint"], verts=48, bevel=0.01)
@@ -350,23 +436,25 @@ def hopper(b, p):
     tw, td = p["top"]
     bw, bd = p["bottom"]
     h, legs = p["height"], p["legs"]
-    b.frustum("bin", (tw, td), (bw, bd), h, (0, 0, legs), p["paint"], bevel=0.015, wall=0.04)
+    c = max(0.0, min(float(p["corner"]), bw / 2 - 0.02, bd / 2 - 0.02))
+    o = b.rbox("bin", (bw, bd, h), (0, 0, legs + h / 2), p["paint"], corner=c, top=(tw, td), open_top=True)
+    add_solidify(o, 0.04)
+    if not b.blockout:
+        add_bevel(o, 0.012)
     fill = p.get("fill", 0.8)                       # how full: 0 = empty, 1 = to the rim
     if p["load"] and fill > 0:
         zf = legs + h * fill
         k = fill                                    # walls taper: interpolate the size at that height
         fw, fd = bw + (tw - bw) * k - 0.1, bd + (td - bd) * k - 0.1
-        b.box("fill", (fw, fd, 0.04), (0, 0, zf - 0.02), p["load"], bevel=0.01)
+        b.rbox("fill", (fw, fd, 0.04), (0, 0, zf - 0.02), p["load"], corner=c * fw / bw, bevel=0.01)
         if p["heap"] > 0:                            # a mound of load above the fill line
             b.frustum("heap", (fw * 0.45, fd * 0.55), (fw, fd), p["heap"], (0, 0, zf), p["load"], bevel=0.0)
-    zr = legs + h                                   # rim: four bars round the open top
-    for sy in (-1, 1):
-        b.box(f"rim_{'n' if sy > 0 else 's'}", (tw + 0.12, 0.08, 0.08), (0, sy * (td / 2 + 0.01), zr), "@metal",
-              bevel=0.012)
-    for sx in (-1, 1):
-        b.box(f"rim_{'e' if sx > 0 else 'w'}", (0.08, td - 0.04, 0.08), (sx * (tw / 2 + 0.01), 0, zr), "@metal",
-              bevel=0.012)
-    b.box("throat", (bw + 0.08, bd + 0.08, 0.12), (0, 0, legs + 0.02), "@metal", bevel=0.01)
+    zr = legs + h                                   # rim: a rolled lip round the open top
+    kc = c * min(tw / bw, td / bd)
+    b.curve("rim", [(x, y, zr) for x, y in rrect(tw + 0.04, td + 0.04, kc + 0.02, 4)], 0.04, "@metal",
+            caps=False, cyclic=True)
+    b.rbox("throat", (bw + 0.08, bd + 0.08, 0.12), (0, 0, legs + 0.02), "@metal", corner=c + 0.04 if c else 0,
+           bevel=0.01)
     if legs > 0:
         for sx in (-1, 1):
             for sy in (-1, 1):
@@ -413,16 +501,50 @@ def chimney(b, p):
             "smoke": (0.0, 0.0, top)}
 
 
+def bend_path(pts, bend, seg=6):
+    """Round every corner of a polyline with an arc of radius `bend` (shrunk where the legs are
+    short). Returns the new points and, per corner, the two points where the arc starts and ends
+    with their directions (for collars)."""
+    out, joints = [pts[0]], []
+    for i in range(1, len(pts) - 1):
+        a, p, c = pts[i - 1], pts[i], pts[i + 1]
+        d1, d2 = (p - a), (c - p)
+        l1, l2 = d1.length, d2.length
+        if l1 < 1e-6 or l2 < 1e-6:
+            continue
+        d1, d2 = d1 / l1, d2 / l2
+        cosang = max(-1.0, min(1.0, d1.dot(d2)))
+        theta = math.acos(cosang)                    # turning angle
+        if theta < math.radians(5):
+            out.append(p)
+            continue
+        t = min(bend * math.tan(theta / 2), 0.45 * l1, 0.45 * l2)
+        t1, t2 = p - d1 * t, p + d2 * t
+        for k in range(seg + 1):                     # quadratic Bezier through the corner: close to an arc
+            s = k / seg
+            out.append(t1 * (1 - s) ** 2 + p * 2 * s * (1 - s) + t2 * s * s)
+        joints += [(t1, d1), (t2, d2)]
+    out.append(pts[-1])
+    return out, joints
+
+
 def pipe(b, p):
     """Pipe along `path`: list of [x, y, z] in the part's local frame (the compiler converts
-    entity coordinates). Flanges at both ends and at every corner."""
+    entity coordinates). Corners are bent with radius `bend` (default 2.5 x the pipe radius), as
+    vanilla's pipes curve rather than meet at mitred elbows; collars sit at each bend and flanges
+    at both ends."""
     pts = [Vector(v) for v in p["path"]]
     r = p["radius"]
-    b.curve("pipe", [tuple(v) for v in pts], r, p["paint"])
+    bend = p["bend"] if p["bend"] is not None else r * 2.5
+    path, joints = bend_path(pts, bend) if bend > 0 else (pts, [])
+    b.curve("pipe", [tuple(v) for v in path], r, p["paint"])
     if p["flanges"]:
+        for k, (v, d) in enumerate(joints):
+            b.aligned_cyl(f"collar{k}", r * 1.22, r * 0.7, tuple(v), tuple(d), "@metal", verts=20)
         for i, v in enumerate(pts):
             if 0 < i < len(pts) - 1:
-                b.cyl(f"elbow{i}", r * 1.2, r * 2.4, tuple(v), "@metal", axis="z", verts=20)
+                if bend <= 0:
+                    b.cyl(f"elbow{i}", r * 1.2, r * 2.4, tuple(v), "@metal", axis="z", verts=20)
                 continue
             nb = pts[1] if i == 0 else pts[-2]
             d = (nb - v).normalized()
@@ -824,8 +946,9 @@ def rocker(b, p):
 # ---------------------------------------------------------------------------------------------
 def box_part(b, p):
     w, d, h = p["size"]
-    b.box("box", (w, d, h), (0, 0, h / 2), p["paint"], bevel=p["bevel"])
-    return {"body": ((-w / 2, -d / 2, 0), (w / 2, d / 2, h))}
+    b.rbox("box", (w, d, h), (0, 0, h / 2), p["paint"], corner=float(p["corner"]), batter=float(p["batter"]),
+           bevel=p["bevel"])
+    return {"body": ((-w / 2, -d / 2, 0), (w / 2, d / 2, h)), "batter": float(p["batter"])}
 
 
 def cylinder_part(b, p):
@@ -984,10 +1107,11 @@ def wheel(b, p):
         b.cyl(f"hub{sx}", r * 0.24, 0.06, (sx * (w / 2 + 0.02), 0, r), "@metal", axis="x", verts=16)
         if p["bolts"]:
             bolt_ring(b, f"nut{sx}_", (sx * (w / 2 + 0.02), 0, r), r * 0.36, int(p["bolts"]), "x", r=0.018)
-    for k in range(12):                      # tread blocks
-        a = 2 * math.pi * k / 12
-        b.box(f"tread{k}", (w * 0.9, 0.05, 0.03), (0, math.cos(a) * r, r + math.sin(a) * r), "rubber",
-              rot=(a + math.pi / 2, 0, 0), bevel=0.0)
+    for k in range(14):                      # tread blocks, staggered left and right like a tyre's
+        for side in (-1, 1):
+            a = 2 * math.pi * (k + (0.5 if side > 0 else 0.0)) / 14
+            b.box(f"tread{k}{side}", (w * 0.44, 0.05, 0.03), (side * w * 0.24, math.cos(a) * r, r + math.sin(a) * r),
+                  "rubber", rot=(a + math.pi / 2, 0, 0), bevel=0.0)
     return {"body": ((-w / 2 - 0.05, -r, 0), (w / 2 + 0.05, r, 2 * r))}
 
 
@@ -1007,15 +1131,36 @@ def barrel(b, p):
 
 
 def pedestal(b, p):
-    """Turret pedestal: octagonal footing, bolted column, slewing ring on top."""
+    """Turret pedestal: round footing, splayed legs out to bolted feet (`legs`, 0 for an
+    octagonal slab instead), bolted column and a toothed slewing ring (`gear_ring`) on top.
+    Vanilla's turrets stand on legs and a geared ring, not a slab."""
     R, h = p["radius"], p["height"]
-    b.cyl("footing", R, 0.14, (0, 0, 0.07), "concrete", r2=R * 0.92, verts=8, bevel=0.015)
+    n = int(p["legs"])
+    if n:
+        b.cyl("footing", R * 0.84, 0.1, (0, 0, 0.05), "concrete", r2=R * 0.76, verts=32, bevel=0.015)
+        for k in range(n):
+            a = math.pi / 4 + 2 * math.pi * k / n
+            ca, sa = math.cos(a), math.sin(a)
+            ln = R * 0.62
+            b.rbox(f"leg{k}", (ln, 0.15, 0.13), (ca * R * 0.6, sa * R * 0.6, 0.1), p["paint"], corner=0.04,
+                   batter=0.02, rot=(0, math.radians(8), a), bevel=0.012)
+            # feet in the leg's paint: small bright discs and bolts read as pixel noise
+            b.cyl(f"foot{k}", 0.11, 0.06, (ca * R * 0.9, sa * R * 0.9, 0.03), p["paint"], r2=0.09, verts=16)
+    else:
+        b.cyl("footing", R, 0.14, (0, 0, 0.07), "concrete", r2=R * 0.92, verts=8, bevel=0.015)
+        bolt_ring(b, "foot_bolt", (0, 0, 0.17), R * 0.78, 8, "z", r=0.025)
     if p["trim"]:
-        b.cyl("trim", R * 0.93, 0.035, (0, 0, 0.155), p["trim"], verts=8, bevel=0.0)
-    b.cyl("column", R * 0.62, h - 0.14, (0, 0, 0.14 + (h - 0.14) / 2), p["paint"], r2=R * 0.55, verts=24)
-    bolt_ring(b, "foot_bolt", (0, 0, 0.17), R * 0.78, 8, "z", r=0.025)
-    b.cyl("ring", R * 0.62, 0.07, (0, 0, h), "@metal", verts=32)
-    bolt_ring(b, "ring_bolt", (0, 0, h + 0.035), R * 0.55, 12, "z", r=0.018)
+        b.cyl("trim", R * (0.6 if n else 0.93), 0.035, (0, 0, 0.135 if n else 0.155), p["trim"],
+              verts=32 if n else 8, bevel=0.0)
+    b.cyl("column", R * 0.62, h - 0.14, (0, 0, 0.14 + (h - 0.14) / 2), p["paint"], r2=R * 0.55, verts=32)
+    if p["gear_ring"]:
+        rr = R * 0.66
+        teeth = max(12, int(rr * 26))               # chunky teeth: 1 px teeth read as noise
+        o = b.gear("ring", teeth, 2 * rr / teeth, 0.1, (0, 0, h - 0.05), "@frame")
+        o.rotation_euler = (math.pi / 2, 0, 0)          # gears are built axis-Y; lay it flat
+    else:
+        b.cyl("ring", R * 0.62, 0.07, (0, 0, h), "@metal", verts=32)
+    bolt_ring(b, "ring_bolt", (0, 0, h + 0.035), R * 0.5, 12, "z", r=0.018)
     return {"body": ((-R, -R, 0), (R, R, h + 0.035))}
 
 

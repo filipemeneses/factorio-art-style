@@ -23,36 +23,38 @@ loop: 1
 palette: {paint: steel, light: cream, accent: red, frame: iron, metal: steel}
 prototype: {copy: car/car}
 render: {samples: 64}
-pack: {highlights: 1.2}        # its only bright parts are a small bare-steel roof and bumper
+pack: {highlights: 1.6}        # its only bright parts are a small bare-steel roof and bumper
 
 parts:
   - {id: wheel-fl, type: wheel, at: [-0.66, 0.78], radius: 0.3, width: 0.24}
   - {id: wheel-fr, type: wheel, at: [0.66, 0.78], radius: 0.3, width: 0.24}
   - {id: wheel-rl, type: wheel, at: [-0.66, -0.72], radius: 0.3, width: 0.24}
   - {id: wheel-rr, type: wheel, at: [0.66, -0.72], radius: 0.3, width: 0.24}
-  - {id: chassis, type: box, at: [0, 0.02], z: 0.22, size: [1.08, 2.3, 0.2], paint: "@metal", bevel: 0.03}
+  # rounded corners and a cab that narrows to the roof: vanilla's vehicles have no CAD boxes
+  - {id: chassis, type: box, at: [0, 0.02], z: 0.22, size: [1.08, 2.3, 0.2], paint: "@metal", bevel: 0.03,
+     corner: 0.1}
   - {id: fender-l, type: box, on: chassis.top, at: [-0.62, 0.78], z: -0.02, size: [0.3, 0.7, 0.16],
-     paint: "@paint"}
+     paint: "@paint", corner: 0.1, batter: 0.04}
   - {id: fender-r, type: box, on: chassis.top, at: [0.62, 0.78], z: -0.02, size: [0.3, 0.7, 0.16],
-     paint: "@paint"}
+     paint: "@paint", corner: 0.1, batter: 0.04}
 
   # cab at the front, windscreen facing north
   - {id: cab, type: housing, on: chassis.top, at: [0, 0.62], size: [1.0, 0.75, 0.58], panels: true,
-     roof: flat, roof_paint: bare_steel, greebles: 3, seed: 4, mask: true}
+     roof: flat, roof_paint: bare_steel, greebles: 3, seed: 9, mask: true, corner: 0.18, batter: 0.08}
   - {id: windscreen, type: box, on: cab.north, at: [0, 0.22], size: [0.8, 0.04, 0.26], paint: glass, bevel: 0.0}
   - {id: side-window-l, type: box, on: cab.west, at: [0.05, 0.25], size: [0.42, 0.03, 0.22], paint: glass,
      bevel: 0.0}
   - {id: side-window-r, type: box, on: cab.east, at: [-0.05, 0.25], size: [0.42, 0.03, 0.22], paint: glass,
      bevel: 0.0}
   - {id: bumper, type: box, on: chassis.north, at: [0, 0.0], size: [1.2, 0.12, 0.16], paint: bare_steel,
-     bevel: 0.02}
+     bevel: 0.02, corner: 0.05}
   - {id: lamp-l, type: lamp, on: cab.north, at: [-0.38, 0.04], color: orange, size: 0.1}
   - {id: lamp-r, type: lamp, on: cab.north, at: [0.38, 0.04], color: orange, size: 0.1}
   - {id: exhaust, type: chimney, on: chassis.top, at: [0.45, 0.12], height: 0.85, radius: 0.06, bands: 2}
 
   # ore bed at the back
   - {id: bed, type: hopper, on: chassis.top, at: [0, -0.5], top: [1.08, 1.12], bottom: [0.98, 1.02],
-     height: 0.42, legs: 0, paint: "@frame", chunks: 45}
+     height: 0.42, legs: 0, paint: "@frame", chunks: 45, corner: 0.14}
   # tailgate: brass tipping rams and red tail lamps, the small strong accents the camera sees
   # (the car's are its springs and hoses)
   - {id: ram-l, type: cylinder, on: bed.south, at: [-0.36, 0.02], radius: 0.045, height: 0.34, paint: brass}

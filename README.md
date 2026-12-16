@@ -16,17 +16,19 @@ LLM agent ([AGENTS.md](AGENTS.md)) as much as by a person.
 
 | Entity | Kind | In game, beside its vanilla peer | Scorecard |
 |---|---|---|---|
-| [Stamp mill](examples/stamp-mill/stamp_mill.yaml) | 5×5 building: crank press, gear train, flywheel, roof fan, ore belt | ![](examples/stamp-mill/ingame/day.png) | [14 / 15 in band](examples/stamp-mill/score/scorecard.md) |
-| [Autocannon turret](examples/autocannon-turret/autocannon_turret.yaml) | 2×2 turret, 64 directions over a still pedestal | ![](examples/autocannon-turret/ingame/day.png) | [14 / 15 in band](examples/autocannon-turret/score/scorecard.md) |
-| [Ore hauler](examples/ore-hauler/ore_hauler.yaml) | 2×3 vehicle, 64 directions | ![](examples/ore-hauler/ingame/day.png) | [13 / 15 in band](examples/ore-hauler/score/scorecard.md) |
+| [Stamp mill](examples/stamp-mill/stamp_mill.yaml) | 5×5 building: crank press, gear train, flywheel, roof fan, ore belt | ![](examples/stamp-mill/ingame/day.png) | [14 / 17 in band](examples/stamp-mill/score/scorecard.md) |
+| [Autocannon turret](examples/autocannon-turret/autocannon_turret.yaml) | 2×2 turret, 64 directions over a still pedestal | ![](examples/autocannon-turret/ingame/day.png) | [14 / 17 in band](examples/autocannon-turret/score/scorecard.md) |
+| [Ore hauler](examples/ore-hauler/ore_hauler.yaml) | 2×3 vehicle, 64 directions | ![](examples/ore-hauler/ingame/day.png) | [14 / 17 in band](examples/ore-hauler/score/scorecard.md) |
 
 Vanilla peers stand on the left in each shot (oil refinery, gun turret, car). "In band" counts
-the brightness, highlight, colour, detail, readability, palette and pixel-feel metrics that fall
-inside vanilla's range ([how it's scored](docs/WORKFLOW.md#score-and-iterate)). Light and colour
-match: like vanilla, each pairs a warm majority with a second hue family (blue paint, an olive
-ammo drum) and brass accents (gears, an ammo belt, tailgate rams). Colour grain is still a little
-short on all three, and the hauler's busy ore load is the other miss. The last Gemini blind test
-(before the pixel-feel and colour passes) told ours from vanilla every time.
+the brightness, highlight, colour, detail, readability, palette, pixel-feel and form metrics that
+fall inside vanilla's range ([how it's scored](docs/WORKFLOW.md#score-and-iterate)). Light and
+colour match: like vanilla, each pairs a warm majority with a second hue family (blue paint, an
+olive ammo drum) and brass accents (gears, an ammo belt, tailgate rams). Form is the open gap:
+the bodies are now rounded, chamfered and leaning, pipes bend and the turret stands on legs, but
+the mill and hauler still have 35–50 % more long straight lines than the boxiest vanilla peer. The
+shots above predate the form pass. The last Gemini blind test (before the pixel-feel, colour and
+form passes) told ours from vanilla every time.
 
 ## What's here
 

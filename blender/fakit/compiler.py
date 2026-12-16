@@ -180,6 +180,12 @@ class Compiler:
             return Matrix.Translation(loc) @ Matrix.Rotation(extra, 4, "Z"), "top"
         u, v = at[0], at[1]
         back = hi[1] + float(p.get("out", 0.0))          # local back face touches the wall
+        # battered (leaning) walls: move in to meet the wall at that height and lean with it
+        tilt = 0.0
+        if P.get("batter"):
+            ph = max(phi.z - plo.z, 1e-3)
+            back -= P["batter"] * min(1.0, max(0.0, (v + dz) / ph))
+            tilt = math.atan2(P["batter"], ph)
         if face == "south":
             loc = Vector((c.x + u, plo.y - back, plo.z + v + dz))
         elif face == "north":
@@ -188,7 +194,8 @@ class Compiler:
             loc = Vector((phi.x + back, c.y + u, plo.z + v + dz))
         else:
             loc = Vector((plo.x - back, c.y - u, plo.z + v + dz))
-        return Matrix.Translation(loc) @ Matrix.Rotation(FACE_ROT[face] + extra, 4, "Z"), face
+        return (Matrix.Translation(loc) @ Matrix.Rotation(FACE_ROT[face] + extra, 4, "Z")
+                @ Matrix.Rotation(-tilt, 4, "X")), face
 
     def port_placement(self, p):
         W, D = self.tiles
@@ -278,7 +285,8 @@ class Compiler:
         if in_base and motions:
             raise SpecError(f"part '{pid}': a turret base cannot move (only the head is animated)")
         self.parts[pid] = {"spec": p, "root": root, "lo": wlo, "hi": whi, "objects": b.objects,
-                           "motions": motions, "mount": mount, "base": in_base}
+                           "motions": motions, "mount": mount, "base": in_base,
+                           "batter": float(out.get("batter", 0.0))}
         self.motions += motions
         self.notes += [f"{pid}: {n}" for n in out.get("notes", [])]
         if mount == "north" and self.kind == "building":

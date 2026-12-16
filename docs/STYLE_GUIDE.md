@@ -256,6 +256,30 @@ Measured by `tools/score.py` on the main sprites, inside the silhouette:
   parts in contrasting materials) as much as texture.
 * **Hard steps where parts meet, no halos around them.**
 
+### Form (measured)
+Next to vanilla, a model built from boxes reads as a diagram of a machine. `tools/score.py`
+measures it as the share of edges (lightness steps over 8 L* between neighbouring pixels) that
+lie on horizontal or vertical runs of 10 px or more, and the share of the outline on straight
+runs (diagonals included):
+
+| | Buildings | Turrets (gun, laser) | Vehicles (car, tank) |
+|---|---|---|---|
+| % straight lines | 13–24 (electric furnace 26) | 15–18 | 19–25 |
+| % straight outline | 8–42 | 16–17 | 33–47 |
+
+Our first benchmarks measured 53 (stamp mill), 25 (turret) and 52 (hauler) on the first, with
+clay and painted renders alike: it is the geometry, not the texture. After the form pass they
+measure 42, 20 and 37. Removing any one part left it
+unchanged; the whole vocabulary was axis-aligned boxes. What vanilla does instead:
+
+* **Rounded and chamfered bodies, walls that lean in.** Assembling machines have chamfered
+  corners, the electric furnace a battered base, tanks and vents are rounded.
+* **Lying cylinders and curved pipes.** Tanks lie across roofs; pipes bend, run diagonally, wrap
+  round bodies and spill over the edges, so the outline is machinery, not a slab.
+* **A jumble at many angles.** Arms, chains and small parts are not aligned to the grid, and
+  parts overlap, cutting each other's edges short.
+* **Turrets on legs and a geared ring**, tyres with staggered tread.
+
 ### Readability
 * Strong silhouette at **zoom 0.5** (32 px/tile): squint-test your render.
 * Moving parts must be visible from the 45° camera. Fans and gears face up or south.

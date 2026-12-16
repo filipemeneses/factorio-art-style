@@ -13,6 +13,9 @@ against vanilla peers read from your own game install (never sent anywhere):
   strong / cool colour                       % of lit pixels with C* >= 25 (accents: brass, orange
                                              rust, red paint) and % coloured green-to-blue (paint,
                                              glass): vanilla pairs a warm majority with both
+  straight lines, straight outline           % of edges / outline on long straight runs: boxes,
+                                             seams and rails read as a diagram; vanilla's forms
+                                             are round, stacked and overlapping
   fine detail                                mean |Laplacian| of value: rivets, edges, grime
   shape contrast                             value spread at 16 px/tile: does it read zoomed out?
   mid detail                                 lightness detail 2-4 px across: parts, bolts, chips
@@ -92,6 +95,8 @@ TOL = {
     "hard_edges": (1.0, "% hard 1-px edges"),
     "strong_pct": (1.0, "% strong colour (accents)"),
     "cool_pct": (1.0, "% cool colour"),
+    "straight_pct": (3.0, "% straight lines"),
+    "outline_straight_pct": (5.0, "% straight outline"),
 }
 GEMINI = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 BG = (98, 82, 62)          # dirt-like backdrop for model-facing images
@@ -265,6 +270,59 @@ def composition(rgb):
     return {"strong_pct": float(strong.sum() / n * 100), "cool_pct": float(cool.sum() / n * 100)}
 
 
+def _runs(e, n):
+    """Pixels of boolean image e that lie in horizontal runs of at least n pixels."""
+    z = np.zeros((e.shape[0], 1), np.int8)
+    d = np.diff(np.concatenate([z, e.astype(np.int8), z], axis=1), axis=1)
+    rs, cs = np.nonzero(d == 1)
+    _, ce = np.nonzero(d == -1)
+    out = np.zeros(e.shape, bool)
+    for r, a, b in zip(rs, cs, ce):
+        if b - a >= n:
+            out[r, a:b] = True
+    return out
+
+
+def _diag_runs(e, n):
+    """Pixels of e in runs of at least n along either diagonal."""
+    H, W = e.shape
+    out = np.zeros(e.shape, bool)
+    for flip in (False, True):
+        a = e[:, ::-1] if flip else e
+        o = np.zeros(e.shape, bool)
+        for k in range(-H + 1, W):
+            d = np.diagonal(a, k)
+            if d.sum() < n:
+                continue
+            m = _runs(d[None, :], n)[0]
+            idx = np.nonzero(m)[0]
+            o[idx + max(0, -k), idx + max(0, k)] = True
+        out |= o[:, ::-1] if flip else o
+    return out
+
+
+def form(rgb, op, min_len=10, step=8.0):
+    """How box-like the drawing is. straight_pct: share of lightness steps (> `step` L*) between
+    neighbouring pixels that lie on horizontal or vertical runs of `min_len` px or more (box edges,
+    seams, rails and frames in this camera). outline_straight_pct: share of the outline on straight
+    runs, diagonals included. Vanilla's round, stacked forms keep both low."""
+    from spritesheet import lab
+    inner = _erode(op, 2)
+    if inner.sum() < 50:
+        return {"straight_pct": 0.0, "outline_straight_pct": 0.0}
+    L = lab(rgb.astype(np.float64))[..., 0]
+    eh = np.zeros(op.shape, bool)
+    ev = np.zeros(op.shape, bool)
+    eh[:-1] = (np.abs(L[1:] - L[:-1]) > step) & inner[:-1] & inner[1:]
+    ev[:, :-1] = (np.abs(L[:, 1:] - L[:, :-1]) > step) & inner[:, :-1] & inner[:, 1:]
+    edges = eh | ev
+    straight = _runs(eh, min_len) | _runs(ev.T, min_len).T
+    rim = op & ~_erode(op, 1)
+    rim_straight = _runs(rim, min_len) | _runs(rim.T, min_len).T | _diag_runs(rim, min_len)
+    return {"straight_pct": float(straight.sum() / max(edges.sum(), 1) * 100),
+            "outline_straight_pct": float(rim_straight.sum() / max(rim.sum(), 1) * 100)}
+
+
 def metrics(im):
     from spritesheet import chroma
     a = np.asarray(im.convert("RGBA"), dtype=np.float32) / 255.0
@@ -289,6 +347,7 @@ def metrics(im):
         "shape_contrast": float(sv.std()) if sv.size else 0.0,
         **pixel_feel(rgb, op),
         **composition(rgb[a[..., 3] > 0.95]),
+        **form(rgb, op),
         "pixels": int(op.sum()),
         "_palette": palette((rgb[op] * 255).astype(np.float64)),
     }

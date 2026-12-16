@@ -100,6 +100,45 @@ def mesh_frustum(name, top, bottom, h, open_top=False):
     return _mesh(name, bm)
 
 
+def rrect(w, d, r, seg=6):
+    """Outline of a w x d rectangle with corners rounded to radius r, counter-clockwise."""
+    r = max(0.0, min(r, w / 2 - 1e-4, d / 2 - 1e-4))
+    if r <= 1e-4:
+        return [(-w / 2, -d / 2), (w / 2, -d / 2), (w / 2, d / 2), (-w / 2, d / 2)]
+    pts = []
+    for cx, cy, a0 in ((w / 2 - r, -d / 2 + r, -90), (w / 2 - r, d / 2 - r, 0), (-w / 2 + r, d / 2 - r, 90),
+                       (-w / 2 + r, -d / 2 + r, 180)):
+        for i in range(seg + 1):
+            a = math.radians(a0 + 90 * i / seg)
+            pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+    return pts
+
+
+def mesh_rbox(name, bottom, top, h, r, seg=6, open_top=False):
+    """Box with rounded vertical corners (radius r at the bottom) whose sides may lean in: the
+    bottom outline is bottom=(w, d), the top outline top=(w, d), z from -h/2 to h/2. Vanilla's
+    machine bodies are rounded and battered rather than CAD boxes; the corner arcs shade smoothly
+    and the rims stay sharp enough for the bevel."""
+    bw, bd = bottom
+    tw, td = top
+    k = min(tw / bw, td / bd)
+    lo = rrect(bw, bd, r, seg)
+    hi = rrect(tw, td, r * k, seg)
+    bm = bmesh.new()
+    vb = [bm.verts.new((x, y, -h / 2)) for x, y in lo]
+    vt = [bm.verts.new((x, y, h / 2)) for x, y in hi]
+    n = len(vb)
+    for i in range(n):
+        j = (i + 1) % n
+        bm.faces.new((vb[i], vb[j], vt[j], vt[i]))
+    bm.faces.new(list(reversed(vb)))
+    if not open_top:
+        bm.faces.new(vt)
+    me = _mesh(name, bm)
+    set_smooth(me, 30.0)
+    return me
+
+
 def mesh_lump(name, size, seed, rough=0.28):
     """Irregular rock (ore, coal, stone): an icosphere with every vertex pushed in or out and the
     underside flattened, so it sits in a pile. Faceted enough to catch light like vanilla ore,
@@ -234,6 +273,17 @@ class Builder:
     def box(self, name, size, loc=(0, 0, 0), mat="@metal", rot=(0, 0, 0), bevel=0.012, parent=None):
         return self.add(name, mesh_box(name, *size), mat, loc, rot, parent, bevel)
 
+    def rbox(self, name, size, loc=(0, 0, 0), mat="@metal", corner=0.1, batter=0.0, rot=(0, 0, 0), bevel=0.012,
+             parent=None, open_top=False, top=None, seg=6):
+        """Box centred at loc with rounded vertical corners (seg=1: chamfered); batter insets the
+        top on every side (or give the top outline as top=(w, d))."""
+        w, d, h = size
+        if corner <= 1e-4 and batter == 0 and top is None and not open_top:
+            return self.box(name, size, loc, mat, rot, bevel, parent)
+        top = top or (max(0.02, w - 2 * batter), max(0.02, d - 2 * batter))
+        me = mesh_rbox(name, (w, d), top, h, corner, seg=seg, open_top=open_top)
+        return self.add(name, me, mat, loc, rot, parent, 0.0 if open_top else bevel)
+
     def cyl(self, name, r, h, loc=(0, 0, 0), mat="@metal", axis="z", verts=32, bevel=0.006,
             caps=True, r2=None, parent=None, smooth=True):
         me = mesh_cyl(name, r, r if r2 is None else r2, h, verts, caps)
@@ -272,13 +322,14 @@ class Builder:
     def gear(self, name, teeth, module, thick, loc=(0, 0, 0), mat="@frame", parent=None):
         return self.add(name, mesh_gear(name, teeth, module, thick), mat, loc, (0, 0, 0), parent, 0.004)
 
-    def curve(self, name, points, radius, mat="@frame", parent=None, caps=True):
+    def curve(self, name, points, radius, mat="@frame", parent=None, caps=True, cyclic=False):
         cu = bpy.data.curves.new(name, "CURVE")
         cu.dimensions = "3D"
         cu.bevel_depth = radius
         cu.bevel_resolution = 4
         cu.use_fill_caps = caps
         sp = cu.splines.new("POLY")
+        sp.use_cyclic_u = cyclic
         sp.points.add(len(points) - 1)
         for p, co in zip(sp.points, points):
             p.co = (*co, 1.0)

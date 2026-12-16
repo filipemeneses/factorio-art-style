@@ -398,10 +398,13 @@ the game will draw and measures them against vanilla peers read from your instal
 | hard 1 px edges | outlines and over-sharpening |
 | % strong colour (C* ≥ 25) | no accents: brass, copper, orange rust, red paint |
 | % cool colour (olive to blue) | one warm hue, no second colour family |
+| % straight lines, % straight outline | a CAD look: boxes, seams and slabs aligned to the grid |
 | palette distance (CIELAB) | colours vanilla doesn't use |
 
-The last four are the "pixel feel" metrics ([STYLE_GUIDE.md](STYLE_GUIDE.md#pixel-feel-measured)):
-they catch a render that matches vanilla's light and palette but still looks different up close.
+Mid detail to hard edges are the "pixel feel" metrics
+([STYLE_GUIDE.md](STYLE_GUIDE.md#pixel-feel-measured)): they catch a render that matches vanilla's
+light and palette but still looks different up close. The straight-line metrics measure form
+([STYLE_GUIDE.md](STYLE_GUIDE.md#form-measured)).
 
 Each metric passes when it is inside the peers' range plus a tolerance. Default peers:
 assembling machine 2, chemical plant, centrifuge, oil refinery and steam engine for buildings;
@@ -417,8 +420,10 @@ metric are in the skill
   indistinguishable. This sends a screenshot that includes the vanilla sprite, so it is opt-in.
 
 Benchmark history for the 5×5 stamp mill. Until the pixel-feel pass the card had 9 metrics; that
-pass made it 13 and the colour pass 15 (strong and cool colour). Scores are on the card of their
-time; the version before the colour pass scores 11 / 15.
+pass made it 13, the colour pass 15 (strong and cool colour) and the form pass 17 (straight lines,
+straight outline). Scores are on the card of their time; the version before the colour pass
+scores 11 / 15, and the versions before the form pass score 14 / 17 (mill, turret) and 13 / 17
+(hauler).
 
 | Version | Metrics in band | In-game vs oil refinery (mean / p99) | Critique | Blind test |
 |---|---|---|---|---|
@@ -428,6 +433,7 @@ time; the version before the colour pass scores 11 / 15.
 | same, pixel-feel pass (weathering with hue, contrast masks, no 1 px sharpen) | **12 / 13** (colour grain) | −0.02 / +0.04 | | |
 | same, scored with chroma instead of HSV saturation; rust tones 0.7 | **11 / 13** (chroma 8.16, just under 8.19; colour grain) | −0.02 / +0.04 | | |
 | colour pass: bluer paint, oranger rust, brass gears and fan blades, copper riser | **14 / 15** (colour grain 3.65, band from 3.81) | −0.01 / +0.05 | | |
+| form pass: chamfered, leaning hall, lying roof tank, pipe over the corner, rounded deck inside the footprint | **14 / 17** (colour grain; straight lines 41.7 and outline 64.5, from 52.9 and 80.8) | not shot | | |
 
 The turret and the vehicle. Rows marked * were scored against one peer, drawn head only (the gun
 turret, the car), so their bands were narrower; the rest use gun turret + laser turret and
@@ -447,6 +453,8 @@ car + tank.
 | hauler, chroma scoring, rusty-iron frame again, rust tones 0.7 | **10 / 13** (fine / coarse, colour grain, hard edges) | +0.01 / −0.02 | | |
 | turret, colour pass: steel head, brass rims, brass ammo belt, olive ammo drum, `pack: {edges: 0.3}` | **14 / 15** (colour grain 3.80, band from 4.02) | −0.04 / −0.03 | | |
 | hauler, colour pass: brass rams and red tail lamps on the tailgate | **13 / 15** (fine / coarse: the ore load; colour grain 2.69, band from 2.84) | +0.01 / −0.02 | | |
+| turret, form pass: legged pedestal with a toothed slewing ring, `pack: {edges: 0.15}` | **14 / 17** (straight lines now in band; fine / coarse 0.84, colour grain 4.00, outline 27.8) | not shot | | |
+| hauler, form pass: rounded chassis, fenders, cab (narrowing to the roof) and bed; staggered tyre tread | **14 / 17** (colour grain now in band; fine / coarse; straight lines 37.4 and outline 56.4, from 53.1 and 64.9) | not shot | | |
 
 On the 13-metric card the versions before the pixel-feel pass score 10 / 13 (turret) and 9 / 13
 (hauler).
@@ -547,6 +555,27 @@ The colour pass (2026-12-16) composed for that, measured by two new metrics (% s
 Colour grain is still a little short on all three. More chipping, rust tones 1.0 and 16 roof
 greebles each moved the stamp mill by 0.05 or less. Vanilla's is spread over more mixed-material
 parts than ours.
+
+The form pass (2026-12-16) measured what reads as a "CAD look": the share of edges on long
+horizontal or vertical runs, and of the outline on straight runs
+([STYLE_GUIDE.md](STYLE_GUIDE.md#form-measured)). Clay and painted renders of the stamp mill gave
+the same 45 %, and removing any one part (press, belt, panels, railing, tank, chimney) moved it by
+a point at most: the whole vocabulary was boxes aligned to the grid. What changed:
+
+16. **Rounded and chamfered bodies.** `housing`, `box`, `plinth` and `hopper` take `corner`;
+    housings round their corners by default (`corner_style: chamfer` for assembling-machine
+    corners), and `batter` leans walls in. Parts mounted on a leaning wall follow it.
+17. **Pipes bend** (default radius 2.5 × the pipe's), with collars at the bends. Vents are rounded;
+    greebles turn to random angles and include small drums; tanks can lie on saddles.
+18. **Turrets stand on legs** under a toothed slewing ring. Fine teeth read as pixel noise, so the
+    ring has 12–20 chunky ones. The legged base has less plain area than the old slab, which
+    raises the turret's density metrics (fine / coarse, hard edges) for the same detail.
+19. **Tyres with staggered tread.** Full-width tread blocks drew a stack of horizontal lines;
+    this alone took the hauler's straight-line share from 50 to 41 %.
+
+The stamp mill is still at 42 % against at most 27 % for vanilla buildings: its press gantry,
+belt and roof plane keep long lines. Closing the gap is composition: denser, overlapping
+machinery at more angles, as in vanilla's assembling machines and refinery.
 
 Light has matched vanilla for all three since the bare-steel pass. Before the
 pixel-feel pass, Gemini picked the base-game sprite every time, and its critiques agreed on what

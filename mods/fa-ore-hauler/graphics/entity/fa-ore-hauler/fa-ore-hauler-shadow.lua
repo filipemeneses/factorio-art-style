@@ -1,8 +1,8 @@
 return
 {
-  width = 212,
+  width = 200,
   height = 130,
-  shift = util.by_pixel( 13.5, 0.0),
+  shift = util.by_pixel( 11.0, 0.0),
   line_length = 1,
   filenames = {
     "-1.png",
