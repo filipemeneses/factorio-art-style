@@ -11,7 +11,7 @@ tags = ["Render", "Material"]
 
 blender_version_min = "4.2.0"
 
-# Blender requires a license here; GPL is what add-ons that use bpy are distributed under.
+# The repository's license (LICENSE at its root, which build.py puts in the zip).
 license = ["SPDX:GPL-3.0-or-later"]
 
 [permissions]

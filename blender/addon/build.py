@@ -1,6 +1,6 @@
-"""Build the installable add-on: the factorio_art package plus the two kit files it renders with
-(blender/factorio_rig.py and blender/fakit/layout.py), so the add-on never carries a copy of
-them in the repository.
+"""Build the installable add-on: the factorio_art package, the repository's LICENSE and the two
+kit files it renders with (blender/factorio_rig.py and blender/fakit/layout.py), so the add-on
+never carries a copy of them in the repository.
 
     python blender/addon/build.py [--out DIR]     -> blender/addon/dist/factorio_art-VERSION.zip
 
@@ -19,6 +19,7 @@ PACKAGE = HERE / "factorio_art"
 BUNDLED = {
     HERE.parent / "factorio_rig.py": "factorio_rig.py",
     HERE.parent / "fakit" / "layout.py": "layout.py",
+    HERE.parent.parent / "LICENSE": "LICENSE",
 }
 
 

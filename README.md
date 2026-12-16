@@ -159,3 +159,8 @@ and `tools/score.py` take in place of a spec. See
 
 Tested with Blender 5.2.2 (Cycles, OptiX) and Factorio 2.1.25. The 32-frame demo renders in about
 40 s on an RTX 3060.
+
+## License
+
+GPL-3.0-or-later: see [LICENSE](LICENSE). It covers this repository's code, docs and art.
+Factorio and its graphics, which appear in the in-game screenshots, belong to Wube Software.
