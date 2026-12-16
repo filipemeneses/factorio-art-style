@@ -48,6 +48,10 @@ other headings passed with their design held out. Use `--heading NE` or another 
 for vehicles. [Direction-aware scoring](docs/INTERIOR_VALIDATION.md) reduced diagonal interior
 straightness flags from 19 to 9 without losing edit detections. Compare matching headings.
 
+To check how any mod defines its sprites (missing files, sheet sizes, frame grids, flags,
+icons, loop seams), run `tools/lint.py PATH` with Factorio installed. See
+[lint the sprite definitions](docs/WORKFLOW.md#lint-the-sprite-definitions).
+
 ## What's here
 
 | Path | What it does |
@@ -57,6 +61,7 @@ straightness flags from 19 to 9 without losing edit detections. Compare matching
 | [tools/kit.py](tools/kit.py) | Spec → model ([blender/fakit/](blender/fakit/) part library) → checks → quick look → render → pack → mod. |
 | [tools/score.py](tools/score.py) | Scorecard against vanilla peers (brightness, highlights, colour, detail, readability, palette), optional Gemini critique and blind test. |
 | [tools/gamedata.py](tools/gamedata.py) | Read entity layers from a local Factorio data dump and composite the first frame. |
+| [tools/lint.py](tools/lint.py) | Technical lint of any mod's sprite definitions, from the game's own data stage: missing files, sheet and frame limits, frame grids, pixel grid, shadow and glow flags, masks, icons, loop seams and oversize sprites. Markdown and JSON report with a fix for each issue. |
 | [tools/calibrate.py](tools/calibrate.py) | Test the audit on held-out vanilla entities and synthetic edits, then export numeric references. |
 | [tools/paintover.py](tools/paintover.py) | Optional Gemini image-model paint-over of the still layer, put back pixel-exact with silhouette checks. |
 | [docs/STYLE_GUIDE.md](docs/STYLE_GUIDE.md) | The art bible: projection, lighting, layers, palette, materials, animation and limits, each with how it was measured and the FFF sources. |

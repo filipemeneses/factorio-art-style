@@ -5,10 +5,10 @@
     python tools/lint.py path/to/some-mod_1.2.3.zip --extra-mod path/to/its-dependency
     python tools/lint.py base --entity assembling-machine-2 --entity gun-turret
 
-It runs the game's data stage (`factorio --dump-data`, headless, a throwaway profile, a couple of
-seconds) to get the final prototypes exactly as the game sees them, after every data-updates and
-data-final-fixes. It does it twice, with and without the mod, so it knows which entities the mod
-adds. The entities it checks are those the mod adds plus those whose graphics use the mod's files
+It runs the game's data stage (`factorio --dump-data` through tools/gamedata.py: headless, a
+throwaway profile, a couple of seconds, cached in .cache/gamedata) to get the final prototypes
+exactly as the game sees them, after every data-updates and data-final-fixes. It does it twice,
+with and without the mod, so it knows which entities the mod adds. The entities it checks are those the mod adds plus those whose graphics use the mod's files
 (or the ones named with --entity). For each one it walks every sprite, animation and icon
 definition (graphics_set, working_visualisations, turret states, vehicle animations, pictures,
 water reflections, icons...) and reports, with the key path and file:
@@ -30,19 +30,16 @@ water reflections, icons...) and reports, with the key path and file:
 Every rule, name and limit comes from the game's own prototype docs
 (doc-html/prototype-api.json in the install) or from measuring vanilla; see docs/WORKFLOW.md.
 It writes lint.md and lint.json (one entry per issue, with a fix hint) to --out, prints the
-Markdown, and exits 1 if there is any error (2 with --strict and any warning).
+Markdown, and exits 1 if there is any error (2 with --strict and any warning, 3 if the data stage
+fails).
 """
 
 import argparse
 import io
 import json
 import math
-import os
 import re
-import shutil
-import subprocess
 import sys
-import tempfile
 import time
 import zipfile
 from collections import defaultdict
@@ -52,7 +49,8 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import ingame_shot as game  # noqa: E402  (locating the game, throwaway profiles, killing only our processes)
+import gamedata  # noqa: E402  (the data stage: factorio --dump-data, cached)
+import ingame_shot as game  # noqa: E402  (mod dependencies)
 
 Image.MAX_IMAGE_PIXELS = None
 
@@ -77,16 +75,43 @@ VEHICLES = {"car", "spider-vehicle", "locomotive", "cargo-wagon", "fluid-wagon",
 
 # Where a sprite isn't part of the entity's own look, the art rules (grid, scale, flags by content,
 # masks, size) don't apply. Path fragments.
-NOT_BODY = ("water_reflection", "radius_visualisation", "circuit_connector", "integration_patch",
+NOT_BODY = ("reflection", "radius_visualisation", "circuit_connector", "integration_patch",
             "icon_draw_specification", "alert", "remnants", "corpse", "minimap_representation",
             "fluid_background", "window_background", "flow_sprite", "gas_flow", "connection_patches",
-            "heat_glow", "activity_led", "led_light")
+            "heat_glow", "activity_led", "led_light", "rail_overlay", "temperature_flow", "underwater",
+            "connection", "uv_map")
 # Engine placeholders that draw nothing.
 PLACEHOLDERS = {"__core__/graphics/empty.png"}
-# Animations that play once (a state change), not in a loop: the seam check skips them.
+# Animations that play once or follow a state (opening, raising, connecting), not a loop: the seam
+# check skips them. Gates play their animations by opening progress.
 ONE_SHOT = re.compile(r"preparing|folding|raising|lowering|opening|closing|starting|ending|"
                       r"_in_|_out_|transition|build|unfold|dying|spawn|launch|door|arm_|"
-                      r"rising|landing|deploy|ending_attack|frozen", re.I)
+                      r"rising|landing|deploy|ending_attack|frozen|hatch|connection|warm|cool|folded|indicator", re.I)
+# The same, from the file name (vanilla's electromagnetic plant: ...-warm-up.png, ...-cool-down.png)
+ONE_SHOT_FILE = re.compile(r"warm-?up|cool-?down|rising|raising|lowering|opening|closing|folding|"
+                           r"unfolding|preparing|transition|start-?up|shut-?down", re.I)
+NON_LOOP_TYPES = {"gate"}
+# Rails draw far outside their selection boxes by design; the size checks skip them.
+def is_rail(ptype):
+    return "rail" in ptype and "signal" not in ptype
+
+
+# oversize: how far past the selection box the visible sprite may reach (left, right or below), in
+# tiles: the larger of these. Vanilla base reaches at most 1.52 (train stop, over its track), then
+# 1.06 (steam engine); see docs/WORKFLOW.md "Lint the sprite definitions"
+OVERSIZE_TILES = 1.6
+OVERSIZE_FRACTION = 0.5
+
+
+def box_of(b):
+    """((x0, y0), (x1, y1)) from a BoundingBox in either form, or None."""
+    if not b:
+        return None
+    if isinstance(b, dict):
+        b = [b.get("left_top"), b.get("right_bottom")]
+    (a, c) = b[0], b[1]
+    pt = lambda v: (float(v["x"]), float(v["y"])) if isinstance(v, dict) else (float(v[0]), float(v[1]))  # noqa: E731
+    return pt(a), pt(c)
 
 
 # ---------------------------------------------------------------- issues
@@ -107,79 +132,42 @@ class Report:
 
 # ---------------------------------------------------------------- running the data stage
 
-def builtin_mods(data_dir):
-    return sorted(p.name for p in data_dir.iterdir() if (p / "info.json").is_file() and p.name != "core")
-
-
 def mod_name_of(spec, data_dir):
     """(name, info, source path or None) for a mod folder, a mod zip or a built-in mod name."""
     p = Path(spec)
-    if p.is_dir():
-        return game.read_info(p)["name"], game.read_info(p), p
-    if p.is_file() and p.suffix == ".zip":
-        with zipfile.ZipFile(p) as z:
-            info_name = next((n for n in z.namelist() if n.count("/") == 1 and n.endswith("/info.json")), None)
-            if not info_name:
-                sys.exit(f"{p}: no <folder>/info.json inside the zip")
-            info = json.loads(z.read(info_name).decode("utf-8-sig"))
-        return info["name"], info, p
-    if (data_dir / spec / "info.json").is_file():
-        info = json.loads((data_dir / spec / "info.json").read_text(encoding="utf-8"))
-        return spec, info, None
+    if p.is_dir() or (p.is_file() and p.suffix == ".zip"):
+        try:
+            info = gamedata.mod_info(p)
+        except (ValueError, OSError) as e:
+            sys.exit(str(e))
+        return info["name"], info, p.resolve()
+    if spec in gamedata.BUILTIN and (data_dir / spec / "info.json").is_file():
+        return spec, gamedata.mod_info(data_dir / spec), None
     sys.exit(f"{spec}: not a mod folder, a mod zip or a built-in mod in {data_dir}")
 
 
-def place_mod(src, mods_dir, info):
-    if src.is_dir():
-        dst = mods_dir / f"{info['name']}_{info['version']}"
-        shutil.copytree(src, dst, ignore=shutil.ignore_patterns(".git", "*.blend", "*.blend1", "__pycache__"))
-    else:
-        shutil.copy(src, mods_dir / src.name)
-
-
-def dump_data(exe, data_dir, work, mods, enabled, timeout):
-    """Run `factorio --dump-data` in a throwaway profile. mods: [(src, info)] to copy in; enabled:
-    {mod name: bool} for mod-list.json. Returns (data.raw dict, error lines)."""
-    write, mods_dir = work / "write", work / "mods"
-    write.mkdir(parents=True)
-    mods_dir.mkdir()
-    (work / "config.ini").write_text(
-        f"[path]\nread-data={data_dir.as_posix()}\nwrite-data={write.as_posix()}\n", encoding="utf-8")
-    for src, info in mods:
-        place_mod(src, mods_dir, info)
-    (mods_dir / "mod-list.json").write_text(json.dumps(
-        {"mods": [{"name": n, "enabled": e} for n, e in enabled.items()]}, indent=2))
-    out = write / "script-output" / "data-raw-dump.json"
-    cmd = [str(exe), "--config", (work / "config.ini").as_posix(), "--mod-directory", mods_dir.as_posix(),
-           "--dump-data"]
-    env = os.environ.copy()
-    if "steamapps" in str(exe).lower():  # see ingame_shot.run_game: start without a Steam relaunch
-        env.setdefault("SteamAppId", "427520")
-        env.setdefault("SteamGameId", "427520")
-    marker = work.as_posix().lower()
-    with open(work / "launch.log", "w") as log:
-        proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, env=env)
-        start = time.time()
-        try:
-            while time.time() - start < timeout:
-                time.sleep(0.5)
-                if proc.poll() is not None and not game.game_pids(marker):
-                    break
-        finally:
-            for _ in range(10):
-                pids = game.game_pids(marker)
-                if proc.poll() is None:
-                    pids.append(proc.pid)
-                if not pids:
-                    break
-                game.stop(pids)
-                time.sleep(1)
-    errors = game.log_errors(write)
-    if not out.is_file():
-        tail = (write / "factorio-current.log")
-        tail = tail.read_text(errors="ignore").splitlines()[-15:] if tail.is_file() else []
-        return None, errors or tail or ["no data-raw-dump.json was written (see the game's log)"]
-    return json.loads(out.read_text(encoding="utf-8")), errors
+def load_data(exe, data_dir, targets, extras, enable):
+    """(data.raw with the mods under test, data.raw without them or None), both from
+    gamedata.dump() (the repo's one data-stage runner; cached in .cache/gamedata). Both runs enable
+    the same built-in mods, minus the built-ins under test and those that need them. For `base`
+    there is no run without it: entities are then picked by whose files they use."""
+    names = {n for n, _, _ in targets}
+    folders = [src for _, _, src in targets + extras if src is not None]
+    builtin = [n for n, _, src in targets + extras if src is None]
+    on = gamedata.enabled_mods(data_dir, [*enable, *builtin], [i for _, i, s in targets + extras if s is not None])
+    data = gamedata.dump(mods=folders, enable=sorted(on), exe=exe)
+    if "base" in names:
+        return data, None
+    keep_on = sorted(b for b in on if not (gamedata.enabled_mods(data_dir, [b], []) & names))
+    keep = [src for n, info, src in extras
+            if src is not None and not ({d.lstrip("+ ") for d in game.required_deps(info)} & names)]
+    try:
+        baseline = gamedata.dump(mods=keep, enable=keep_on, exe=exe)
+    except SystemExit as e:
+        print(f"warning: the run without {', '.join(sorted(names))} failed ({str(e).splitlines()[0]}); "
+              "checking the entities that use its files")
+        baseline = None
+    return data, baseline
 
 
 # ---------------------------------------------------------------- prototype docs (entity types)
@@ -290,8 +278,20 @@ def leaf_files(d):
     if d.get("stripes"):
         return [s["filename"] for s in d["stripes"] if isinstance(s, dict) and is_image(s.get("filename"))]
     if d.get("filenames"):
-        return [f for f in d["filenames"] if is_image(f)]
+        fs = [f for f in d["filenames"] if is_image(f)]
+        need = filenames_needed(d)
+        return fs[:need] if need else fs
     return [d["filename"]] if is_image(d.get("filename")) else []
+
+
+def filenames_needed(d):
+    """How many of `filenames` the game reads: each file holds lines_per_file lines of `slice`
+    (else line_length) pictures. None when that isn't set."""
+    per_line = int(d.get("slice") or d.get("line_length") or 0)
+    lpf = int(d.get("lines_per_file") or 0)
+    if not per_line or not lpf:
+        return None
+    return math.ceil(pictures_read(d) / (per_line * lpf))
 
 
 def icon_files(proto):
@@ -359,6 +359,28 @@ def is_sheet(path):
     return bool(re.search(r"(^|\.)(sheet|sheets\[\d+\])$", path))
 
 
+def sheet_frames(d):
+    """(frames per direction, directions, frames read or None for all) of a leaf's sheet.
+    frame_count stays the stride between directions, but with `frame_sequence` only the frames it
+    names are read (AnimationFrameSequence: indices may repeat or skip; unused frames aren't
+    loaded): vanilla's worms read 9 of 10 frames per direction, the cryogenic plant 88 frames
+    with frame_count 192. `duplicate_first_direction` isn't in the prototype docs: vanilla's
+    railgun turret uses it on sheets that hold only the first direction's frames."""
+    F = int(d.get("frame_count", 1) or 1)
+    D = 1 if d.get("duplicate_first_direction") else int(d.get("direction_count", 1) or 1)
+    seq = d.get("frame_sequence")
+    read = {int(i) - 1 for i in seq} if seq and "variation_count" not in d else None
+    return F, D, read
+
+
+def pictures_read(d):
+    """How many pictures into the sheet (in reading order) a leaf reaches."""
+    F, D, read = sheet_frames(d)
+    if "variation_count" in d:
+        return F * int(d["variation_count"] or 1)
+    return (D - 1) * F + (max(read) + 1 if read else F)
+
+
 def layout(d, img_size, sheet=False):
     """Every frame rectangle a leaf reads: (cells, ordered, D, F) where cells is a list of
     (direction, frame, file, x, y). ordered=False when the frame order isn't modelled (variation
@@ -372,8 +394,7 @@ def layout(d, img_size, sheet=False):
     x0, y0 = int(d.get("x", 0)), int(d.get("y", 0))
     if x0 == 0 and y0 == 0 and isinstance(d.get("position"), list):
         x0, y0 = int(d["position"][0]), int(d["position"][1])
-    F = int(d.get("frame_count", 1) or 1)
-    D = int(d.get("direction_count", 1) or 1)
+    F, D, read = sheet_frames(d)
     rotated = "direction_count" in d
     L = int(d.get("line_length", 0) or 0)
     ordered = True
@@ -433,6 +454,8 @@ def layout(d, img_size, sheet=False):
         per_file = L * lpf if lpf else None
     for i in range(total):
         di, fi = divmod(i, F)
+        if read is not None and fi not in read:
+            continue
         if per_file:
             k, j = divmod(i, per_file)
             fname = files[min(k, len(files) - 1)]
@@ -502,6 +525,7 @@ def seam(frames):
     f = frames.astype(np.float32) / 255
     f[..., :3] *= f[..., 3:4]
     steps = [np.abs(f[i + 1] - f[i]).mean() for i in range(len(f) - 1)]
+    steps = [x for x in steps if x > 1e-6] or [0.0]  # frames held by frame_sequence repeats
     wrap = float(np.abs(f[0] - f[-1]).mean())
     return wrap, float(np.median(steps))
 
@@ -575,7 +599,9 @@ class Linter:
             if fl["tint"]:
                 st["has_tint"] = True
             mods = {self.files.split(f)[0] for f in fs} - {"core"}  # __core__ holds the engine's shared art
-            if own_any and mods and not (mods & self.owner_mods) and id(leaf) not in LIGHT_TEXTURES:
+            # (not for the built-in mods, which share their art on purpose)
+            if (own_any and mods and not (mods & self.owner_mods) and id(leaf) not in LIGHT_TEXTURES
+                    and not self.owner_mods & set(gamedata.BUILTIN)):
                 st["foreign"][", ".join(sorted(m for m in mods if m))].append(path)
             w, h = frame_size(leaf)
             # frame size against the documented range
@@ -600,10 +626,10 @@ class Linter:
                     add("error", "animation-length", path, f"frame_sequence plays {n} frames; the limit is {MAX_ANIMATION_LENGTH}",
                         "shorten frame_sequence or lower repeat_count", fs[0])
             if leaf.get("mipmap_count") and int(leaf.get("frame_count", 1)) > 1:
-                add("info", "mipmap-animation", path, "mipmap_count on an animation with several frames is not loaded "
-                    "(mipmaps can't be laid out with an animation)", "remove mipmap_count", fs[0])
+                add("info", "mipmap-animation", path, "mipmap_count is only loaded for icons (flags group=icon or gui) "
+                    "and can't be laid out with an animation's frames", "remove mipmap_count", fs[0])
             if leaf.get("filenames") and not leaf.get("stripes"):
-                self.check_filenames(add, path, leaf, fs)
+                self.check_filenames(add, path, leaf, [f for f in leaf["filenames"] if is_image(f)])
             # scale and shift on the pixel grid
             if grid and body and not is_effect(leaf) and not fl["shadow"] and not shadow_key(path):
                 self.check_grid(add, path, leaf, w, h, fs[0])
@@ -653,14 +679,15 @@ class Linter:
             return
         if not per_line:
             return
-        total = int(leaf.get("frame_count", 1) or 1) * int(leaf.get("direction_count", 1) or 1)
-        need = math.ceil(total / (per_line * lpf))
+        total = pictures_read(leaf)
+        need = filenames_needed(leaf)
         if need > len(fs):
             add("error", "filenames", path, f"{total} pictures at {per_line} per line and {lpf} lines per file need "
                 f"{need} files; filenames lists {len(fs)}", "add the missing files or fix lines_per_file / line_length",
                 fs[-1])
         elif need < len(fs):
-            add("warning", "filenames", path, f"{total} pictures at {per_line} per line and {lpf} lines per file fill "
+            # the game never opens them (vanilla's big volcanic rock lists a 17th file that doesn't exist)
+            add("info", "filenames", path, f"{total} pictures at {per_line} per line and {lpf} lines per file fill "
                 f"{need} files; filenames lists {len(fs)}, so the last {len(fs) - need} are never read",
                 "drop the extra files or fix frame_count / direction_count", fs[need])
 
@@ -746,6 +773,11 @@ class Linter:
                                f, key[0])
                 continue
             W, H, mode, has_trns = info
+            if H > MAX_IMAGE_WIDTH:
+                for key, path, _ in uses[:1]:
+                    self.r.add("warning", "image-too-tall", key[1], path, f"image is {H} px tall; the docs only state the "
+                               f"{MAX_IMAGE_WIDTH} px limit for width, but no vanilla sheet is taller than {MAX_IMAGE_WIDTH} px",
+                               "split the sheet with filenames + lines_per_file", f, key[0])
             if W > MAX_IMAGE_WIDTH:
                 for key, path, _ in uses[:1]:
                     self.r.add("error", "image-too-wide", key[1], path, f"image is {W} px wide; the engine limits input "
@@ -812,8 +844,10 @@ class Linter:
         elif W - used_w >= w or H - used_h >= h:
             have = (W // w) * (H // h)
             used = len({(b[0], b[1]) for b in boxes})
+            # info: vanilla has such sheets (rocket silo steam, belt reader); when frame_count is short
+            # and cuts a loop, loop-seam reports what shows
             animated = any(int(r[2].get("frame_count", 1) or 1) > 1 for r in self.refs[f])
-            self.r.add("warning" if animated else "info", "unused-frames", key[1], path,
+            self.r.add("info", "unused-frames", key[1], path,
                        f"the image holds {W // w}x{H // h} = {have} frames of {w}x{h} but the definitions read {used} "
                        f"(up to {used_w}x{used_h} px)" + ("; frame_count may be short, cutting the loop" if animated else ""),
                        self.count_hint(leaf, W, H, unused=True), f, key[0])
@@ -881,35 +915,48 @@ class Linter:
             add("warning", "empty-layer", "every frame of this layer is fully transparent", "remove the layer or fix the file")
             return
         if not (marked_shadow or fl["light"] or fl["glow"]) and fl["blend"] == "normal":
-            shadow_like = cs["dark_visible"] > 0.98 and cs["mean_alpha"] < 0.85 and cs["visible"] > 0.01
-            if shadow_like and hint_kind != "mask" and not fl["tint"]:
-                add("warning", "shadow-flag", f"the layer is black with soft alpha, a shadow ({cs['dark_visible']:.0%} of "
-                    f"its pixels are black, mean alpha {cs['mean_alpha']:.2f}), but draw_as_shadow is not set: it draws "
-                    "over neighbouring entities and darkens twice where shadows overlap", "set draw_as_shadow = true")
-            black_box = cs["opaque"] > 0.25 and cs["black_opaque"] > 0.5 and cs["bright_opaque"] > 0.002
+            # every visible pixel black: vanilla's shadows (all 427 of them are, mean alpha 0.94 median) or a
+            # deliberate darkening overlay (solar panel, landing pad tiles: mean alpha 0.14-0.38)
+            black = cs["dark_visible"] > 0.98 and cs["visible"] > 0.01 and hint_kind != "mask" and not fl["tint"]
+            named = hint_kind == "shadow" and "overlay" not in f.lower()
+            if black and (cs["mean_alpha"] > 0.5 or named):
+                add("warning", "shadow-flag", f"the layer is all black ({cs['dark_visible']:.0%} of its pixels, mean alpha "
+                    f"{cs['mean_alpha']:.2f}), a shadow, but draw_as_shadow is not set: it draws as a dark picture over "
+                    "neighbouring entities and darkens twice where shadows overlap", "set draw_as_shadow = true")
+            elif black:
+                add("info", "shadow-flag", f"the layer is all black with soft alpha (mean {cs['mean_alpha']:.2f}) and draws "
+                    "as a normal sprite: fine for a darkening overlay, but a cast shadow needs draw_as_shadow",
+                    "if it is the entity's shadow, set draw_as_shadow = true")
+            # vanilla additive layers are opaque rectangles, 81 % black: drawn normally, that is a black box
+            black_box = cs["opaque"] > 0.9 and cs["black_opaque"] > 0.5 and cs["bright_opaque"] > 0.002
             if black_box:
                 add("error" if hint_kind == "light" else "warning", "light-flag",
                     f"the layer is light on an opaque black background ({cs['black_opaque']:.0%} of its opaque pixels "
                     "are black) and draws with the normal blend mode: a black box",
                     "set draw_as_glow = true and blend_mode = \"additive\" (or draw_as_light = true)")
-        # union of the visible area over frames, for the size check
-        if not (marked_shadow or fl["light"] or is_effect(leaf)):
-            vis = (stack[..., 3] > 8).any(0)
+        # union of the visible area over frames, for the size check. Pipe pictures are drawn at each
+        # pipe connection, not at the entity's centre; effect textures (thruster flame) trail away.
+        if not (marked_shadow or fl["light"] or is_effect(leaf) or "fluid_box" in path or "effect" in path):
+            # a shadow baked into the picture (black, half transparent: vanilla's market) is not the body
+            a = stack[..., 3]
+            baked_shadow = (stack[..., :3].max(-1) <= 40) & (a < 200)
+            vis = ((a > 8) & ~baked_shadow).any(0)
             ys, xs = np.nonzero(vis)
             if len(xs):
                 p = float(leaf.get("scale", 1)) / TILE_PX_AT_SCALE_1
                 sx, sy = shift_of(leaf)
                 box = (sx + (xs.min() - w / 2) * p, sy + (ys.min() - h / 2) * p,
                        sx + (xs.max() + 1 - w / 2) * p, sy + (ys.max() + 1 - h / 2) * p)
-                st.setdefault("body_boxes", []).append((path, box))
-        # loop seam
-        if (ordered and F >= 3 and not ONE_SHOT.search(path) and not marked_shadow
-                and leaf.get("run_mode", "forward") != "forward-then-backward"):
+                st.setdefault("body_boxes", []).append((path, box, D >= 8))
+        # loop seam (not for direction sheets, state-driven or one-shot animations)
+        if (ordered and F >= 3 and not ONE_SHOT.search(path) and not ONE_SHOT_FILE.search(f.rsplit("/", 1)[-1])
+                and not marked_shadow and not is_sheet(path)
+                and ptype not in NON_LOOP_TYPES and leaf.get("run_mode", "forward") != "forward-then-backward"):
             self.check_seam(add, leaf, cells, f, pixels, w, h, D, F)
 
     def check_seam(self, add, leaf, cells, f, pixels, w, h, D, F):
         seq = [i - 1 for i in leaf.get("frame_sequence") or range(1, F + 1)]
-        if len(seq) < 3:
+        if len(set(seq)) < 3:
             return
         by = {(c[0], c[1]): c for c in cells}
         worst = None
@@ -931,42 +978,57 @@ class Linter:
                 "make the motion periodic over the loop (whole turns, a closed path) or drop the duplicate end frame")
 
     def check_extent(self, key, st):
+        """How far the visible sprite reaches past the selection box (shadows, lights and glows left out)."""
         ptype, name = key
         e = self.entity(key)
-        sel = e.get("selection_box") or e.get("collision_box")
+        sel = box_of(e.get("selection_box") or e.get("collision_box"))
         boxes = st.get("body_boxes") or []
-        if not sel or not boxes or not st["art"]:
+        if not sel or not boxes or not st["art"] or is_rail(ptype):
             return
         (x0, y0), (x1, y1) = sel
         bw, bh = x1 - x0, y1 - y0
         if bw <= 0 or bh <= 0:
             return
-        left = min(b[0] for _, b in boxes)
-        top = min(b[1] for _, b in boxes)
-        right = max(b[2] for _, b in boxes)
-        bottom = max(b[3] for _, b in boxes)
-        over = {"left": x0 - left, "right": right - x1, "below": bottom - y1, "above": y0 - top}
-        side = max(over["left"], over["right"], over["below"])
-        limit = max(1.0, 0.5 * min(bw, bh))
-        if side > limit:
-            worst = max(("left", "right", "below"), key=lambda k: over[k])
-            path = next(p for p, b in boxes if (worst == "left" and b[0] == left) or (worst == "right" and b[2] == right)
-                        or (worst == "below" and b[3] == bottom))
-            self.r.add("warning", "oversize", name, path, f"the visible sprite reaches {over[worst]:.2f} tiles {worst} the "
-                       f"{bw:g}x{bh:g} selection box; vanilla buildings stay within about {limit:.1f}",
-                       "trim the sprite, or make the collision/selection box match what is drawn", None, ptype)
-        if over["above"] > bh * self.args.tall + 0.5:
-            path = next(p for p, b in boxes if b[1] == top)
-            self.r.add("warning", "oversize", name, path, f"the sprite rises {over['above']:.2f} tiles above a "
-                       f"{bh:g}-tile selection box", "check the shift (is the sprite centred?) or trim the sprite",
-                       None, ptype)
+        r = math.hypot(bw, bh) / 2
+        over = {k: (0.0, None) for k in ("left", "right", "below", "above")}
+        for path, b, rotated in boxes:
+            if rotated and ptype not in VEHICLES:
+                continue  # a turret head swings over its neighbours by design (artillery barrel: 2 tiles)
+            # a vehicle's box turns with it: compare every layer (wagon doors are drawn only when it
+            # faces east or west) with the circle around the box
+            if ptype in VEHICLES:
+                lx0, ly0, lx1, ly1 = -r, -r, r, r
+            elif re.search(r"(^|\.)east(\.|$)", path):  # the picture of a turned entity: the box turned
+                lx0, ly0, lx1, ly1 = -y1, x0, -y0, x1        # 90 degrees clockwise, (x, y) -> (-y, x)
+            elif re.search(r"(^|\.)west(\.|$)", path):
+                lx0, ly0, lx1, ly1 = y0, -x1, y1, -x0        # (x, y) -> (y, -x)
+            else:
+                lx0, ly0, lx1, ly1 = x0, y0, x1, y1
+            for k, v in (("left", lx0 - b[0]), ("right", b[2] - lx1), ("below", b[3] - ly1), ("above", ly0 - b[1])):
+                if v > over[k][0]:
+                    over[k] = (v, path)
+        st["extent"] = {k: round(v, 2) for k, (v, _) in over.items()}
+        worst = max(("left", "right", "below"), key=lambda k: over[k][0])
+        limit = max(OVERSIZE_TILES, OVERSIZE_FRACTION * min(bw, bh))
+        if over[worst][0] > limit:
+            self.r.add("warning", "oversize", name, over[worst][1], f"the visible sprite reaches {over[worst][0]:.2f} tiles "
+                       f"{worst} the {bw:g}x{bh:g} selection box; vanilla buildings and vehicles stay within {limit:.2f} "
+                       "(wrong scale? a 1 px/tile mix-up doubles the size)", "check scale (0.5 for 64 px/tile renders), "
+                       "trim the sprite, or make the selection and collision boxes match what is drawn", None, ptype)
+        ux0 = min(b[0] for _, b, _ in boxes)
+        uy0 = min(b[1] for _, b, _ in boxes)
+        ux1 = max(b[2] for _, b, _ in boxes)
+        uy1 = max(b[3] for _, b, _ in boxes)
+        if ux1 <= x0 or ux0 >= x1 or uy1 <= y0 or uy0 >= y1:
+            self.r.add("error", "sprite-offset", name, boxes[0][0], f"the visible sprite ({ux0:.2f}, {uy0:.2f})-({ux1:.2f}, "
+                       f"{uy1:.2f}) doesn't overlap the selection box at all", "check shift: it is in tiles "
+                       "(util.by_pixel divides pixels by 32)", None, ptype)
         ext = float(e.get("drawing_box_vertical_extension", 0) or 0)
-        if st["grid"] and over["above"] > ext + 0.75:
-            path = next(p for p, b in boxes if b[1] == top)
-            self.r.add("info", "gui-crop", name, path, f"the sprite rises {over['above']:.2f} tiles above the selection "
-                       f"box but drawing_box_vertical_extension is {ext:g}; the entity GUI and tooltip frame it from the "
-                       "box and cut the top off", f"drawing_box_vertical_extension = {math.ceil(over['above'] * 4) / 4:g}",
-                       None, ptype)
+        if st["grid"] and over["above"][0] > ext + 1.0:
+            self.r.add("info", "gui-crop", name, over["above"][1], f"the sprite rises {over['above'][0]:.2f} tiles above the "
+                       f"selection box but drawing_box_vertical_extension is {ext:g}, so the entity GUI and tooltip, which "
+                       "frame the box plus that extension, cut the top off",
+                       f"drawing_box_vertical_extension = {math.ceil(over['above'][0] * 4) / 4:g}", None, ptype)
 
     def check_mask(self, key, st):
         ptype, name = key
@@ -1021,25 +1083,45 @@ def md_cell(s):
     return str(s).replace("|", "\\|").replace("\n", " ")
 
 
-def write_reports(out, issues, meta):
+def merge_issues(issues):
+    """One issue per (severity, rule, entity, file, message, hint): the same problem at several keys
+    (every direction of a sheet, every working visualisation) becomes one line with all its keys."""
+    merged = {}
+    for i in issues:
+        sig = (i["severity"], i["rule"], i["entity"], i["file"], i["message"], i["hint"])
+        if sig in merged:
+            if i["key"] not in merged[sig]["keys"]:
+                merged[sig]["keys"].append(i["key"])
+        else:
+            merged[sig] = {**i, "keys": [i["key"]]}
+    return list(merged.values())
+
+
+def key_cell(keys, shown=3):
+    keys = [k or "-" for k in keys]
+    s = ", ".join(f"`{md_cell(k)}`" for k in keys[:shown])
+    return s + (f" (+{len(keys) - shown} more)" if len(keys) > shown else "")
+
+
+def write_reports(out, issues, meta, list_entities=30):
     order = {s: i for i, s in enumerate(SEVERITIES)}
-    issues = sorted(issues, key=lambda i: (order[i["severity"]], i["entity"], i["rule"], i["key"] or ""))
+    issues = sorted(merge_issues(issues), key=lambda i: (order[i["severity"]], i["entity"], i["rule"], i["key"] or ""))
     counts = {s: sum(1 for i in issues if i["severity"] == s) for s in SEVERITIES}
     lines = [f"# Sprite lint: {meta['mods']}", "",
              f"Factorio {meta['game_version']}, {len(meta['entities'])} entities checked"
              f"{' (pixel checks off)' if meta['no_pixels'] else ''}: **{counts['error']} errors, "
              f"{counts['warning']} warnings, {counts['info']} notes**.", ""]
-    if meta.get("data_stage_errors"):
-        lines += ["Data stage reported:", ""] + [f"    {e}" for e in meta["data_stage_errors"]] + [""]
     if issues:
         lines += ["| Severity | Rule | Entity | Key | File | Problem | Fix |", "|---|---|---|---|---|---|---|"]
         for i in issues:
             f = i["file"] or ""
-            lines.append(f"| {i['severity']} | {i['rule']} | {md_cell(i['entity'])} | `{md_cell(i['key'] or '-')}` | "
+            lines.append(f"| {i['severity']} | {i['rule']} | {md_cell(i['entity'])} | {key_cell(i['keys'])} | "
                          f"{('`' + md_cell(f) + '`') if f else ''} | {md_cell(i['message'])} | {md_cell(i['hint'])} |")
     else:
         lines.append("No issues.")
-    lines += ["", "Entities: " + ", ".join(f"{t}/{n}" for t, n in meta["entities"]), ""]
+    ents = meta["entities"]
+    lines += ["", ("Entities: " + ", ".join(f"{t}/{n}" for t, n in ents)) if len(ents) <= list_entities
+              else f"Entities: {len(ents)} (listed in lint.json)", ""]
     text = "\n".join(lines)
     if out:
         out.mkdir(parents=True, exist_ok=True)
@@ -1064,18 +1146,13 @@ def main():
     ap.add_argument("--no-pixels", action="store_true", help="skip the checks that decode images (faster)")
     ap.add_argument("--seam-ratio", type=float, default=3.0,
                     help="loop-seam threshold: last->first change over the median frame change (default 3)")
-    ap.add_argument("--tall", type=float, default=2.0,
-                    help="oversize threshold above the box, in box heights (default 2)")
     ap.add_argument("--strict", action="store_true", help="exit 2 when there are warnings")
     ap.add_argument("--factorio", help="path to the factorio executable (default: auto-detect)")
-    ap.add_argument("--timeout", type=int, default=180, help="seconds to wait for each data-stage run")
     args = ap.parse_args()
 
-    exe = game.find_factorio(args.factorio)
-    data_dir = game.find_data_dir(exe)
+    exe, data_dir = gamedata.find_game(args.factorio)
     game_root = data_dir.parent
-    game_version = json.loads((data_dir / "base" / "info.json").read_text())["version"]
-    builtins = builtin_mods(data_dir)
+    game_version = gamedata.game_version(data_dir)
 
     targets = [mod_name_of(m, data_dir) for m in args.mod]
     extras = [mod_name_of(m, data_dir) for m in args.extra_mod]
@@ -1084,58 +1161,21 @@ def main():
     files = Files(data_dir, sources)
     report = Report()
     t0 = time.time()
+    out = Path(args.out or Path("lint") / names[0])
 
-    deps = set(args.enable)
-    for n, info, src in targets + extras:
-        deps |= set(game.required_deps(info))
-        if src is None:
-            deps.add(n)
-    deps |= set(names)
-    for n in list(deps):  # built-in expansions pull in their own hard dependencies
-        if n in builtins:
-            deps |= set(game.required_deps(json.loads((data_dir / n / "info.json").read_text(encoding="utf-8"))))
-
-    def enabled(without=()):
-        en = {"base": "base" in deps and "base" not in without}
-        for b in builtins:
-            if b != "base":
-                en[b] = b in deps and b not in without
-        for n, _, src in targets + extras:
-            if src is not None:
-                en[n] = n not in without
-        return en
-
-    data_errors = []
     if args.dump:
         data = json.loads(Path(args.dump).read_text(encoding="utf-8"))
         baseline = None
     else:
         print(f"Factorio {game_version}: running the data stage with {', '.join(names)} ...")
-        copies = [(src, info) for n, info, src in targets + extras if src is not None]
-        work = Path(tempfile.mkdtemp(prefix="fa-lint-"))
         try:
-            data, data_errors = dump_data(exe, data_dir, work / "with", copies, enabled(), args.timeout)
-            if data is None:
-                print("FAILED: the data stage did not finish:\n  " + "\n  ".join(data_errors))
-                return 3
-            if args.keep_dump:
-                out = Path(args.out or Path("lint") / names[0])
-                out.mkdir(parents=True, exist_ok=True)
-                shutil.copy(work / "with" / "write" / "script-output" / "data-raw-dump.json", out / "data-raw-dump.json")
-            # baseline: the same profile without the mods under test (built-ins: without them and what needs them)
-            without = set(names)
-            for n, info, src in targets + extras:
-                if src is not None and set(game.required_deps(info)) & set(names):
-                    without.add(n)
-            baseline, _ = dump_data(exe, data_dir, work / "without",
-                                    [c for c in copies if c[1]["name"] not in without], enabled(without), args.timeout)
-        finally:
-            for _ in range(5):
-                try:
-                    shutil.rmtree(work)
-                    break
-                except OSError:
-                    time.sleep(1)
+            data, baseline = load_data(exe, data_dir, targets, extras, args.enable)
+        except (SystemExit, ValueError) as e:
+            print(f"FAILED: the data stage did not finish: {e}")
+            return 3
+        if args.keep_dump:
+            out.mkdir(parents=True, exist_ok=True)
+            (out / "data-raw-dump.json").write_text(json.dumps(data), encoding="utf-8")
 
     etypes = entity_types(game_root)
 
@@ -1173,10 +1213,11 @@ def main():
     print(f"Checking {len(chosen)} entities ...")
 
     linter = Linter(data, files, report, sorted(chosen), owner, etypes, args)
-    linter.run()
+    stats = linter.run()
+    # how far each entity's visible sprite reaches past its selection box, in tiles (see oversize)
+    extents = {f"{t}/{n}": st["extent"] for (t, n), st in sorted(stats.items()) if st.get("extent")}
     meta = {"mods": ", ".join(names), "game_version": game_version, "entities": sorted(chosen),
-            "no_pixels": args.no_pixels, "data_stage_errors": data_errors, "seconds": round(time.time() - t0, 1)}
-    out = Path(args.out or Path("lint") / names[0])
+            "no_pixels": args.no_pixels, "seconds": round(time.time() - t0, 1), "extents": extents}
     text, counts = write_reports(out, report.issues, meta)
     print()
     print(text)

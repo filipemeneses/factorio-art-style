@@ -20,3 +20,5 @@ examples/*/score/blind-*.png
 /.cache/
 # default output of tools/score.py for sprites outside a kit spec
 /score/
+# default output of tools/lint.py
+/lint/

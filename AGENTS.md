@@ -4,6 +4,7 @@ This repo makes vanilla-style Factorio entities from YAML specs. For entity or p
 start with the [Factorio art skill](.claude/skills/factorio-art/SKILL.md). Load only the workflow
 for the requested outcome. Use Create for art changes, Audit for evaluating sprites and Develop
 for tooling, tests or calibration. Skip the art workflow for general repo questions.
+For a technical check of any mod's sprite definitions, run `tools/lint.py MOD` (see Audit).
 
 ## Keep context small
 

@@ -9,6 +9,7 @@ Read only the matching reference sections. Keep the original inputs and baseline
 | Rendering, packing or mod output | `blender/factorio_rig.py`, `tools/kit.py`, `tools/spritesheet.py`, `tools/kit_mod.py` | Build the affected kind. Use [Create](create.md#build-and-verify) for visual and in-game verification of changed output. |
 | Loading or scoring | `tools/gamedata.py`, `tools/score.py`, `tests/test_score.py` | Exercise the affected input paths. For compositing or visual changes inspect the resulting frame and overlays per [Audit](audit.md). |
 | Calibration | `tools/calibrate.py`, [calibration report](../../../../docs/CALIBRATION.md) | Compare clean peers, false alarms and detection of edited sprites. |
+| Sprite lint rules | `tools/lint.py`, `tests/test_lint.py` | Run `python tools/lint.py base` and `space-age` (about 2 min each) and the repo mods. Vanilla must stay at 0 errors and 0 warnings. |
 
 Add or update regression tests for changed behavior. Run `python -m unittest discover -s tests`
 for the offline suite. For docs-only work check links and command examples.
