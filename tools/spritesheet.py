@@ -11,7 +11,8 @@ RENDER_DIR is the folder written by `blender/factorio_rig.py render` (it holds m
 For every layer in the manifest this:
   * downsamples supersampled frames (premultiplied-alpha Lanczos)
   * processes it by pass type:
-      main        edge-clarity sharpen + local contrast (stands in for Wube's Photoshop paint-over)
+      main        edge-clarity sharpen, local contrast and a Screen highlight pass (stand-ins for
+                  Wube's Photoshop paint-over)
       shadow      pure black, alpha levelled to ~1 inside (engine applies shadow opacity)
       glow        RGB on black, no alpha (drawn additively)
       mask        greyscale + alpha (apply_runtime_tint)
@@ -124,12 +125,30 @@ def sharpen(arr, amount, clarity):
     return np.concatenate([np.clip(rgb, 0, 1), arr[..., 3:4]], axis=2)
 
 
+def highlights(arr, amount, lo=0.45, hi=0.85, sigma=2.0):
+    """Screen pass through a highlight mask, like the paint-over's Screen layer (FFF-146): pixels
+    that are bright AND brighter than their surroundings (edges, rims, sunlit tops) are screened
+    with themselves, so they reach the near-white of vanilla highlights. Flat areas, darks and
+    midtones stay as rendered."""
+    if amount <= 0:
+        return arr
+    rgb = arr[..., :3]
+    lum = (rgb * [0.2126, 0.7152, 0.0722]).sum(2)
+    t = np.clip((lum - lo) / (hi - lo), 0, 1)
+    bright = t * t * (3 - 2 * t)
+    peak = np.clip((lum - gaussian(lum, sigma)) * 8.0 + 0.35, 0, 1)
+    m = (amount * bright * peak)[..., None]
+    screen = 1 - (1 - rgb) * (1 - rgb)
+    return np.concatenate([np.clip(rgb + m * (screen - rgb), 0, 1), arr[..., 3:4]], axis=2)
+
+
 def process(arr, kind, args):
     if kind != "glow":                       # drop denoiser speckle (alpha 1/255) everywhere
         arr = arr.copy()
         arr[..., 3] = np.where(arr[..., 3] < 2 / 255, 0, arr[..., 3])
     if kind == "main":
-        return sharpen(arr, args.sharpen, args.clarity)
+        arr = sharpen(arr, args.sharpen, args.clarity)
+        return highlights(arr, getattr(args, "highlights", 0.0))
     if kind == "shadow":
         lo, hi = args.shadow_levels
         a = np.clip((arr[..., 3] - lo) / (hi - lo), 0, 1)
@@ -643,6 +662,8 @@ def main(argv=None):
     ap.add_argument("--preview-dir", help="where preview.gif / preview.html go (default: RENDER_DIR/../preview)")
     ap.add_argument("--sharpen", type=float, default=0.45, help="edge-clarity unsharp amount (main/mask)")
     ap.add_argument("--clarity", type=float, default=0.30, help="local contrast boost (main)")
+    ap.add_argument("--highlights", type=float, default=0.0,
+                    help="Screen highlight pass on bright local peaks (main), 0-1.5")
     ap.add_argument("--shadow-levels", type=float, nargs=2, default=[0.06, 0.80], metavar=("LO", "HI"))
     ap.add_argument("--ao-levels", type=float, nargs=2, default=[0.02, 0.70], metavar=("LO", "HI"),
                     help="levels for contact AO / integration alpha (cuts the faint sky-occlusion tail)")

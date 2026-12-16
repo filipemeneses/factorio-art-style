@@ -1,0 +1,206 @@
+# Entity spec reference (`tools/kit.py`)
+
+A spec is a YAML (or JSON) file that describes an entity as **semantic parts** placed on each
+other's faces. `tools/kit.py` compiles it into a Blender model built from the parametric part
+library in [`blender/fakit/`](../blender/fakit/), checks it, renders it with the Factorio rig,
+packs the sprites and writes a mod. The library supplies the Factorio look: bevels that catch
+edge highlights, rivets, seams, flanges, weathered materials and loop-safe motion. The spec only
+says *what* goes *where*.
+
+Examples: [stamp mill](../examples/stamp-mill/stamp_mill.yaml) (5×5 building),
+[autocannon turret](../examples/autocannon-turret/autocannon_turret.yaml),
+[ore hauler](../examples/ore-hauler/ore_hauler.yaml) (vehicle).
+
+```yaml
+name: fa-stamp-mill            # entity / file name; prefix it with your mod's prefix
+title: Stamp mill              # locale name (default: from name)
+kind: building                 # building | turret | vehicle
+tiles: [5, 5]                  # footprint, east-west x north-south
+loop: 32                       # frames in the animation loop
+animation_speed: 0.4
+directions: 1                  # building: 1 or 4. turret / vehicle: 64 (or 32, 16...)
+keywords: [heavy, industrial]  # mood; score.py --critique reads it (paintover: --prompt-extra)
+palette: {paint: blue, light: cream, accent: red, frame: iron, metal: steel, deck: steel}
+prototype:                     # what the generated mod copies from vanilla
+  copy: assembling-machine/assembling-machine-2
+  crafting_categories: [crafting, advanced-crafting]
+  crafting_speed: 1
+render: {samples: 96}          # any factorio_rig config key (see WORKFLOW.md)
+pack: {highlights: 0.4}        # packer options: highlights, sharpen, clarity (see below)
+parts:
+  - {id: base, type: plinth}
+  - {id: hall, type: housing, on: base.top, at: [0, 0.5], size: [3, 2, 1.5], mask: true}
+  - {id: fan, type: fan, on: hall.top, radius: 0.4}
+```
+
+## Coordinates
+
+Metres equal tiles. The origin is the centre of the footprint on the ground. **x = east,
+y = north, z = up.** The camera looks north from the south, 45° down, and the sun comes from the
+west. Buildings face south (their best side faces the camera). Turret heads and vehicles face
+**north**: direction 0 is north and directions go clockwise.
+
+## Placing parts
+
+Parts are built in order, and a part can only refer to parts defined above it. Each part is
+modelled in its own frame (centred, bottom at z = 0, front facing south) and then placed:
+
+| Key | Meaning |
+|---|---|
+| `on: ground` (default) | Stands on the ground. `at: [x, y]` is its position. |
+| `on: ID.top` | Stands on top of part ID. `at: [dx, dy]` is the offset from the top's centre. |
+| `on: ID.south` / `north` / `east` / `west` | Mounted on that wall of part ID, front facing out. `at: [u, h]`: `u` is the offset along the wall, to the right as seen from outside, and `h` is the height of the part's bottom above ID's bottom. |
+| `z` | Extra height (metres). |
+| `rot` | Extra turn about z (degrees, counter-clockwise seen from above). |
+| `out` | Push a wall-mounted part out from the wall (metres). |
+
+Path parts (`pipe`, `cable`, `beam`) take points instead of a mount. A point is `[x, y, z]` in
+entity coordinates, `"ID.face"` (the centre of that face of ID's box), or
+`{at: ID.face, offset: [dx, dy, dz]}`.
+
+## Palette roles
+
+A material is a library name (`blue`, `cream`, `green`, `red`, `steel`, `bare_steel`, `iron`, `copper`, `brass`,
+`concrete`, `rubber`, `hazard`, `mask`, `glass`, `ore_iron`, `ore_copper`, `coal`, `stone`,
+`lamp_green`, `lamp_orange`, `lamp_blue`, `lamp_red`) or a **role** written `"@role"`. Parts
+default to roles, so the spec's `palette:` re-themes everything at once.
+
+| Role | Default | Used for |
+|---|---|---|
+| `@paint` | blue | housing walls and roofs, press frame, boxes |
+| `@light` | cream | tanks |
+| `@accent` | red | flywheels, valves, crank wheels |
+| `@frame` | iron (rusty) | structure: frames, chimneys, pipes, gears, hoppers |
+| `@metal` | steel (dark) | fittings, bolts, rails, small parts |
+| `@deck` | steel | plinth |
+| `@trim` | hazard | trims, railings |
+| `@ore` | ore_iron | loads on belts and in hoppers |
+
+Quote roles in YAML flow maps: `paint: "@frame"`.
+
+`steel` is dark steel for fittings. `bare_steel` is light, worn, unpainted steel. On turrets and
+vehicles it carries the brightest pixels, as on vanilla's gun turret and car; it suits barrels,
+roofs and bumpers. Hazard stripes (`@trim`) are high-contrast and saturated, so use them sparingly
+on small entities: one band on a turret pedestal was enough to push saturation and fine detail
+past vanilla's.
+
+## Part library
+
+Sizes are metres. Defaults are tuned to read at 64 px per tile; anything thinner than about 4 cm
+disappears.
+
+### Structure
+
+| Type | Parameters (defaults) | Notes |
+|---|---|---|
+| `plinth` | `size` (footprint − 0.2), `height` 0.16, `paint` @deck, `trim` @trim, `bolts` true, `plates` 0 | Base slab. `plates: 0.8` lays a tread-plate deck of 0.8 m plates. |
+| `housing` | `size` [2, 2, 1.2], `paint` @paint, `frame` @frame, `roof_paint` @paint, `panels` riveted, `roof` lip, `louvres` [], `hatch`, `mask` false, `greebles` 0 | Machine body: corner posts, skirt, seams, rivets, roof plates. `panels`: riveted / true / false. `roof`: lip / flat / none. `louvres: [{face, at: [u, h], size: [w, h]}]`. `mask: true` adds runtime-tint panels. `greebles: N` scatters N roof details. |
+| `tank` | `radius` 0.7, `height` 1.6, `paint` @light, `bands` 3, `top` dome, `ladder` false | Vertical tank. `top`: dome / flat. |
+| `hopper` | `top` [1.4, 1.4], `bottom` [0.5, 0.5], `height` 0.9, `legs` 0.5, `paint` @frame, `load` @ore, `fill` 0.8, `chunks` 70, `heap` 0 | Open bin on legs. `legs: 0` gives a truck bed; `load: null` leaves it empty. `chunks`: lumps per m² on the load. `heap: h` piles the load into a mound h m high. |
+| `chimney` | `radius` 0.22, `height` 2, `paint` @frame, `bands` 3, `cap` true, `glow` false | Its top is reported as a smoke point. |
+| `pipe` | `path`, `radius` 0.11, `paint` @frame, `flanges` true | Flanges at the ends, elbows at the corners. |
+| `port` | `side` south, `offset` 0, `length` 0.6, `height` 0.35, `radius` 0.13 | Pipe stub ending on the footprint edge, like vanilla pipe connections. Placed by `side`/`offset`, not `on`. |
+| `beam` | `from`, `to`, `size` 0.12 | Strut between two points. |
+| `cable` | `path`, `radius` 0.025, `paint` rubber | |
+| `louvre` | `size` [0.8, 0.5], `slats` 5 | Wall vent; mount it on a wall. |
+| `motor` | `radius` 0.28, `length` 0.75, `paint` green | Electric motor lying along x; `rot: 90` turns it. |
+| `ladder` | `height` 1.2, `width` 0.34 | Mount it on a wall. |
+| `railing` | `length` 1.5, `height` 0.4, `posts` 4, `paint` @trim | |
+| `valve` | `radius` 0.14, `paint` @accent | Hand wheel on a stem. |
+| `lamp` | `color` green, `size` 0.16 | Status light: off in the main sprite, lit in the glow layer. Colours: green, orange, blue, red. |
+| `furnace_mouth` | `size` [0.7, 0.5], `color` orange | Wall opening with fire in the glow layer. |
+| `mask_panel` | `size` [0.8, 0.5] | Panel that takes the runtime (player) tint. |
+| `greebles` | `area` [1, 1], `count` 6, `seed` 1 | Small boxes, pipe stubs, junction boxes and valves on a surface. |
+
+### Generic blocks
+
+For shapes the library has no part for. They still get bevels and weathered materials.
+
+| Type | Parameters (defaults) |
+|---|---|
+| `box` | `size` [1, 1, 0.5], `paint` @paint, `bevel` 0.02 |
+| `cylinder` | `radius` 0.3, `height` 0.6, `axis` z (x or y lies it down), `paint` @paint, `top_radius` (cone), `bands` 0, `rims` false, `bolts` 0, `top` flat, `band_paint` @metal |
+
+Round bodies read less boxy than housings and catch the sun the way vanilla's drums and turret
+bodies do. `bands: N` adds raised rings, `rims: true` adds lips at both ends, and `bolts: N` puts a
+bolt ring on the top rim. `top: dome` (upright cylinders only) adds a shallow cone whose slope
+catches a sun highlight. The autocannon turret's head is a banded, domed cylinder.
+| `frustum` | `top` [0.8, 0.8], `bottom` [1, 1], `height` 0.4, `paint` @paint |
+| `mesh` | `file`, `size` 1, `fit` height, `paint` @metal, `orient` [0, 0, 0], `weld` 0.002, `smooth` 30 |
+
+`mesh` imports a `.glb`/`.gltf`/`.obj`/`.stl`/`.ply`/`.fbx` file (path relative to the spec). It
+drops the file's own textures and applies the kit material (the weathering is procedural, so no
+UVs are needed). `orient` rotates it in degrees. `fit` is `height`, `width` (larger footprint side)
+or `box` (`size: [w, d, h]`). `spin: {axis, turns, symmetry}` animates it. Image-to-3D models such
+as **TRELLIS** or **Hunyuan3D** produce usable parts this way: generate **one part per mesh** (a
+crusher head, a bin, a pump), not the whole building, and assemble them with kit parts.
+
+### Turrets and vehicles
+
+| Type | Parameters (defaults) | Notes |
+|---|---|---|
+| `pedestal` | `radius` 0.75, `height` 0.45, `paint` @frame, `trim` @trim | Turret base. Give turret base parts `base: true`. |
+| `barrel` | `length` 1, `radius` 0.07, `jacket` 0.11, `muzzle` true | Points to the part's front: mount it on a north face to aim north. |
+| `wheel` | `radius` 0.32, `width` 0.24, `bolts` 6 | Stands on the ground, axle along x. |
+
+### Moving parts
+
+| Type | Parameters (defaults) | Motion |
+|---|---|---|
+| `fan` | `radius` 0.45, `blades` 6, `turns` 0.5 | Rotor spins in a shroud. Mount it on a top face. |
+| `flywheel` | `radius` 0.7, `spokes` 6, `turns` 1, `stand` true, `crank` 0 | Spoked wheel facing south. `crank: r` adds a crank pin. |
+| `gears` | `teeth` [24, 12], `module` 0.06, `turns` 0.25, `spokes` 4, `angle` 0, `plate` true | Meshing train facing south. The teeth are phased so they mesh, and each gear turns by the tooth ratio. |
+| `crank_press` | `radius` 0.42, `stroke` 0.3, `rod` 0.9, `ram` [0.5, 0.35, 0.3], `height` 2, `width` 1.2, `turns` 1 | Crank wheel, connecting rod and ram with exact crank-slider kinematics. |
+| `piston` | `radius` 0.14, `length` 0.8, `stroke` 0.25, `cycles` 1, `phase` 0 | Rod extends and returns. |
+| `conveyor` | `length` 2, `width` 0.55, `height` 0.3, `spacing` 0.25, `pitches` (all), `load` @ore | Belt along x carrying ore. Each segment wraps around. |
+| `rocker` | `length` 1, `angle` 18, `cycles` 1, `phase` 0 | Walking beam rocking about y. |
+
+`driven_by: ID` (or `{part: ID, index: k, ratio: r}`) sets this part's `turns` from another
+spinning part, so a drive train stays in step.
+
+**Loops always close.** Every moving object is keyframed on every frame from exact formulas, and
+the compiler checks the result:
+
+* a spin closes when `turns × symmetry` is a whole number (6 blades: 1/6 turn is enough);
+* a spin that moves **≥ 0.5** of its symmetry period per frame strobes or looks reversed, so it
+  is an error; above 0.25 it is a warning. Small gears hit this first: lower `turns` or raise
+  `loop`;
+* keyed paths (press, piston, belt) must end where they start.
+
+## Validation (build report)
+
+`kit.py build` prints, and writes to `build/NAME.report.json`:
+
+* **errors** (the build stops unless you pass `--force`): parts outside the footprint, parts that
+  float (touching neither the ground nor another part), loops that don't close or strobe;
+* **warnings**: parts on a north wall (hidden from the camera), spinning parts seen edge-on, no
+  lamp, no mask;
+* the motion table, object count per tile, height, canvas, smoke points and part boxes (use the
+  boxes to place things precisely).
+
+## Kinds and what gets rendered
+
+| Kind | Renders | Mod (`kit.py mod`) |
+|---|---|---|
+| building | `base` (still), `anim` (moving parts, loop), `shadow`, `glow`, `mask` | copy of `prototype.copy` (default assembling-machine-2) with `graphics_set`; `prototype.crafting_categories`, `crafting_speed` |
+| turret | head: `main`, `shadow`, `mask` in N directions. `-pedestal`: still `base`, `shadow` from the `base: true` parts | copy of gun-turret: pedestal in `base_visualisation`, head in every turret state |
+| vehicle | `main`, `shadow`, `glow`, `mask` in N directions | copy of car with `animation` |
+
+`kit.py pack` runs the packer with a Screen highlight pass that stands in for the bright strokes of
+Wube's paint-over: `highlights` 0.4 for buildings and 0.9 for turrets and vehicles. These match
+vanilla, where buildings reach p99 value 0.84–0.98 while the gun turret, laser turret, car and tank
+all reach 1.0. Override it, or `sharpen` and `clarity`, in the spec's `pack:` block.
+
+The canvas is sized automatically from the model, its rotation and its shadow. The mod's
+`factorio_version` comes from your installed game; set `factorio_version:` in the spec to
+override it.
+
+## The loop for an LLM (or a person)
+
+1. Write the spec from the brief. Start with big masses, then the moving parts, then detail.
+2. `kit.py look SPEC --blockout`: read the PNG. Fix errors and composition.
+3. `kit.py look SPEC`: the same with materials.
+4. `kit.py all SPEC --mod mods/NAME`, then `tools/ingame_shot.py mods/NAME --compare PEER`.
+5. `tools/score.py SPEC --mod mods/NAME --critique`: fix the metrics that are off (levers in
+   [WORKFLOW.md](WORKFLOW.md#score-and-iterate)), rebuild, score again.
+6. Optional: `tools/paintover.py` on the base render (see WORKFLOW.md).

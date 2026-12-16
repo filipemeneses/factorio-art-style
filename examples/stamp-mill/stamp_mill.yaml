@@ -1,0 +1,87 @@
+# Benchmark: a 5x5 Nauvis-industrial stamp mill.
+# Brief: "Heavy, industrial, crushing. A machine hall with a crank press hammering ore, a
+# flywheel and gear train driving it, a hopper feeding a belt, a water tank and a tall stack."
+# Peers in vanilla: oil refinery (5x5, fills its footprint), steam engine (flywheel and crank
+# motion), assembling machine 2 (paint, detail density).
+#
+#   python tools/kit.py look stamp_mill.yaml --blockout   # stage 1: grey blockout, motion check
+#   python tools/kit.py look stamp_mill.yaml              # stage 2: materials, quick still
+#   python tools/kit.py all  stamp_mill.yaml --mod mods/fa-stamp-mill
+name: fa-stamp-mill
+title: Stamp mill
+kind: building
+tiles: [5, 5]
+loop: 32
+animation_speed: 0.4
+keywords: [heavy, industrial, crushing]
+palette: {paint: blue, light: cream, accent: red, frame: iron, metal: steel, deck: concrete}
+prototype:
+  copy: assembling-machine/assembling-machine-2
+  crafting_speed: 1
+render:
+  samples: 96
+
+parts:
+  # low steel skid; the machine mass covers most of it, like vanilla's ground-hugging bases
+  - {id: deck, type: plinth, size: [4.85, 4.85], height: 0.1, plates: 0.8}
+
+  # machine hall over the back 60 % of the footprint
+  - id: hall
+    type: housing
+    on: deck.top
+    at: [-0.55, 0.95]
+    size: [3.75, 2.6, 1.7]
+    roof_paint: "@light"
+    mask: true
+    greebles: 9
+    louvres:
+      - {face: west, at: [-0.5, 0.95], size: [0.9, 0.55]}
+      - {face: south, at: [-1.55, 1.05], size: [0.45, 0.6]}
+  - {id: stack, type: chimney, on: hall.top, at: [-1.35, 0.65], height: 2.5, radius: 0.28}
+  - {id: roof-fan, type: fan, on: hall.top, at: [0.25, 0.35], radius: 0.52, turns: 0.5}
+  - {id: roof-rail, type: railing, on: hall.top, at: [-0.2, -1.12], length: 3.0, posts: 6}
+  - {id: hall-ladder, type: ladder, on: hall.west, at: [0.75, 0.0], height: 1.7}
+  - {id: status, type: lamp, on: hall.south, at: [1.65, 1.35], color: green}
+
+  # water tank in the north-east corner, piped into the hall and over its roof
+  - {id: tank, type: tank, on: deck.top, at: [1.92, 1.45], radius: 0.5, height: 1.7, ladder: true}
+  - {id: tank-feed, type: pipe, path: [[1.42, 1.45, 0.75], [1.27, 1.45, 0.75]]}
+  - id: tank-riser
+    type: pipe
+    radius: 0.09
+    path:
+      - {at: tank.top, offset: [0, 0, -0.05]}
+      - {at: tank.top, offset: [0, 0, 0.3]}
+      - {at: tank.top, offset: [-0.95, 0, 0.3]}
+      - {at: hall.top, offset: [1.52, 0.5, 0]}
+
+  # drive: motor -> flywheel -> gear train on the hall's south face -> crank press
+  - {id: motor, type: motor, on: deck.top, at: [1.75, -0.7], radius: 0.26, length: 0.72}
+  - {id: flywheel, type: flywheel, on: deck.top, at: [1.7, -1.6], radius: 0.72, spokes: 6, turns: 1}
+  - id: drive-gears
+    type: gears
+    on: hall.south
+    at: [1.0, 0.2]
+    teeth: [24, 12]
+    module: 0.04
+    angle: 15
+    driven_by: {part: flywheel, ratio: 0.25}
+  - id: press
+    type: crank_press
+    on: deck.top
+    at: [-1.0, -0.72]
+    height: 2.3
+    width: 1.4
+    radius: 0.5
+    stroke: 0.36
+    rod: 1.0
+    ram: [0.6, 0.4, 0.35]
+    turns: 1
+  - {id: press-lamp, type: lamp, on: press.top, at: [0.45, 0.05], color: orange}
+  - {id: motor-cable, type: cable, path: [[1.5, -0.7, 0.9], [1.35, -0.45, 1.05], [1.05, -0.36, 1.15]]}
+
+  # ore in, ore out
+  - {id: hopper, type: hopper, on: deck.top, at: [-2.0, -1.85], top: [0.82, 0.82], bottom: [0.36, 0.36],
+     height: 0.75, legs: 0.4}
+  - {id: belt, type: conveyor, on: deck.top, at: [-0.35, -1.98], length: 2.5, width: 0.52}
+  - {id: tank-valve, type: valve, on: deck.top, at: [1.25, 0.7]}

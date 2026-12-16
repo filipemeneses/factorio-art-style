@@ -15,9 +15,10 @@ What it does:
      each entity, measured on the in-game day shot against a bare-ground shot, next to the
      vanilla building's numbers.
 
-A game window opens for about half a minute. When Factorio is started outside Steam, Steam
-relaunches it under a new process; this script follows it by its command line, and only ever
-closes game processes that use the throwaway profile.
+A game window opens for about half a minute. For a Steam install the script sets SteamAppId (as
+Steam does when it launches a game), so the game starts directly. If Steam still relaunches it
+under a new process, the script follows it by its command line. It only ever closes game
+processes that use the throwaway profile.
 """
 
 import argparse
@@ -223,8 +224,14 @@ def run_game(exe, work, write, mods, args):
     cmd = [str(exe), "--config", (work / "config.ini").as_posix(), "--mod-directory", mods.as_posix(),
            "--load-scenario", f"{HARNESS_MOD}/shot", "--disable-audio", "--graphics-quality", "high",
            "--window-size", args.window, "--disable-migration-window"]
+    env = os.environ.copy()
+    if "steamapps" in str(exe).lower():
+        # what Steam sets for games it launches: without it the Steam build asks Steam to restart
+        # it, and that handoff can silently fail (no game, no log)
+        env.setdefault("SteamAppId", "427520")
+        env.setdefault("SteamGameId", "427520")
     launch_log = open(work / "launch.log", "w")
-    proc = subprocess.Popen(cmd, stdout=launch_log, stderr=subprocess.STDOUT)
+    proc = subprocess.Popen(cmd, stdout=launch_log, stderr=subprocess.STDOUT, env=env)
     start = last_alive = time.time()
     failure = None
     try:

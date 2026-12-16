@@ -1,0 +1,42 @@
+# Benchmark turret: a 2x2 Nauvis-industrial twin autocannon.
+# Peers in vanilla: gun turret and laser turret (2x2, 64-direction head over a still base).
+# The head faces north (+y); the rig renders it in 64 directions, clockwise from north.
+#
+#   python tools/kit.py look autocannon_turret.yaml             # 8 directions in a row
+#   python tools/kit.py all  autocannon_turret.yaml --mod mods/fa-autocannon-turret
+#
+# Design notes (from scoring against the peers): vanilla turrets are round, bare and rusty metal,
+# not painted boxes. The head is a banded drum with a domed top. The pedestal has no hazard trim:
+# the stripes made the sprite too saturated and too busy next to the gun turret's plain base.
+name: fa-autocannon-turret
+title: Autocannon turret
+kind: turret
+tiles: [2, 2]
+directions: 64
+loop: 1
+palette: {paint: iron, light: cream, accent: red, frame: steel, metal: bare_steel}
+prototype: {copy: ammo-turret/gun-turret}
+render: {samples: 64}
+
+parts:
+  # pedestal: never rotates (base: true)
+  - {id: pedestal, type: pedestal, base: true, radius: 0.8, height: 0.42, trim: null}
+
+  # head: everything else turns with the aim
+  - {id: head, type: cylinder, on: pedestal.top, radius: 0.46, height: 0.4, bands: 1, rims: true,
+     bolts: 12, top: dome, band_paint: "@frame"}
+  - {id: cupola, type: cylinder, on: head.top, at: [-0.12, -0.08], radius: 0.13, height: 0.12, rims: true,
+     paint: "@metal", band_paint: "@frame"}
+  - {id: mantlet, type: box, on: head.north, at: [0, 0.06], out: -0.12, size: [0.7, 0.2, 0.36],
+     paint: "@metal"}
+  - {id: gun-left, type: barrel, on: mantlet.north, at: [-0.18, 0.08], length: 0.95, radius: 0.06,
+     jacket: 0.1}
+  - {id: gun-right, type: barrel, on: mantlet.north, at: [0.18, 0.08], length: 0.95, radius: 0.06,
+     jacket: 0.1}
+  - {id: ammo-drum, type: cylinder, on: head.east, at: [0.05, 0.02], out: -0.06, radius: 0.17, height: 0.5,
+     axis: y, bands: 2, rims: true, paint: "@paint", band_paint: "@frame"}
+  - {id: ammo-feed, type: pipe, radius: 0.045, paint: "@frame",
+     path: [{at: ammo-drum.top, offset: [0, 0.12, 0]}, {at: ammo-drum.top, offset: [0, 0.12, 0.05]},
+            {at: mantlet.top, offset: [0.25, 0, 0.05]}]}
+  - {id: tint, type: mask_panel, on: head.south, at: [0, 0.12], out: -0.05, size: [0.4, 0.14]}
+  - {id: vent, type: louvre, on: head.west, at: [0, 0.1], out: -0.08, size: [0.36, 0.22], slats: 4}

@@ -4,12 +4,37 @@ A toolkit for making **animated buildings and props in Factorio's own art style*
 Wube's pipeline (Blender render layers → paint-over → `spritesheeter.py` → Lua). The camera,
 lighting and layer formats were **measured from the vanilla 2.1 sprites**, not guessed.
 
-![demo preview](examples/demo-machine/preview/fa-demo-machine-preview.gif)
+![stamp mill benchmark](examples/stamp-mill/preview/fa-stamp-mill-preview.gif)
+
+Entities are **described, not hand-modelled**: a YAML spec lists parts (housings, tanks, gears, a
+crank press, conveyors, barrels, wheels, imported meshes) and where they sit. The kit builds the
+model, keeps every animation loop seamless, renders it like vanilla, packs the sprites, writes a
+mod, checks it in the real game and scores it against vanilla. It is designed to be driven by an
+LLM agent ([AGENTS.md](AGENTS.md)) as much as by a person.
+
+## Benchmarks (Nauvis industrial)
+
+| Entity | Kind | In game, beside its vanilla peer | Scorecard |
+|---|---|---|---|
+| [Stamp mill](examples/stamp-mill/stamp_mill.yaml) | 5×5 building: crank press, gear train, flywheel, roof fan, ore belt | ![](examples/stamp-mill/ingame/day.png) | [9 / 9 in band](examples/stamp-mill/score/scorecard.md) |
+| [Autocannon turret](examples/autocannon-turret/autocannon_turret.yaml) | 2×2 turret, 64 directions over a still pedestal | ![](examples/autocannon-turret/ingame/day.png) | [9 / 9 in band](examples/autocannon-turret/score/scorecard.md) |
+| [Ore hauler](examples/ore-hauler/ore_hauler.yaml) | 2×3 vehicle, 64 directions | ![](examples/ore-hauler/ingame/day.png) | [8 / 9 in band](examples/ore-hauler/score/scorecard.md) |
+
+Vanilla peers stand on the left in each shot (oil refinery, gun turret, car). "In band" counts
+the brightness, highlight, colour, detail, readability and palette metrics that fall inside
+vanilla's range ([how it's scored](docs/WORKFLOW.md#score-and-iterate)). The numbers match; a
+Gemini blind test still tells ours from vanilla every time. The remaining gap is grime, cables
+and clutter, not light or colour.
 
 ## What's here
 
 | Path | What it does |
 |---|---|
+| [AGENTS.md](AGENTS.md), [.claude/skills/factorio-art/](.claude/skills/factorio-art/SKILL.md) | The agent workflow: brief → spec → look → build → in-game → score → fix. |
+| [docs/SPEC.md](docs/SPEC.md) | Spec reference: placement, palette roles, every part, motions and validation. |
+| [tools/kit.py](tools/kit.py) | Spec → model ([blender/fakit/](blender/fakit/) part library) → checks → quick look → render → pack → mod. |
+| [tools/score.py](tools/score.py) | Scorecard against vanilla peers (brightness, highlights, colour, detail, readability, palette), optional Gemini critique and blind test. |
+| [tools/paintover.py](tools/paintover.py) | Optional Gemini image-model paint-over of the still layer, put back pixel-exact with silhouette checks. |
 | [docs/STYLE_GUIDE.md](docs/STYLE_GUIDE.md) | The art bible: projection, lighting, layers, palette, materials, animation and limits, each with how it was measured and the FFF sources. |
 | [docs/WORKFLOW.md](docs/WORKFLOW.md) | Step-by-step pipeline, config reference and troubleshooting. |
 | [blender/factorio_rig.py](blender/factorio_rig.py) | Blender rig and renderer (CLI + add-on panel). Builds the camera, sun, ground, tile guides and weathered material library, then renders `main`, `anim`, `shadow`, `glow`, `mask` and `integration` layers in 1, 4 or N directions. |
@@ -34,7 +59,36 @@ lighting and layer formats were **measured from the vanilla 2.1 sprites**, not g
 * **Edges:** thin, bright glints on convex edges facing the sun. Vanilla's brightest 1 % of pixels
   reach 0.89–0.93; the material library's edge highlights match that.
 
-## Quick start
+## Quick start: the kit
+
+```powershell
+python -m venv .venv; .venv\Scripts\python -m pip install -r requirements.txt
+```
+
+```powershell
+.venv\Scripts\python tools/kit.py look examples/stamp-mill/stamp_mill.yaml --blockout
+```
+
+```powershell
+.venv\Scripts\python tools/kit.py all examples/stamp-mill/stamp_mill.yaml --mod mods/fa-stamp-mill
+```
+
+```powershell
+.venv\Scripts\python tools/ingame_shot.py mods/fa-stamp-mill --compare oil-refinery --out examples/stamp-mill/ingame
+```
+
+```powershell
+.venv\Scripts\python tools/score.py examples/stamp-mill/stamp_mill.yaml --mod mods/fa-stamp-mill
+```
+
+`look` writes a quick PNG to check before the full render. `all` renders (about 2 min for the
+stamp mill on an RTX 3060), packs and writes the mod. Set `BLENDER_EXE` if Blender is not on PATH.
+
+Image-to-3D models such as TRELLIS can supply single parts (`type: mesh`), and a Gemini image
+model can paint over the still layer ([WORKFLOW.md](docs/WORKFLOW.md#automated-paint-over-with-gemini)).
+Both are optional; everything else runs offline.
+
+## Quick start: hand-modelled (the demo machine)
 
 ```powershell
 python -m venv .venv; .venv\Scripts\python -m pip install -r requirements.txt

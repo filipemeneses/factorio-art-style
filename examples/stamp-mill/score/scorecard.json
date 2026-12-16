@@ -1,0 +1,100 @@
+{
+  "entity": "fa-stamp-mill",
+  "kind": "building",
+  "peers": [
+    "assembling-machine-2",
+    "chemical-plant",
+    "centrifuge",
+    "oil-refinery",
+    "steam-engine"
+  ],
+  "metrics": {
+    "value_mean": 0.28295794129371643,
+    "value_p95": 0.7960784435272217,
+    "value_p99": 0.8974877595901489,
+    "bright_pct": 2.1855370399210923,
+    "sat_mean": 0.3247833549976349,
+    "warmth": 0.07123321294784546,
+    "detail": 0.17227888107299805,
+    "shape_contrast": 0.21469153463840485,
+    "pixels": 96315
+  },
+  "bands": {
+    "mean brightness": [
+      0.25142517805099485,
+      0.3422813105583191,
+      true
+    ],
+    "bright end (p95)": [
+      0.6384313917160034,
+      0.8007843279838562,
+      true
+    ],
+    "highlights (p99)": [
+      0.7952941274642944,
+      1.0164705896377564,
+      true
+    ],
+    "% pixels above 0.85": [
+      -0.185893691588785,
+      4.029527659792231,
+      true
+    ],
+    "saturation": [
+      0.19363888263702392,
+      0.4892322504520416,
+      true
+    ],
+    "warmth (R-B)": [
+      0.021751699298620225,
+      0.1519850555062294,
+      true
+    ],
+    "fine detail": [
+      0.06524511009454727,
+      0.20361930549144744,
+      true
+    ],
+    "shape contrast @16px/tile": [
+      0.14483628749847413,
+      0.21888167083263396,
+      true
+    ]
+  },
+  "palette_distance": 3.9133589744084682,
+  "palette_ok": true,
+  "in_band": 9,
+  "of": 9,
+  "loops_close": true,
+  "errors": 0,
+  "critique": {
+    "style_score": 4,
+    "strengths": [
+      "Correct orthographic camera angle and west-to-east directional shadow alignment.",
+      "Clear visual readability of core components (flywheel, gears, hopper, chimney).",
+      "Good industrial concept that fits the thematic tech tree."
+    ],
+    "differences": [
+      "Textures are overly clean and procedural, missing Factorio's signature oil grime, heavy rust patches, edge wear, and soot deposition.",
+      "The silhouette is blocky and geometric, lacking intricate visual noise like loose cables, external piping, and asymmetrical mechanical details.",
+      "The bright tan roof material feels out of place with the rest of the dark industrial palette and lacks surface detail density.",
+      "Gears, flywheels, and structural beams lack strong ambient occlusion and sharp metal specular edge highlights.",
+      "The conveyor belt and mini-hopper items look loosely placed rather than integrated into the machine's functional geometry."
+    ],
+    "fixes": [
+      "Replace the flat tan roof texture with corrugated steel plates, vents, and accumulated soot/dirt.",
+      "Add detailed dirt masks, grease stains around the gears/flywheel, and edge rust to all metal surfaces.",
+      "Break up the boxy building outline by adding external pipes, electrical conduit, hanging cables, and exposed structural framework.",
+      "Bake high-resolution ambient occlusion passes to deepen shadows underneath overhangs, gears, and railings.",
+      "Sharpen specular edge highlights on dark metal frames and gears to improve contrast when zoomed out."
+    ]
+  },
+  "blind": {
+    "rounds": 5,
+    "picked_ours_as_vanilla": 0,
+    "rate": 0.0,
+    "against": [
+      "oil-refinery (in-game, north)"
+    ]
+  }
+}

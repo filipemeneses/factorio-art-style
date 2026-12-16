@@ -397,12 +397,21 @@ MATERIALS = {
     "FA_Paint_Green":     ("#55603c", "#8f8a80", "#6b3f22", 0.55, 0.35, 0.55, 0.0),
     "FA_Paint_RustRed":   ("#9a4a2c", "#8f8a80", "#5a2d18", 0.50, 0.45, 0.60, 0.0),
     "FA_Steel_Dark":      ("#3a3631", "#8a857c", "#5a3a24", 0.70, 0.25, 0.45, 0.3),
+    # unpainted, worn steel: the light metal that carries vanilla's brightest pixels on turrets
+    # and vehicles (gun-turret top faces, the car's bonnet)
+    "FA_Steel_Bare":      ("#bdb6aa", "#dcd6cc", "#5e3c24", 0.50, 0.30, 0.38, 0.35),
     "FA_Iron_Rusty":      ("#5c4433", "#8a857c", "#6e3a1e", 0.45, 0.70, 0.75, 0.1),
     "FA_Copper":          ("#b9774a", "#e0a070", "#3f6b55", 0.60, 0.20, 0.35, 0.8),
     "FA_Brass":           ("#b08a4a", "#e6c27a", "#5a4a2a", 0.60, 0.20, 0.35, 0.8),
     "FA_Concrete":        ("#7d7568", "#9a9285", "#5a4a3a", 0.30, 0.20, 0.90, 0.0),
     "FA_Rubber":          ("#1c1a18", "#2a2826", "#2a2826", 0.20, 0.05, 0.80, 0.0),
     "FA_Mask":            ("#a8a8a8", "#8f8a80", "#6b5a4a", 0.40, 0.10, 0.55, 0.0),
+    # loose material carried on belts and in hoppers (vanilla ore colours)
+    "FA_Ore_Iron":        ("#5a6b7c", "#7f8d9b", "#3c4248", 0.20, 0.15, 0.55, 0.25),
+    "FA_Ore_Copper":      ("#b8683a", "#e09a62", "#3f6b55", 0.35, 0.30, 0.55, 0.2),
+    "FA_Coal":            ("#1f1e1d", "#4a4844", "#2a2826", 0.30, 0.05, 0.45, 0.0),
+    "FA_Stone":           ("#8c7b60", "#b0a080", "#6a5a44", 0.30, 0.10, 0.85, 0.0),
+    "FA_Glass":           ("#1f2c36", "#55687a", "#2a2a2a", 0.10, 0.02, 0.12, 0.6),
 }
 # Edge highlights. Vanilla's crisp, bright edge lines come from rounded edges catching the western
 # sun (plus Wube's paint-over). Every edge is rounded in shading by a Bevel normal, and convex edges
@@ -525,7 +534,7 @@ def _weathered_material(name, paint, bare, rust, wear_amt, rust_amt, rough, meta
     noise_fine.inputs["Scale"].default_value = 55.0
     noise_fine.inputs["Detail"].default_value = 2.0
     L.new(coord.outputs["Object"], noise_fine.inputs["Vector"])
-    speckle = map_range(noise_fine.outputs["Fac"], 0.3, 0.7, -800, 750, to_min=0.78, to_max=1.12)
+    speckle = map_range(noise_fine.outputs["Fac"], 0.3, 0.7, -800, 750, to_min=0.90, to_max=1.06)
     # grime multiplier: darken occluded areas (the deep Factorio crevices)
     grime = map_range(ao.outputs["AO"], 0.0, 1.0, -800, -500, to_min=0.12, to_max=1.0)
     # edge highlight mask: rounded edges that are convex (short-range AO stays high there, while

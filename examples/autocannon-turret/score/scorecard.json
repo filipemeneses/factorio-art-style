@@ -1,0 +1,94 @@
+{
+  "entity": "fa-autocannon-turret",
+  "kind": "turret",
+  "peers": [
+    "gun-turret",
+    "laser-turret"
+  ],
+  "metrics": {
+    "value_mean": 0.32730305194854736,
+    "value_p95": 0.8666666746139526,
+    "value_p99": 0.9764705896377563,
+    "bright_pct": 5.701604643222943,
+    "sat_mean": 0.27172577381134033,
+    "warmth": 0.063737653195858,
+    "detail": 0.19446687400341034,
+    "shape_contrast": 0.19068513810634613,
+    "pixels": 8787
+  },
+  "bands": {
+    "mean brightness": [
+      0.2729876053333282,
+      0.3845303046703339,
+      true
+    ],
+    "bright end (p95)": [
+      0.7796078538894653,
+      1.0086274528503418,
+      true
+    ],
+    "highlights (p99)": [
+      0.96,
+      1.04,
+      true
+    ],
+    "% pixels above 0.85": [
+      3.297078284142443,
+      12.076291333477416,
+      true
+    ],
+    "saturation": [
+      0.19016194999217986,
+      0.2993557238578796,
+      true
+    ],
+    "warmth (R-B)": [
+      0.031758991330862046,
+      0.09931418180465698,
+      true
+    ],
+    "fine detail": [
+      0.14522610187530519,
+      0.197470326423645,
+      true
+    ],
+    "shape contrast @16px/tile": [
+      0.18487213134765626,
+      0.2819837522506714,
+      true
+    ]
+  },
+  "palette_distance": 2.9946633542636074,
+  "palette_ok": true,
+  "in_band": 9,
+  "of": 9,
+  "loops_close": true,
+  "errors": 0,
+  "critique": {
+    "style_score": 7,
+    "strengths": [
+      "Correct orthographic camera projection (45-degree tilt) and sun lighting from the west.",
+      "Strong, clear silhouette that is easily readable at Factorio zoom levels.",
+      "Solid base design incorporating industrial bolts and rim highlights matching game assets."
+    ],
+    "differences": [
+      "Materials look slightly too clean and synthetic, lacking heavy industrial wear, micro-scratches, and grease stains.",
+      "Mechanical detail density is somewhat low on the central cylinder and barrels (missing wires, hydraulics, or ammo feed belts).",
+      "Ambient occlusion and contact shadows between intersecting geometry (e.g., barrel mounts and side feed) are too soft."
+    ],
+    "fixes": [
+      "Apply a dirt/grunge mask with localized rust patches, oil drips near joints, and worn-metal edge scratches.",
+      "Add functional greebles such as flexible ammo chutes, hydraulic hoses, or exposed wiring harnesses along the sides.",
+      "Increase ambient occlusion shadow intensity in internal crevices and under overhangs.",
+      "Slightly roughen the specular response on chrome/silver trim so it resembles brushed steel rather than polished metal."
+    ]
+  },
+  "blind": {
+    "rounds": 5,
+    "picked_ours_as_vanilla": 0,
+    "rate": 0.0,
+    "against": [
+      "gun-turret (in-game, north)"
+    ]
+  }
+}

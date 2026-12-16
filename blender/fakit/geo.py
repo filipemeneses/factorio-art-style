@@ -1,0 +1,274 @@
+"""Geometry helpers for the part library: bmesh primitives, modifiers, materials.
+
+Every part is modelled in its own local frame: centred on X/Y, bottom at z = 0, front facing -Y.
+All objects of a part are parented to the part's root empty, which sits at the origin while the
+part is built and is moved into place afterwards by the compiler.
+"""
+import math
+
+import bmesh
+import bpy
+from mathutils import Euler, Vector
+
+# Short names the spec may use instead of the FA_* material names.
+PALETTE = {
+    "cream": "FA_Paint_Cream", "blue": "FA_Paint_Blue", "green": "FA_Paint_Green",
+    "red": "FA_Paint_RustRed", "rustred": "FA_Paint_RustRed",
+    "steel": "FA_Steel_Dark", "bare_steel": "FA_Steel_Bare", "iron": "FA_Iron_Rusty", "rust": "FA_Iron_Rusty",
+    "copper": "FA_Copper", "brass": "FA_Brass", "concrete": "FA_Concrete",
+    "rubber": "FA_Rubber", "hazard": "FA_Hazard", "mask": "FA_Mask",
+    "lamp_green": "FA_Lamp_Green", "lamp_orange": "FA_Lamp_Orange",
+    "lamp_blue": "FA_Lamp_Blue", "lamp_red": "FA_Lamp_Red",
+    "glass": "FA_Glass", "ore_iron": "FA_Ore_Iron", "ore_copper": "FA_Ore_Copper", "coal": "FA_Coal", "stone": "FA_Stone",
+}
+# Palette roles. Parts default to "@role" materials, so one `palette:` block in a spec re-themes
+# the whole entity. These defaults are the Nauvis-industrial look: blue-grey paint, cream
+# tanks, rusty iron structure, dark steel fittings, red accents.
+ROLES = {"paint": "blue", "light": "cream", "accent": "red", "frame": "iron", "metal": "steel",
+         "deck": "steel", "trim": "hazard", "ore": "ore_iron"}
+CLAY = "FA_Clay"
+
+
+def clay_material():
+    mat = bpy.data.materials.get(CLAY)
+    if mat is None:
+        mat = bpy.data.materials.new(CLAY)
+        try:
+            mat.use_nodes = True
+        except Exception:
+            pass
+        bsdf = next(n for n in mat.node_tree.nodes if n.bl_idname == "ShaderNodeBsdfPrincipled")
+        bsdf.inputs["Base Color"].default_value = (0.42, 0.42, 0.42, 1.0)
+        bsdf.inputs["Roughness"].default_value = 0.7
+        mat.diffuse_color = (0.55, 0.55, 0.55, 1.0)
+    return mat
+
+
+def resolve_material(key, blockout=False, roles=None):
+    key = str(key)
+    for _ in range(4):                                      # roles may point at roles
+        if not key.startswith("@"):
+            break
+        role = key[1:]
+        r = {**ROLES, **(roles or {})}
+        if role not in r:
+            raise ValueError(f"unknown palette role '{key}'. Roles: {', '.join(sorted(r))}")
+        key = str(r[role])
+    if blockout and not (str(key).startswith("lamp") or key == "mask"):   # blockouts keep lights and mask
+        return clay_material()
+    name = PALETTE.get(key, key)
+    mat = bpy.data.materials.get(name)
+    if mat is None:
+        raise ValueError(f"unknown material '{key}'. Use one of: {', '.join(sorted(PALETTE))} "
+                         f"or an FA_* material name")
+    return mat
+
+
+def _mesh(name, bm):
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    return me
+
+
+def mesh_box(name, sx, sy, sz):
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    bmesh.ops.scale(bm, vec=(sx, sy, sz), verts=bm.verts)
+    return _mesh(name, bm)
+
+
+def mesh_cyl(name, r1, r2, h, verts=32, caps=True):
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=caps, cap_tris=False, segments=verts, radius1=r1, radius2=r2, depth=h)
+    return _mesh(name, bm)
+
+
+def mesh_frustum(name, top, bottom, h, open_top=False):
+    """Box whose top is top=(w, d) and bottom is bottom=(w, d), from z=0 to z=h.
+    open_top drops the lid (give the object a Solidify modifier for wall thickness)."""
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    for v in bm.verts:
+        w, d = top if v.co.z > 0 else bottom
+        v.co = Vector((v.co.x * w, v.co.y * d, (v.co.z + 0.5) * h))
+    if open_top:
+        bm.faces.ensure_lookup_table()
+        lid = [f for f in bm.faces if all(v.co.z > h * 0.999 for v in f.verts)]
+        bmesh.ops.delete(bm, geom=lid, context="FACES_ONLY")
+    return _mesh(name, bm)
+
+
+def mesh_torus(name, major, minor, seg=32, ring=10):
+    verts, faces = [], []
+    for i in range(seg):
+        a = 2 * math.pi * i / seg
+        for j in range(ring):
+            b = 2 * math.pi * j / ring
+            r = major + minor * math.cos(b)
+            verts.append((r * math.cos(a), r * math.sin(a), minor * math.sin(b)))
+    for i in range(seg):
+        for j in range(ring):
+            a, b = i * ring + j, ((i + 1) % seg) * ring + j
+            c, d = ((i + 1) % seg) * ring + (j + 1) % ring, i * ring + (j + 1) % ring
+            faces.append((a, b, c, d))
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(verts, [], faces)
+    return me
+
+
+def mesh_gear(name, teeth, module, thick):
+    """Spur gear in the X-Z plane (axis = Y), tooth k centred at angle 2*pi*k/teeth from +X,
+    counter-clockwise as seen from the front (-Y)."""
+    r = module * teeth / 2
+    rt, rr = r + module, r - 1.25 * module
+    P = 2 * math.pi / teeth
+    prof = []
+    for k in range(teeth):
+        c = k * P
+        prof += [(c - 0.25 * P, rr), (c - 0.12 * P, rt), (c + 0.12 * P, rt), (c + 0.25 * P, rr),
+                 (c + 0.42 * P, rr), (c + 0.58 * P, rr)]
+    bm = bmesh.new()
+    front = [bm.verts.new((rad * math.cos(a), -thick / 2, rad * math.sin(a))) for a, rad in prof]
+    back = [bm.verts.new((rad * math.cos(a), thick / 2, rad * math.sin(a))) for a, rad in prof]
+    bm.faces.new(front)
+    bm.faces.new(list(reversed(back)))
+    n = len(prof)
+    for i in range(n):
+        j = (i + 1) % n
+        bm.faces.new((front[i], back[i], back[j], front[j]))
+    return _mesh(name, bm)
+
+
+def set_smooth(me, sharp_deg=35.0):
+    for p in me.polygons:
+        p.use_smooth = True
+    try:
+        me.set_sharp_from_angle(angle=math.radians(sharp_deg))
+    except Exception:
+        pass
+
+
+def add_bevel(obj, width, segments=2):
+    if width <= 0:
+        return
+    m = obj.modifiers.new("Bevel", "BEVEL")
+    m.width = width
+    m.segments = segments
+    m.limit_method = "ANGLE"
+    m.harden_normals = False
+
+
+def add_array(obj, count, offset):
+    m = obj.modifiers.new("Array", "ARRAY")
+    m.count = int(count)
+    m.use_relative_offset = False
+    m.use_constant_offset = True
+    m.constant_offset_displace = offset
+    return obj
+
+
+def add_solidify(obj, thickness, offset=-1.0):
+    m = obj.modifiers.new("Solidify", "SOLIDIFY")
+    m.thickness = thickness
+    m.offset = offset
+    return obj
+
+
+AXIS_ROT = {"z": (0.0, 0.0, 0.0), "y": (math.pi / 2, 0.0, 0.0), "x": (0.0, math.pi / 2, 0.0)}
+
+
+class Builder:
+    """Creates objects for one part, parented to its root empty."""
+
+    def __init__(self, part_id, root, coll, blockout=False, roles=None):
+        self.part_id = part_id
+        self.roles = roles or {}
+        self.root = root
+        self.coll = coll
+        self.blockout = blockout
+        self.objects = []
+        self.body = None           # (min, max) local box used for placing children; default: all objects
+
+    # -- core --------------------------------------------------------------------------------
+    def add(self, name, data, mat=None, loc=(0, 0, 0), rot=(0, 0, 0), parent=None, bevel=0.0):
+        o = bpy.data.objects.new(f"{self.part_id}/{name}", data)
+        self.coll.objects.link(o)
+        o.location = loc
+        o.rotation_euler = Euler(rot, "XYZ")
+        o.parent = parent or self.root
+        if mat is not None and hasattr(data, "materials"):
+            data.materials.clear()
+            data.materials.append(resolve_material(mat, self.blockout, self.roles))
+        if not self.blockout:
+            add_bevel(o, bevel)
+        self.objects.append(o)
+        return o
+
+    def empty(self, name, loc=(0, 0, 0), parent=None):
+        o = bpy.data.objects.new(f"{self.part_id}/{name}", None)
+        o.empty_display_size = 0.2
+        self.coll.objects.link(o)
+        o.location = loc
+        o.parent = parent or self.root
+        return o
+
+    # -- primitives (loc = centre of the primitive) -------------------------------------------
+    def box(self, name, size, loc=(0, 0, 0), mat="@metal", rot=(0, 0, 0), bevel=0.012, parent=None):
+        return self.add(name, mesh_box(name, *size), mat, loc, rot, parent, bevel)
+
+    def cyl(self, name, r, h, loc=(0, 0, 0), mat="@metal", axis="z", verts=32, bevel=0.006,
+            caps=True, r2=None, parent=None, smooth=True):
+        me = mesh_cyl(name, r, r if r2 is None else r2, h, verts, caps)
+        if smooth:
+            set_smooth(me)
+        return self.add(name, me, mat, loc, AXIS_ROT[axis], parent, bevel)
+
+    def ring(self, name, r_out, thickness, h, loc=(0, 0, 0), mat="@metal", axis="z", verts=48, parent=None):
+        """Open tube of outer radius r_out and wall thickness (inward)."""
+        me = mesh_cyl(name, r_out, r_out, h, verts, caps=False)
+        set_smooth(me)
+        o = self.add(name, me, mat, loc, AXIS_ROT[axis], parent, 0.0)
+        add_solidify(o, thickness)
+        return o
+
+    def torus(self, name, major, minor, loc=(0, 0, 0), mat="@accent", axis="z", parent=None):
+        me = mesh_torus(name, major, minor)
+        set_smooth(me, 80)
+        return self.add(name, me, mat, loc, AXIS_ROT[axis], parent, 0.0)
+
+    def frustum(self, name, top, bottom, h, loc=(0, 0, 0), mat="@metal", bevel=0.015, parent=None, wall=0.0):
+        """wall > 0: open-topped shell with that wall thickness (bins, hoppers, truck beds)."""
+        o = self.add(name, mesh_frustum(name, top, bottom, h, open_top=wall > 0), mat, loc, (0, 0, 0), parent,
+                     0.0 if wall > 0 else bevel)
+        if wall > 0:
+            add_solidify(o, wall)
+            if not self.blockout:
+                add_bevel(o, min(bevel, wall * 0.4))
+        return o
+
+    def gear(self, name, teeth, module, thick, loc=(0, 0, 0), mat="@frame", parent=None):
+        return self.add(name, mesh_gear(name, teeth, module, thick), mat, loc, (0, 0, 0), parent, 0.004)
+
+    def curve(self, name, points, radius, mat="@frame", parent=None, caps=True):
+        cu = bpy.data.curves.new(name, "CURVE")
+        cu.dimensions = "3D"
+        cu.bevel_depth = radius
+        cu.bevel_resolution = 4
+        cu.use_fill_caps = caps
+        sp = cu.splines.new("POLY")
+        sp.points.add(len(points) - 1)
+        for p, co in zip(sp.points, points):
+            p.co = (*co, 1.0)
+        return self.add(name, cu, mat, (0, 0, 0), (0, 0, 0), parent, 0.0)
+
+    def aligned_cyl(self, name, r, h, center, direction, mat="@metal", verts=24, bevel=0.004, parent=None):
+        """Cylinder centred at `center` whose axis points along `direction`."""
+        me = mesh_cyl(name, r, r, h, verts, True)
+        set_smooth(me)
+        rot = Vector((0, 0, 1)).rotation_difference(Vector(direction).normalized()).to_euler()
+        return self.add(name, me, mat, center, tuple(rot), parent, bevel)
+
+    def set_body(self, lo, hi):
+        self.body = (Vector(lo), Vector(hi))

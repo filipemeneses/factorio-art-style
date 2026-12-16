@@ -10,6 +10,31 @@ This mirrors Wube's own pipeline (FFF-146 / FFF-218), with every manual step scr
 
 Read [STYLE_GUIDE.md](STYLE_GUIDE.md) first. It explains *why* every number below is what it is.
 
+## The fast path: describe it, don't model it
+
+For most entities, write a **spec** instead of modelling by hand. A spec lists parts (housing,
+tank, chimney, gears, crank press, conveyor, barrel, wheel, imported mesh...) and where each one
+sits. `tools/kit.py` builds the model from a parametric part library that already follows every
+rule in this document, then runs sections 3–6 for you:
+
+```
+ spec.yaml ──► kit.py build ──► kit.py look ──► kit.py all ──► ingame_shot.py ──► score.py
+               model + checks    quick PNG       render, pack,   beside vanilla     scorecard
+                                                 write mod                          (+ critique)
+```
+
+```powershell
+.venv\Scripts\python tools/kit.py look examples/stamp-mill/stamp_mill.yaml --blockout
+```
+
+```powershell
+.venv\Scripts\python tools/kit.py all examples/stamp-mill/stamp_mill.yaml --mod mods/fa-stamp-mill
+```
+
+The spec format is in [SPEC.md](SPEC.md); the agent workflow is in
+[.claude/skills/factorio-art/SKILL.md](../.claude/skills/factorio-art/SKILL.md). The sections
+below are the manual path, and they explain what the kit does underneath.
+
 ---
 
 ## 0. Install
@@ -188,7 +213,37 @@ render is duplicated with *Multiply* and *Screen*, then painted through black ma
 * For static layers, open `renders/<entity>/base/0/0000.png` in Krita or Photoshop and paint. Keep
   the canvas size, and keep the file at 2× if you supersampled. Then run the packer.
 * For animated layers, do the same with a batch action or AE-style comp per frame. Or rely on the
-  packer's automatic stand-in: `--sharpen` (edge clarity) and `--clarity` (local contrast).
+  packer's automatic stand-in: `--sharpen` (edge clarity), `--clarity` (local contrast) and
+  `--highlights` (a Screen pass on bright local peaks, the paint-over's highlight strokes).
+  `kit.py` sets `--highlights` by kind: 0.4 for buildings, 0.9 for turrets and vehicles.
+
+### Automated paint-over with Gemini
+
+`tools/paintover.py` sends a still layer to a Gemini image model with a Wube-style paint-over brief
+(edge highlights, worn paint, rust streaks, grime, no outlines) and puts the result back
+pixel-exact:
+
+```powershell
+.venv\Scripts\python tools/paintover.py examples/stamp-mill/build/renders
+```
+
+```powershell
+.venv\Scripts\python tools/spritesheet.py examples/stamp-mill/build/renders-painted --out mods/fa-stamp-mill/graphics/entity/fa-stamp-mill --mod-path "__fa-stamp-mill__/graphics/entity/fa-stamp-mill"
+```
+
+* The model sees the whole machine (the still layer with the first animation frame on top), so it
+  doesn't invent parts where moving parts go. Only the still layer is changed, and only where no
+  moving part covers it.
+* `--mode detail` (default) keeps the render's colour and light and adds the painting's fine
+  detail, clipped to ±`--detail-clip`. Image models like to draw outlines and add moss or colour
+  shifts, and this mode can't pass those through; near the silhouette it may only darken.
+  `--mode blend --strength 0.5` mixes the painting in when the model behaved.
+* Paintings whose silhouette drifts (IoU below `--min-iou`, default 0.85) are refused.
+* Each run saves `paintover-*.png` (render | painting | kept result) and the raw painting, so
+  `--reuse` can re-tune the post-processing without new calls.
+* Models: `gemini-3.1-flash-image` (default), `gemini-3-pro-image` (best),
+  `gemini-3.1-flash-lite-image` (cheapest). Image generation needs a Gemini key with billing; the
+  free tier has no image quota.
 
 ---
 
@@ -213,6 +268,8 @@ return
 
 The packer also:
 * downsamples with premultiplied-alpha Lanczos;
+* sharpens, adds local contrast and, with `--highlights N`, screens bright local peaks toward
+  white (main layers);
 * makes shadows pure black with levelled alpha (`--shadow-levels`);
 * merges and levels contact AO (`--ao-levels`, `--ao-strength`);
 * trims every frame to one even-sized box;
@@ -312,6 +369,77 @@ taken after the entities are removed, so the ground texture doesn't skew the num
 
 ---
 
+## Score and iterate
+
+`tools/score.py` turns "does it look like Factorio?" into numbers. It composites the packed sprites
+the game will draw and measures them against vanilla peers read from your install:
+
+```powershell
+.venv\Scripts\python tools/score.py examples/stamp-mill/stamp_mill.yaml --mod mods/fa-stamp-mill --critique
+```
+
+| Metric | What it catches |
+|---|---|
+| mean brightness, p95, p99, % above 0.85 | too dark or too flat, missing edge highlights |
+| saturation, warmth (R−B) | wrong palette temperature |
+| fine detail (mean Laplacian) | too plain, or noisy |
+| shape contrast at 16 px/tile | muddy when zoomed out |
+| palette distance (CIELAB) | colours vanilla doesn't use |
+
+Each metric passes when it is inside the peers' range plus a tolerance. Default peers:
+assembling machine 2, chemical plant, centrifuge, oil refinery and steam engine for buildings;
+gun turret and laser turret (base plus head) for turrets; car and tank for vehicles. The scorecard
+(`examples/NAME/score/scorecard.md`) also lists the kit's structure checks. The levers for each
+metric are in the skill
+([SKILL.md](../.claude/skills/factorio-art/SKILL.md#levers-metric-off--what-to-change-in-the-spec)).
+
+* `--critique` sends **only your sprite** to a Gemini vision model (free tier is enough) and asks
+  for a style score out of 10, the main differences and concrete fixes.
+* `--blind-ingame examples/NAME/ingame` crops your entity and the vanilla peer from the same
+  in-game screenshot and asks, sides shuffled, which one is from the base game. About 50 % means
+  indistinguishable. This sends a screenshot that includes the vanilla sprite, so it is opt-in.
+
+Benchmark history for the 5×5 stamp mill:
+
+| Version | Metrics in band | In-game vs oil refinery (mean / p99) | Critique | Blind test |
+|---|---|---|---|---|
+| steel deck, blue roof | 4 / 9 (too dark, too cool) | −0.09 / −0.08 | | |
+| concrete deck, cream roof | **9 / 9** | −0.02 / +0.01 | 6 / 10: too clean, boxy | 0 / 6 picked as vanilla |
+| same, with the bare-steel library and highlight pass 0.4 | **9 / 9** | −0.02 / +0.07 | 4 / 10: too clean, blocky, tan roof | 0 / 5 |
+
+The turret and the vehicle. Rows marked * were scored against one peer, drawn head only (the gun
+turret, the car), so their bands were narrower; the rest use gun turret + laser turret and
+car + tank.
+
+| Entity, version | Metrics in band | In game vs peer (mean / p99) | Critique | Blind test |
+|---|---|---|---|---|
+| turret, green box head * | 3 / 9 | −0.06 / +0.00 | 7 / 10 | |
+| turret, brass roof * | 4 / 9 | −0.04 / +0.00 | 6 / 10: blocky, too clean | 0 / 6 |
+| turret, rust drum head, bare-steel guns, no hazard trim | **9 / 9** | −0.05 / −0.03 | 7 / 10: too clean, wants cables and feeds | 0 / 5 |
+| hauler, blue paint * | 1 / 9 | −0.03 / −0.15 | | |
+| hauler, warm grey paint, cream roof * | 5 / 9 | +0.02 / −0.12 | | |
+| hauler, steel body, bare-steel roof, no hazard trim | **8 / 9** (detail: the ore load) | +0.00 / +0.00 | 5 / 10: roof reads as concrete, ore as loose cubes | 0 / 5 |
+
+What moved the numbers, in order of effect:
+
+1. **Light bare steel** (`bare_steel`) for barrels, roofs and bumpers. Vanilla's brightest pixels
+   on small entities are worn, unpainted metal facing the sun. Wider bevels only added edge lines.
+2. **The packer's highlight pass** (`--highlights`), standing in for the paint-over's Screen
+   strokes: every vanilla turret and vehicle reaches p99 = 1.0, and renders alone stop near 0.9.
+3. **No hazard stripes on small entities.** One striped band on the turret pedestal was the
+   largest source of saturation and fine detail.
+4. **Round forms** (banded, domed `cylinder`) instead of a box head.
+
+The numbers now match vanilla for all three. Gemini still picks the base-game sprite every time,
+and its critiques agree on what is left: surfaces too clean (no oil, soot, grime streaks), no
+loose cables, hoses or feeds, loads that read as loose cubes rather than a pile, and big flat
+light roofs that read as concrete. Those are part-library and material work, not metrics.
+Critique scores also move by ±2 between runs of the same sprite, so compare trends, not
+single scores.
+
+
+---
+
 ## Troubleshooting
 
 | Symptom | Fix |
@@ -326,3 +454,8 @@ taken after the entities are removed, so the ground texture doesn't skew the num
 | In-game check: "Factorio exited before the screenshots were taken" | Close any Factorio that's already running. Steam may refuse a second copy. |
 | In-game report shows `no_power`, `no_recipe` or `no_ingredients` | Pass a `--recipe` your machine can make, or a `--setup` Lua function that prepares it. |
 | In-game shadow darkness lighter than vanilla's 0.50 | The shadow sprite has partial alpha. Keep it solid black and let `draw_as_shadow` set the opacity. |
+| `kit.py`: every part ends up on the ground | Use `kit.py` to load YAML specs: plain YAML 1.1 reads the key `on:` as `true`. The kit's loader treats only `true`/`false` as booleans. |
+| `kit.py`: "floats" or "sticks out of the footprint" | Read the part boxes in `build/NAME.report.json` and adjust `at`, `z` or the size. A part must touch the ground or another part. |
+| `kit.py`: a gear or fan "will strobe" | It moves half its tooth or blade spacing per frame or more. Lower `turns` or raise `loop`. |
+| Mod fails to load: "Incompatible Factorio version" | `kit.py mod` reads the version from your game; pass `factorio_version:` in the spec to override. |
+| `paintover.py`: HTTP 429 | The Gemini key has no image quota (free tier). Enable billing, or pass another `--model`. |

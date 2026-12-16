@@ -1,0 +1,79 @@
+---
+name: factorio-art
+description: Make Factorio buildings, turrets and vehicles in the vanilla art style with this repo's spec-driven kit (YAML spec -> Blender parts library -> rig render -> sprite sheets -> mod -> in-game check -> scorecard). Use when asked to create, model, render, animate, restyle, score or improve a Factorio entity sprite or mod here.
+---
+
+# Factorio-style entities from a spec
+
+You describe the entity as parts in a YAML spec. The kit builds the 3D model, keeps every
+animation loop seamless, renders it exactly like vanilla (45° ortho camera, 64 px/tile, sun from
+the west), packs the sheets and Lua, and writes a mod. You judge the result from images and
+numbers, then edit the spec. Never hand-model in Blender or hand-write sprite Lua.
+
+Read first: `docs/SPEC.md` (every part and key). Background: `docs/STYLE_GUIDE.md`.
+Examples to copy from: `examples/stamp-mill/stamp_mill.yaml` (5×5 building with press, gears,
+flywheel, belt), `examples/autocannon-turret/autocannon_turret.yaml`,
+`examples/ore-hauler/ore_hauler.yaml`.
+
+Commands use the venv python (`.venv\Scripts\python` on Windows, `.venv/bin/python` elsewhere).
+Set `BLENDER_EXE` if Blender is not on PATH.
+
+## Workflow
+
+1. **Brief.** Get the entity's kind, footprint, function and three mood keywords (vanilla's
+   foundry brief was "heavy, industrial, powerful"). Pick 1–3 vanilla peers of similar size and
+   role (`tools/score.py --help` lists the known ones).
+2. **Spec, big masses first.** The footprint must look full: vanilla buildings cover it with
+   machine mass and show little bare base. Then add moving parts where the camera sees them
+   (wheels and gears on south faces, fans on top). Then detail: pipes, ladders, lamps, louvres,
+   greebles, and a mask panel for the player tint. Set the theme once in `palette:`.
+3. **Blockout:** `kit.py look SPEC --blockout`. Open the PNG it prints with your image tool.
+   Fix every validation **error** (outside the footprint, floating, loop not closing, strobing)
+   and the warnings that matter. Check composition: nothing important hidden behind something
+   taller, a readable silhouette.
+4. **Materials:** `kit.py look SPEC`. Check the palette and the light/dark balance.
+5. **Full build:** `kit.py all SPEC --mod mods/NAME` (about 2 min for a 5×5 with a 32-frame
+   loop; 64-direction turrets and vehicles take about 4 min). Run it in the background.
+6. **In game:** `tools/ingame_shot.py mods/NAME --compare PEER --out examples/NAME/ingame`.
+   Look at `day.png`. Status must be `working` for buildings; the report compares brightness,
+   detail and shadow with the peer.
+7. **Score:** `tools/score.py SPEC --mod mods/NAME --critique`. Fix the metrics marked
+   **off**, starting with the largest gaps, using the levers below. Rebuild and score again.
+   Stop when every metric is in band and the critique has no major complaints. Report the
+   scorecard honestly, including what is still off.
+8. **Optional:** `tools/paintover.py examples/NAME/build/renders`, then pack the `-painted`
+   folder (see `docs/WORKFLOW.md`). Image parts: generate single parts (not whole buildings)
+   with an image-to-3D model and add them as `type: mesh`.
+
+## Levers: metric off → what to change in the spec
+
+| Off | Change |
+|---|---|
+| mean brightness / p95 low | Lighter roles for the big visible areas: roofs (`roof_paint: "@light"` or `bare_steel`), `deck: concrete`, cream tanks, `metal: bare_steel` on turrets and vehicles. Less exposed dark steel. |
+| mean brightness high | A big light roof dominates: darker `roof_paint`, or break it up with `greebles`. |
+| highlights (p99) / bright pixels low | Light bare metal facing up (`bare_steel` barrels, roofs, bumpers) and rounded forms: `cylinder` with `bands`, `rims`, `top: dome`. Then `pack: {highlights: ...}` (default 0.4 buildings, 0.9 turrets and vehicles). Thin bevels alone add edge lines, not bright areas. |
+| warmth low (too blue or grey) | `frame: iron`, cream or rust accents, copper/brass fittings, less blue area. |
+| warmth or saturation high | Drop hazard trim first (`trim: null`, no `@trim` boxes): it is the most saturated, busiest material. Then fewer accent parts, more steel. |
+| fine detail low | `greebles: N` on roofs, `panels: riveted`, louvres, more small parts. |
+| fine detail high, noisy | Hazard stripes, then ore loads (`chunks` lower), tiny parts, `greebles` down. A loaded vehicle can stay above an empty peer: say so in the report. |
+| shape contrast low (muddy when zoomed out) | Light tops against darker walls, strong value steps between big masses, a tall element (chimney, tank). |
+| palette distance high | Stick to the library's paint colours and `ore_*` loads. |
+| critique: "too clean" or "boxy" | Replace housings with banded `cylinder` drums, wrap pipes around the body, stack forms. Vanilla avoids big plain planes; turrets and vehicles are round, bare, rusty metal rather than painted boxes. |
+
+To try levers fast, build variants of the spec and compare them with `kit.py look`. For
+highlight metrics, judge from full renders: quick looks use 16 denoised samples, which smear
+thin highlights.
+
+## Rules that are easy to break
+
+* Parts refer only to parts above them in the list. Quote roles in flow maps: `paint: "@frame"`.
+* Buildings face south. Turret barrels and vehicle fronts face **north** (mount barrels on a
+  north wall).
+* Spins close when `turns × symmetry` is whole, and must move < 0.5 (ideally < 0.25) of their
+  symmetry period per frame. Small fast gears strobe first: lower `turns` or raise `loop`.
+* Keep lamps visible (south or west faces, roofs). They are off in the main sprite and lit in the
+  glow layer.
+* Every frame of a vanilla sprite is lit the same way: never move the camera or the sun. Change
+  the model or the palette.
+* Don't commit vanilla sprites or recreations of them. Generated `build/` folders stay out of
+  git; the mod, `preview/`, `ingame/` and `score/` are the deliverables.

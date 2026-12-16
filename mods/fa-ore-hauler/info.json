@@ -1,0 +1,11 @@
+{
+  "name": "fa-ore-hauler",
+  "version": "0.1.0",
+  "title": "Ore hauler",
+  "author": "factorio-art-style kit",
+  "factorio_version": "2.1",
+  "dependencies": [
+    "base >= 2.1"
+  ],
+  "description": "Ore hauler: built from a factorio-art-style spec."
+}

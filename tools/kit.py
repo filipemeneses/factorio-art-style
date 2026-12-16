@@ -1,0 +1,321 @@
+#!/usr/bin/env python3
+"""Spec-driven pipeline: YAML building spec -> Blender model -> renders -> sprite sheets -> mod.
+
+    python tools/kit.py build  SPEC.yaml [--blockout]      # model + validation report
+    python tools/kit.py look   SPEC.yaml [--blockout]      # + one quick still (PNG) to review
+    python tools/kit.py render SPEC.yaml [--quick] [--only base,anim]
+    python tools/kit.py pack   SPEC.yaml --mod mods/my-mod
+    python tools/kit.py all    SPEC.yaml --mod mods/my-mod  # build, render, pack, write the mod
+
+Everything generated goes into SPEC_DIR/build/ (ignored by git) except the packed sheets, which
+go into the mod, and the preview GIF, which goes into SPEC_DIR/preview/.
+The spec format is documented in docs/SPEC.md. Blender is found through --blender, the
+BLENDER_EXE environment variable, PATH, or the usual install folders.
+"""
+import argparse
+import glob
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+BUILD_PY = ROOT / "blender" / "fakit" / "build.py"
+RIG_PY = ROOT / "blender" / "factorio_rig.py"
+PACKER = ROOT / "tools" / "spritesheet.py"
+
+
+# ---------------------------------------------------------------------------------------------
+def load_spec(path):
+    path = Path(path)
+    text = path.read_text(encoding="utf-8")
+    if path.suffix.lower() in (".yaml", ".yml"):
+        try:
+            import yaml
+        except ImportError:
+            sys.exit("PyYAML is missing: pip install -r requirements.txt (or write the spec as .json)")
+        spec = yaml.load(text, Loader=_spec_loader(yaml))
+    else:
+        spec = json.loads(text)
+    if not isinstance(spec, dict) or "parts" not in spec:
+        sys.exit(f"{path}: a spec is a mapping with at least name, tiles and parts")
+    spec.setdefault("name", path.stem.replace("_", "-"))
+    for part in spec.get("parts", []):                 # mesh files are relative to the spec
+        if isinstance(part, dict) and part.get("file"):
+            f = Path(part["file"])
+            part["file"] = str(f if f.is_absolute() else (path.resolve().parent / f).resolve())
+    return spec
+
+
+def _spec_loader(yaml):
+    """SafeLoader where only true/false are booleans. Plain YAML 1.1 turns the key `on:` (and
+    yes/no/off) into True/False, which would silently drop every part's mount point."""
+    import re
+
+    class SpecLoader(yaml.SafeLoader):
+        pass
+
+    SpecLoader.yaml_implicit_resolvers = {
+        k: [(tag, rx) for tag, rx in v if tag != "tag:yaml.org,2002:bool"]
+        for k, v in yaml.SafeLoader.yaml_implicit_resolvers.items()}
+    SpecLoader.add_implicit_resolver("tag:yaml.org,2002:bool", re.compile(r"^(?:true|True|TRUE|false|False|FALSE)$"),
+                                     list("tTfF"))
+    return SpecLoader
+
+
+def find_blender(explicit=None):
+    cands = [explicit, os.environ.get("BLENDER_EXE"), shutil.which("blender")]
+    if os.name == "nt":
+        cands += sorted(glob.glob(r"C:\Program Files\Blender Foundation\Blender*\blender.exe"), reverse=True)
+    else:
+        cands += ["/Applications/Blender.app/Contents/MacOS/Blender", "/usr/bin/blender", "/snap/bin/blender"]
+    for c in cands:
+        if c and Path(c).is_file():
+            return str(c)
+    sys.exit("Blender not found: pass --blender PATH or set BLENDER_EXE")
+
+
+class Paths:
+    def __init__(self, spec_path, spec):
+        self.spec_path = Path(spec_path).resolve()
+        self.dir = self.spec_path.parent
+        self.name = spec["name"]
+        self.build = self.dir / "build"
+        self.json = self.build / f"{self.name}.spec.json"
+        self.blend = self.build / f"{self.name}.blend"
+        self.config = self.build / f"{self.name}.render.json"
+        self.report = self.build / f"{self.name}.report.json"
+        self.renders = self.build / "renders"
+        self.look = self.build / "look"
+        self.preview = self.dir / "preview"
+
+    def config_for(self, suffix):
+        return self.build / f"{self.name}{suffix}.render.json"
+
+    def renders_for(self, suffix):
+        return self.build / ("renders" + suffix)
+
+    def suffixes(self):
+        """'' for the main render, '-pedestal' for a turret base, ... (from the build report)."""
+        if self.report.exists():
+            return json.loads(self.report.read_text(encoding="utf-8")).get("configs", [""])
+        return [""]
+
+
+def run(cmd, quiet_prefixes=()):
+    """Run a command, stream its useful lines, return the exit code."""
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+    for line in p.stdout:
+        if quiet_prefixes and not line.startswith(quiet_prefixes):
+            continue
+        sys.stdout.write(line)
+    return p.wait()
+
+
+# ---------------------------------------------------------------------------------------------
+def cmd_build(a, spec, P):
+    P.build.mkdir(parents=True, exist_ok=True)
+    P.json.write_text(json.dumps(spec, indent=2), encoding="utf-8")
+    cmd = [find_blender(a.blender), "-b", "--factory-startup", "--python", str(BUILD_PY), "--",
+           str(P.json), "--blend", str(P.blend), "--config", str(P.config), "--report", str(P.report)]
+    if a.blockout:
+        cmd.append("--blockout")
+    code = run(cmd, quiet_prefixes=("[fakit]", "Traceback", "  File", "    ", "Error", "SpecError"))
+    if code == 2 or not P.report.exists():
+        sys.exit(f"build failed (exit {code})")
+    rep = json.loads(P.report.read_text(encoding="utf-8"))
+    print_report(rep)
+    if code == 3 and not a.force:
+        sys.exit("validation errors: fix the spec (or pass --force to carry on anyway)")
+    return rep
+
+
+def print_report(rep):
+    print(f"\n{rep['name']}: {rep['parts']} parts, {rep['objects']} objects "
+          f"({rep['objects_per_tile']}/tile), height {rep['height_m']} m, canvas {rep['canvas']} tiles")
+    if rep["loops"]:
+        print("motions:")
+        for r in rep["loops"]:
+            extra = ""
+            if "period_fraction" in r:
+                extra = f"  {r['per_frame_deg']} deg/frame, {r['period_fraction']} of symmetry period"
+            elif "max_step" in r:
+                extra = f"  max {r['max_step']} m/frame"
+            print(f"  {'ok ' if r['closes'] else 'BAD'} {r['object']}: {r['motion']}{extra}")
+    for i in rep["issues"]:
+        print(f"  {i['level'].upper():7s} {i['part'] or '-'}: {i['message']}")
+    if not rep["issues"]:
+        print("  no issues")
+
+
+def cmd_render(a, spec, P, layers=None, out=None, quick=None, frames=None, config=None):
+    if config is None and out is None:              # every config of the entity
+        for suffix in P.suffixes():
+            r = P.renders_for(suffix)
+            if r.exists() and not getattr(a, "only", None):
+                shutil.rmtree(r)
+            cmd_render(a, spec, P, layers, r, quick, frames, P.config_for(suffix))
+        return
+    cmd = [find_blender(a.blender), str(P.blend), "-b", "--python", str(RIG_PY), "--", "render",
+           "--config", str(config or P.config), "--out", str(out or P.renders)]
+    only = layers or getattr(a, "only", None)
+    if only:
+        cmd += ["--only", only]
+    if quick if quick is not None else getattr(a, "quick", False):
+        cmd.append("--quick")
+    if frames:
+        cmd += ["--frames", str(frames[0]), str(frames[1])]
+    code = run(cmd, quiet_prefixes=("[factorio-rig]", "Traceback", "  File", "Error"))
+    if code != 0:
+        sys.exit(f"render failed (exit {code})")
+
+
+def _first_frames(render_dir, names, direction=0):
+    """First frame of each named layer for one direction, composited in order."""
+    from PIL import Image
+    man = json.loads((render_dir / "manifest.json").read_text(encoding="utf-8"))
+    im = None
+    for L in man["layers"]:
+        if L["name"] not in names:
+            continue
+        files = sorted((render_dir / L["path"] / str(direction)).glob("*.png"))
+        if not files:
+            continue
+        layer = Image.open(files[0]).convert("RGBA")
+        im = layer if im is None else Image.alpha_composite(im, layer)
+    return im
+
+
+def cmd_look(a, spec, P):
+    """Quick stills to review: buildings get one image (base + first anim frame); turrets and
+    vehicles get 8 directions in a row (pedestal under the head)."""
+    from PIL import Image
+    rep = json.loads(P.report.read_text(encoding="utf-8"))
+    if P.look.exists():
+        shutil.rmtree(P.look)
+    P.look.mkdir(parents=True)
+    rotated = rep.get("kind", "building") != "building"
+    shots = {}
+    for suffix in rep.get("configs", [""]):
+        cfg = json.loads(P.config_for(suffix).read_text(encoding="utf-8"))
+        if cfg.get("directions", 1) > 1:
+            cfg["directions"] = 8
+        cfg["layers"] = [L for L in cfg["layers"] if L["pass"] == "main"]
+        look_cfg = P.look / f"look{suffix}.json"
+        look_cfg.write_text(json.dumps(cfg), encoding="utf-8")
+        out = P.look / ("r" + suffix)
+        cmd_render(a, spec, P, out=out, quick=True, frames=(1, 1), config=look_cfg)
+        shots[suffix] = (out, [L["name"] for L in cfg["layers"]], cfg.get("directions", 1))
+    bg = (92, 82, 66, 255)
+    if not rotated:
+        out, names, _ = shots[""]
+        im = _first_frames(out, names)
+        if im is None:
+            sys.exit("look: nothing rendered")
+        im = Image.alpha_composite(Image.new("RGBA", im.size, bg), im)
+    else:
+        out, names, n = shots[""]
+        tiles = []
+        for d in range(n):
+            head = _first_frames(out, names, d)
+            frame = Image.new("RGBA", head.size, bg)
+            if "-pedestal" in shots:
+                bo, bn, _ = shots["-pedestal"]
+                ped = _first_frames(bo, bn)
+                if ped is not None:
+                    pc = Image.new("RGBA", head.size)
+                    pc.paste(ped, ((head.width - ped.width) // 2, (head.height - ped.height) // 2))
+                    frame = Image.alpha_composite(frame, pc)
+            tiles.append(Image.alpha_composite(frame, head))
+        im = Image.new("RGBA", (tiles[0].width * len(tiles), tiles[0].height), bg)
+        for i, t in enumerate(tiles):
+            im.paste(t, (i * t.width, 0))
+    path = P.build / f"{P.name}-look.png"
+    im.convert("RGB").save(path)
+    print(f"look: {path}")
+    return path
+
+
+def mod_paths(a, spec):
+    mod = Path(a.mod).resolve()
+    mod_name = mod.name
+    gfx = mod / "graphics" / "entity" / spec["name"]
+    return mod, mod_name, gfx
+
+
+# Screen highlight pass by kind (tools/spritesheet.py --highlights). Measured on the base game:
+# buildings reach p99 value 0.84-0.98, while the gun turret, laser turret, car and tank all reach
+# 1.0, with 2.6-11 % of their pixels above 0.85.
+HIGHLIGHTS = {"building": 0.4, "turret": 0.9, "vehicle": 0.9}
+
+
+def pack_options(spec):
+    """Packer options from the spec's `pack:` block (highlights, sharpen, clarity), with the
+    highlight pass defaulting by kind."""
+    opts = {"highlights": HIGHLIGHTS.get(spec.get("kind", "building"), 0.5)}
+    for key, val in (spec.get("pack") or {}).items():
+        if key not in ("highlights", "sharpen", "clarity"):
+            sys.exit(f"pack: unknown option '{key}' (highlights, sharpen, clarity)")
+        opts[key] = val
+    return opts
+
+
+def cmd_pack(a, spec, P):
+    if not a.mod:
+        sys.exit("pack: pass --mod MOD_DIR")
+    mod, mod_name, gfx = mod_paths(a, spec)
+    gfx.mkdir(parents=True, exist_ok=True)
+    for suffix in P.suffixes():
+        cmd = [sys.executable, str(PACKER), str(P.renders_for(suffix)), "--out", str(gfx),
+               "--name", spec["name"] + suffix,
+               "--mod-path", f"__{mod_name}__/graphics/entity/{spec['name']}", "--preview-dir", str(P.preview)]
+        for key, val in pack_options(spec).items():
+            cmd += [f"--{key}", str(val)]
+        for r in a.reference or []:
+            cmd += ["--reference", r]
+        code = run(cmd)
+        if code != 0:
+            sys.exit(f"pack failed (exit {code})")
+
+
+def cmd_mod(a, spec, P):
+    from kit_mod import write_mod                       # noqa: E402 (tools/ is on sys.path)
+    mod, mod_name, gfx = mod_paths(a, spec)
+    rep = json.loads(P.report.read_text(encoding="utf-8")) if P.report.exists() else {}
+    write_mod(mod, mod_name, spec, rep, force=a.force_mod)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("command", choices=["build", "look", "render", "pack", "mod", "all"])
+    ap.add_argument("spec")
+    ap.add_argument("--blockout", action="store_true", help="grey clay materials, no bevels (stage 1)")
+    ap.add_argument("--quick", action="store_true", help="draft render quality")
+    ap.add_argument("--only", help="comma-separated layers to render")
+    ap.add_argument("--mod", help="mod folder for pack / mod / all")
+    ap.add_argument("--reference", action="append", help="vanilla sprite to compare in the packer's preview")
+    ap.add_argument("--force", action="store_true", help="carry on past validation errors")
+    ap.add_argument("--force-mod", action="store_true", help="overwrite an existing data.lua")
+    ap.add_argument("--no-build", action="store_true", help="render/pack without rebuilding the model")
+    ap.add_argument("--blender")
+    a = ap.parse_args(argv)
+    spec = load_spec(a.spec)
+    P = Paths(a.spec, spec)
+    sys.path.insert(0, str(ROOT / "tools"))
+    c = a.command
+    if c in ("build", "look", "render", "all") and not (a.no_build and P.blend.exists()):
+        cmd_build(a, spec, P)
+    if c == "look":
+        cmd_look(a, spec, P)
+    if c in ("render", "all"):
+        cmd_render(a, spec, P)
+    if c in ("pack", "all"):
+        cmd_pack(a, spec, P)
+    if c in ("mod", "all"):
+        cmd_mod(a, spec, P)
+
+
+if __name__ == "__main__":
+    main()
