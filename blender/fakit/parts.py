@@ -48,6 +48,7 @@ DEFAULTS = {
     "furnace_mouth": {"size": [0.7, 0.5], "color": "orange", "paint": "@metal"},
     "mask_panel": {"size": [0.8, 0.5]},
     "cable":     {"path": None, "radius": 0.025, "paint": "rubber"},
+    "ammo_belt": {"path": None, "radius": 0.022, "length": 0.11, "pitch": 0.055, "paint": "brass", "link": "@frame"},
     "valve":     {"radius": 0.14, "paint": "@accent"},
     "greebles":  {"area": [1.0, 1.0], "count": 6, "seed": 1},
     "mesh":      {"file": None, "size": 1.0, "paint": "@metal", "fit": "height", "orient": [0, 0, 0],
@@ -283,7 +284,7 @@ def greeble_area(b, name, lo, hi, n, rng):
             b.box(f"{name}{i}", s, (x, y, z + s[2] / 2), rng.choice(["@metal", "@frame"]), bevel=0.012)
         elif kind == "stub":
             hh = rng.uniform(0.12, 0.3)
-            b.cyl(f"{name}{i}", 0.06, hh, (x, y, z + hh / 2), "@metal", verts=16)
+            b.cyl(f"{name}{i}", 0.06, hh, (x, y, z + hh / 2), "copper", verts=16)   # vanilla's brass/copper pipe cluster
             b.cyl(f"{name}{i}c", 0.085, 0.04, (x, y, z + hh), "@metal", verts=16)
         elif kind == "jbox":
             b.box(f"{name}{i}", (0.2, 0.14, 0.18), (x, y, z + 0.09), "green", bevel=0.012)
@@ -438,6 +439,33 @@ def cable(b, p):
     pts = [Vector(v) for v in p["path"]]
     lo = tuple(min(v[i] for v in pts) for i in range(3))
     hi = tuple(max(v[i] for v in pts) for i in range(3))
+    return {"body": (lo, hi)}
+
+
+def ammo_belt(b, p):
+    """Belt of cartridges along a path (an ammo feed): brass cases lying across a dark link strip.
+    Vanilla's gun turret gets most of its strong colour from such a belt."""
+    pts = [Vector(v) for v in p["path"]]
+    r, ln, pitch = p["radius"], p["length"], p["pitch"]
+    b.curve("link", [tuple(v) for v in pts], r * 0.55, p["link"])
+    k, carry = 0, pitch / 2
+    for a, c in zip(pts, pts[1:]):
+        d = c - a
+        seg = d.length
+        if seg < 1e-6:
+            continue
+        across = d.normalized().cross(Vector((0, 0, 1)))
+        if across.length < 0.3:                      # a vertical run: lay cases along x
+            across = Vector((1, 0, 0))
+        t = carry
+        while t <= seg:
+            b.aligned_cyl(f"case{k}", r, ln, tuple(a + d * (t / seg)), tuple(across.normalized()), p["paint"],
+                          verts=10, bevel=0.0)
+            k += 1
+            t += pitch
+        carry = t - seg
+    lo = tuple(min(v[i] for v in pts) - ln / 2 for i in range(3))
+    hi = tuple(max(v[i] for v in pts) + ln / 2 for i in range(3))
     return {"body": (lo, hi)}
 
 
@@ -995,7 +1023,7 @@ BUILDERS = {
     "plinth": plinth, "housing": housing, "tank": tank, "hopper": hopper, "chimney": chimney,
     "pipe": pipe, "port": port, "beam": beam, "lamp": lamp, "louvre": louvre, "motor": motor,
     "ladder": ladder, "railing": railing, "furnace_mouth": furnace_mouth, "mask_panel": mask_panel,
-    "cable": cable, "valve": valve, "greebles": greebles,
+    "cable": cable, "ammo_belt": ammo_belt, "valve": valve, "greebles": greebles,
     "fan": fan, "flywheel": flywheel, "gears": gears, "crank_press": crank_press, "piston": piston,
     "conveyor": conveyor, "rocker": rocker,
     "box": box_part, "cylinder": cylinder_part, "frustum": frustum_part, "mesh": mesh,

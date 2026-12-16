@@ -3,6 +3,8 @@
 # flywheel and gear train driving it, a hopper feeding a belt, a water tank and a tall stack."
 # Peers in vanilla: oil refinery (5x5, fills its footprint), steam engine (flywheel and crank
 # motion), assembling machine 2 (paint, detail density).
+# Colour, as on assembling machine 2: blue walls and press frame for the second hue family; brass
+# gears and fan blades, a copper riser and red flywheels for the strong accents.
 #
 #   python tools/kit.py look stamp_mill.yaml --blockout   # stage 1: grey blockout, motion check
 #   python tools/kit.py look stamp_mill.yaml              # stage 2: materials, quick still
@@ -38,7 +40,7 @@ parts:
       - {face: west, at: [-0.5, 0.95], size: [0.9, 0.55]}
       - {face: south, at: [-1.55, 1.05], size: [0.45, 0.6]}
   - {id: stack, type: chimney, on: hall.top, at: [-1.35, 0.65], height: 2.5, radius: 0.28}
-  - {id: roof-fan, type: fan, on: hall.top, at: [0.25, 0.35], radius: 0.52, turns: 0.5}
+  - {id: roof-fan, type: fan, on: hall.top, at: [0.25, 0.35], radius: 0.52, turns: 0.5, blade_paint: brass}
   - {id: roof-rail, type: railing, on: hall.top, at: [-0.2, -1.12], length: 3.0, posts: 6}
   - {id: hall-ladder, type: ladder, on: hall.west, at: [0.75, 0.0], height: 1.7}
   - {id: status, type: lamp, on: hall.south, at: [1.65, 1.35], color: green}
@@ -49,6 +51,7 @@ parts:
   - id: tank-riser
     type: pipe
     radius: 0.09
+    paint: copper
     path:
       - {at: tank.top, offset: [0, 0, -0.05]}
       - {at: tank.top, offset: [0, 0, 0.3]}
@@ -65,6 +68,7 @@ parts:
     teeth: [24, 12]
     module: 0.04
     angle: 15
+    paint: brass                  # vanilla's machines show their gears in brass and orange rust
     driven_by: {part: flywheel, ratio: 0.25}
   - id: press
     type: crank_press

@@ -56,14 +56,18 @@ Set `BLENDER_EXE` if Blender is not on PATH.
 | mean brightness high | A big light roof dominates: darker `roof_paint`, or break it up with `greebles`. |
 | highlights (p99) / bright pixels low | Light bare metal facing up (`bare_steel` barrels, roofs, bumpers) and rounded forms: `cylinder` with `bands`, `rims`, `top: dome`. Then `pack: {highlights: ...}` (default 0.4 buildings, 0.9 turrets and vehicles). Thin bevels alone add edge lines, not bright areas. |
 | warmth low (too blue or grey) | `frame: iron`, cream or rust accents, copper/brass fittings, less blue area. |
-| chroma low (too grey) | Add the colour areas vanilla always has (STYLE_GUIDE §5, colour composition): a warm majority (`frame: iron`, cream, rust), a cool family (blue-grey paint, a teal panel, glass) and a few strong accents (brass, copper, red paint, lamps). Weathering cannot supply them. |
+| chroma low (too grey) | Add the colour areas vanilla always has (STYLE_GUIDE §5, colour composition): a warm majority (`frame: iron`, cream, rust), a second family (olive `green` or `blue` paint) and a few strong accents (brass, copper, red paint, lamps). Weathering cannot supply them. |
+| chroma high | Colour spread over the bulk: a plainer body (`paint: steel` under brass trim), fewer rusty-iron areas, and keep the colour in the accents. |
+| % strong colour low | Brass or copper parts the camera sees: an `ammo_belt` over a turret, brass rims (`band_paint: brass`), gears or fan blades (`paint: brass`, `blade_paint: brass`), copper pipes, red tail lamps and brass rams on a vehicle's tailgate. Not on north faces or behind tall parts. |
+| % cool colour low | An olive `green` or `blue` part of some size: an ammo drum, a motor, a panel, wall paint (`paint: blue`). Tiny parts and cupolas behind rims don't register. |
+| % cool colour high | Fewer green or blue parts, or keep the blue to walls that face east (in shade). |
 | warmth or chroma high | Drop hazard trim first (`trim: null`, no `@trim` boxes): it is the most saturated, busiest material. Then big rusty-iron areas (`frame: steel`), `render: {weathering: {rust_tones: 0.2, dust: 0.7}}`, fewer accent parts. |
 | fine detail low | `greebles: N` on roofs, `panels: riveted`, louvres, more small parts. |
 | fine detail high, noisy | Hazard stripes, then ore loads (`chunks` lower), tiny parts, `greebles` down. A loaded vehicle can stay above an empty peer: say so in the report. |
 | mid detail (2–4 px) low | More parts 4–8 cm across: bolts, brackets, small pipes, hatches, chips (`weathering: {chips: 1.5}`). Then `pack: {cavity, edges}` up. |
 | mid detail high | `pack: {edges, cavity}` down; fewer thin parallel rims and frames. |
 | fine / coarse high | Keep `sharpen` 0. Then ore loads (`chunks` lower), tiny parts, thin bright rims side by side. Bigger, fewer parts beat many tiny ones. |
-| colour grain low | Small parts in contrasting materials next to each other: brass or copper fittings, a red accent on steel, ammo belts, cables, rust on bare metal. Texture alone (`weathering`) reaches about 3; vanilla's extra comes from composition. |
+| colour grain low | Mid-size parts in contrasting materials next to each other: brass rims on dark steel, an ammo belt, brass gears, a copper pipe on cream, rust on bare metal. Bolts and rivets are too small to count. Texture alone (`weathering`) reaches about 3; vanilla's extra comes from composition. |
 | hard edges high | Thin parallel rims and frames with bright edges, light roofs against dark walls; `pack: {edges}` down, `sharpen` 0. |
 | shape contrast low (muddy when zoomed out) | Light tops against darker walls, strong value steps between big masses, a tall element (chimney, tank). |
 | palette distance high | Stick to the library's paint colours and `ore_*` loads. |

@@ -393,14 +393,14 @@ def hex_lin(h):
 MATERIALS = {
     # name                  paint         bare metal    rust          wear  rust  rough  metal
     "FA_Paint_Cream":     ("#b5a07f", "#8f8a80", "#6b3f22", 0.55, 0.35, 0.55, 0.0),
-    "FA_Paint_Blue":      ("#36506a", "#8f8a80", "#6b3f22", 0.55, 0.35, 0.50, 0.0),
+    "FA_Paint_Blue":      ("#2e5a82", "#8f8a80", "#6b3f22", 0.55, 0.35, 0.50, 0.0),
     "FA_Paint_Green":     ("#55603c", "#8f8a80", "#6b3f22", 0.55, 0.35, 0.55, 0.0),
     "FA_Paint_RustRed":   ("#9a4a2c", "#8f8a80", "#5a2d18", 0.50, 0.45, 0.60, 0.0),
     "FA_Steel_Dark":      ("#3a3631", "#8a857c", "#5a3a24", 0.70, 0.25, 0.45, 0.3),
     # unpainted, worn steel: the light metal that carries vanilla's brightest pixels on turrets
     # and vehicles (gun-turret top faces, the car's bonnet)
     "FA_Steel_Bare":      ("#bdb6aa", "#dcd6cc", "#5e3c24", 0.50, 0.30, 0.38, 0.35),
-    "FA_Iron_Rusty":      ("#5c4433", "#8a857c", "#6e3a1e", 0.45, 0.70, 0.75, 0.1),
+    "FA_Iron_Rusty":      ("#6a4630", "#8a857c", "#88421c", 0.45, 0.70, 0.75, 0.1),
     "FA_Copper":          ("#b9774a", "#e0a070", "#3f6b55", 0.60, 0.20, 0.35, 0.8),
     "FA_Brass":           ("#b08a4a", "#e6c27a", "#5a4a2a", 0.60, 0.20, 0.35, 0.8),
     "FA_Concrete":        ("#7d7568", "#9a9285", "#5a4a3a", 0.30, 0.20, 0.90, 0.0),
@@ -631,7 +631,11 @@ def _weathered_material(name, paint, bare, rust, wear_amt, rust_amt, rough, meta
     c2 = mix_rgb(1.0, c2, grain.outputs["Color"], 300, 300, blend="MULTIPLY")
     c2 = mix_rgb(1.0, c2, hue, 300, 1600, blend="MULTIPLY")
     c3 = mul_rgb(c2, grime, 300, -500)
-    c4 = mix_rgb(edge_hi, c3, hex_lin(eh["color"]), 420, -500)
+    # Worn paint shows grey steel on its edges, but polished brass or copper stays brass or copper:
+    # the highlight takes the bare metal's colour as far as the material is metallic. Without this,
+    # small coloured metal parts (cartridges, fittings), which are nearly all edge, rendered grey.
+    hl = tuple(a + (b - a) * min(1.0, metal) for a, b in zip(hex_lin(eh["color"]), hex_lin(bare)))
+    c4 = mix_rgb(edge_hi, c3, hl, 420, -500)
 
     def lerp(a, b, t, x, y):  # a + (b - a) * t, a may be a socket
         return math_node("ADD", a, math_node("MULTIPLY", math_node("SUBTRACT", b, a, x - 150, y), t, x - 75, y),

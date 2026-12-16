@@ -241,7 +241,7 @@ class Compiler:
             self.resolve_drive(p)
         if ptype == "plinth" and not p.get("size"):
             p["size"] = [self.tiles[0] - 0.2, self.tiles[1] - 0.2]
-        if ptype in ("pipe", "cable") and not p.get("path"):
+        if ptype in ("pipe", "cable", "ammo_belt") and not p.get("path"):
             raise SpecError(f"part '{pid}': {ptype} needs a path of points")
         if ptype == "beam" and (p.get("from") is None or p.get("to") is None):
             raise SpecError(f"part '{pid}': beam needs from and to")
@@ -262,7 +262,7 @@ class Compiler:
         else:
             bb = world_bounds(b.objects)
             lo, hi = bb if bb else (Vector((0, 0, 0)), Vector((0, 0, 0)))
-        if ptype in ("pipe", "cable", "beam"):
+        if ptype in ("pipe", "cable", "ammo_belt", "beam"):
             M, mount = Matrix.Identity(4), "path"
         else:
             M, mount = self.placement(p, lo, hi)

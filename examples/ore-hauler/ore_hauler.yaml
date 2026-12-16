@@ -9,7 +9,9 @@
 # light/dark split vanilla vehicles have; no hazard trim (too saturated and busy). A rusty-iron
 # frame: it puts the hauler's colour (chroma) in the car and tank's range; a steel frame left it
 # greyer than both. (HSV saturation once said the opposite; it counts near-black pixels as
-# colourful, see STYLE_GUIDE section 5.) The ore load keeps the
+# colourful, see STYLE_GUIDE section 5.) Brass rams and red tail lamps on the tailgate are the
+# small strong accents (the car's are its springs and hoses); accents behind the bed or on the
+# north face don't show. The ore load keeps the
 # fine-detail metrics above the car and tank, which carry nothing: accepted, it is what makes
 # this an ore hauler.
 name: fa-ore-hauler
@@ -51,3 +53,9 @@ parts:
   # ore bed at the back
   - {id: bed, type: hopper, on: chassis.top, at: [0, -0.5], top: [1.08, 1.12], bottom: [0.98, 1.02],
      height: 0.42, legs: 0, paint: "@frame", chunks: 45}
+  # tailgate: brass tipping rams and red tail lamps, the small strong accents the camera sees
+  # (the car's are its springs and hoses)
+  - {id: ram-l, type: cylinder, on: bed.south, at: [-0.36, 0.02], radius: 0.045, height: 0.34, paint: brass}
+  - {id: ram-r, type: cylinder, on: bed.south, at: [0.36, 0.02], radius: 0.045, height: 0.34, paint: brass}
+  - {id: tail-l, type: lamp, on: bed.south, at: [-0.48, 0.26], color: red, size: 0.08}
+  - {id: tail-r, type: lamp, on: bed.south, at: [0.48, 0.26], color: red, size: 0.08}

@@ -10,6 +10,9 @@ against vanilla peers read from your own game install (never sent anywhere):
 
   value mean / p95 / p99, bright pixels    light and highlight distribution (STYLE_GUIDE section 5)
   chroma, warmth                             colour (CIELAB C*, not HSV saturation: see STYLE_GUIDE)
+  strong / cool colour                       % of lit pixels with C* >= 25 (accents: brass, orange
+                                             rust, red paint) and % coloured green-to-blue (paint,
+                                             glass): vanilla pairs a warm majority with both
   fine detail                                mean |Laplacian| of value: rivets, edges, grime
   shape contrast                             value spread at 16 px/tile: does it read zoomed out?
   mid detail                                 lightness detail 2-4 px across: parts, bolts, chips
@@ -87,6 +90,8 @@ TOL = {
     "fine_coarse": (0.10, "fine / coarse detail"),
     "colour_grain": (0.5, "colour grain"),
     "hard_edges": (1.0, "% hard 1-px edges"),
+    "strong_pct": (1.0, "% strong colour (accents)"),
+    "cool_pct": (1.0, "% cool colour"),
 }
 GEMINI = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 BG = (98, 82, 62)          # dirt-like backdrop for model-facing images
@@ -243,6 +248,23 @@ def pixel_feel(rgb, op):
             "hard_edges": float((step[inner[:-1, :-1]] > 0.25).mean() * 100)}
 
 
+def composition(rgb):
+    """Colour composition of opaque pixels (N x 3, sRGB 0..1). Near-black pixels (L* <= 15) are
+    left out: their hue is noise. Strong = C* >= 25 and not cool; cool = C* >= 12, hue 90-330 deg
+    (green, teal, blue)."""
+    from spritesheet import lab
+    c = lab(np.asarray(rgb, dtype=np.float64))
+    lit = c[:, 0] > 15
+    if lit.sum() < 50:
+        return {"strong_pct": 0.0, "cool_pct": 0.0}
+    C = np.hypot(c[:, 1], c[:, 2])
+    h = np.degrees(np.arctan2(c[:, 2], c[:, 1])) % 360
+    cool = lit & (C >= 12) & (h >= 90) & (h < 330)
+    strong = lit & (C >= 25) & ~cool
+    n = lit.sum()
+    return {"strong_pct": float(strong.sum() / n * 100), "cool_pct": float(cool.sum() / n * 100)}
+
+
 def metrics(im):
     from spritesheet import chroma
     a = np.asarray(im.convert("RGBA"), dtype=np.float32) / 255.0
@@ -266,6 +288,7 @@ def metrics(im):
         "detail": float(lap[inner].mean()) if inner.any() else 0.0,
         "shape_contrast": float(sv.std()) if sv.size else 0.0,
         **pixel_feel(rgb, op),
+        **composition(rgb[a[..., 3] > 0.95]),
         "pixels": int(op.sum()),
         "_palette": palette((rgb[op] * 255).astype(np.float64)),
     }

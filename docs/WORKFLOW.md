@@ -95,7 +95,8 @@ It also creates an empty **`FA_Pivot`** at the origin. Parent your model to it i
 clusters are combined with:
 * AO-driven cavity grime,
 * **edge highlights**: every edge is rounded in shading by a 1.5 cm Bevel normal, and convex
-  edges become polished light metal that glints in the sun (concave corners keep their grime),
+  edges become polished light metal that glints in the sun (concave corners keep their grime);
+  on brass and copper the polished edge stays brass or copper,
 * chipped paint: a rust-brown rim with bare metal inside, mostly along edges,
 * rust blotches in tones from dark brown to orange,
 * dirt creeping up from the ground,
@@ -395,6 +396,8 @@ the game will draw and measures them against vanilla peers read from your instal
 | fine / coarse detail (1 px over 8 px) | pixel noise or sharpening instead of structure |
 | colour grain (local spread of a*, b*) | surfaces that vary only in brightness, one hue each |
 | hard 1 px edges | outlines and over-sharpening |
+| % strong colour (C* ≥ 25) | no accents: brass, copper, orange rust, red paint |
+| % cool colour (olive to blue) | one warm hue, no second colour family |
 | palette distance (CIELAB) | colours vanilla doesn't use |
 
 The last four are the "pixel feel" metrics ([STYLE_GUIDE.md](STYLE_GUIDE.md#pixel-feel-measured)):
@@ -413,8 +416,9 @@ metric are in the skill
   in-game screenshot and asks, sides shuffled, which one is from the base game. About 50 % means
   indistinguishable. This sends a screenshot that includes the vanilla sprite, so it is opt-in.
 
-Benchmark history for the 5×5 stamp mill. Until the pixel-feel pass the card had 9 metrics; it
-now has 13, and the version before that pass scores 10 / 13 on it.
+Benchmark history for the 5×5 stamp mill. Until the pixel-feel pass the card had 9 metrics; that
+pass made it 13 and the colour pass 15 (strong and cool colour). Scores are on the card of their
+time; the version before the colour pass scores 11 / 15.
 
 | Version | Metrics in band | In-game vs oil refinery (mean / p99) | Critique | Blind test |
 |---|---|---|---|---|
@@ -423,6 +427,7 @@ now has 13, and the version before that pass scores 10 / 13 on it.
 | same, with the bare-steel library and highlight pass 0.4 | **9 / 9** | −0.02 / +0.07 | 4 / 10: too clean, blocky, tan roof | 0 / 5 |
 | same, pixel-feel pass (weathering with hue, contrast masks, no 1 px sharpen) | **12 / 13** (colour grain) | −0.02 / +0.04 | | |
 | same, scored with chroma instead of HSV saturation; rust tones 0.7 | **11 / 13** (chroma 8.16, just under 8.19; colour grain) | −0.02 / +0.04 | | |
+| colour pass: bluer paint, oranger rust, brass gears and fan blades, copper riser | **14 / 15** (colour grain 3.65, band from 3.81) | −0.01 / +0.05 | | |
 
 The turret and the vehicle. Rows marked * were scored against one peer, drawn head only (the gun
 turret, the car), so their bands were narrower; the rest use gun turret + laser turret and
@@ -440,6 +445,8 @@ car + tank.
 | hauler, pixel-feel pass, steel frame, rounded ore, `highlights: 1.2` | **10 / 13** (fine / coarse, colour grain, hard edges) | +0.00 / −0.03 | | |
 | turret, chroma scoring, rust tones 0.7 | **12 / 13** (colour grain) | −0.04 / −0.03 | | |
 | hauler, chroma scoring, rusty-iron frame again, rust tones 0.7 | **10 / 13** (fine / coarse, colour grain, hard edges) | +0.01 / −0.02 | | |
+| turret, colour pass: steel head, brass rims, brass ammo belt, olive ammo drum, `pack: {edges: 0.3}` | **14 / 15** (colour grain 3.80, band from 4.02) | −0.04 / −0.03 | | |
+| hauler, colour pass: brass rams and red tail lamps on the tailgate | **13 / 15** (fine / coarse: the ore load; colour grain 2.69, band from 2.84) | +0.01 / −0.02 | | |
 
 On the 13-metric card the versions before the pixel-feel pass score 10 / 13 (turret) and 9 / 13
 (hauler).
@@ -505,16 +512,48 @@ Tried on all three benchmarks and dropped, because none helped all of them:
 | no denoiser (512 samples), or another downsample filter | no change: the render keeps what the scene has |
 
 So the render, denoise, downsample and post steps keep the scene's colour. The remaining gap is
-in the scene itself: vanilla pairs a warm majority with a cool hue family and strong accents
-([STYLE_GUIDE.md](STYLE_GUIDE.md#colour-composition-measured)), and our sprites are almost one
-warm hue (the turret has no strongly coloured pixels; the gun turret has 9 %).
+in the scene itself: vanilla pairs a warm majority with a second hue family and strong accents
+([STYLE_GUIDE.md](STYLE_GUIDE.md#colour-composition-measured)), and our sprites were almost one
+warm hue (the turret had no strongly coloured pixels; the gun turret has 7–8 %).
 
-Light and colour have matched vanilla for all three since the bare-steel pass. Before the
+The colour pass (2026-12-16) composed for that, measured by two new metrics (% strong colour,
+% cool colour):
+
+| | stamp mill before → after | turret | hauler |
+|---|---|---|---|
+| chroma | 8.16 → 9.33 | 6.49 → 7.46 | 4.07 → 4.56 |
+| colour grain | 3.18 → 3.65 | 2.60 → 3.80 | 2.25 → 2.69 |
+| % strong colour | 5.1 → 6.9 | 0.0 → 6.3 | 0.2 → 1.8 |
+| % cool colour | 0.8 → 3.0 | 0.0 → 3.3 | 0.1 → 0.3 |
+| in game, chroma vs peer | −3.3 → −2.2 | −5.1 → −4.3 | +0.0 → +0.7 |
+
+12. **Polished brass and copper keep their colour.** The edge highlight blended every convex edge
+    toward one neutral metal colour. Small parts are nearly all edge, so brass cartridges and
+    fittings rendered grey. The highlight now takes the bare metal's colour as far as the
+    material is metallic; painted edges still wear to grey steel.
+13. **Library paints that render like vanilla's.** Blue paint went nearly grey on lit faces (dust,
+    warm light): it is now `#2e5a82` and renders close to assembling machine 2's blue (L* 31,
+    C* 14 against 35 and 16). Rusty iron is a little lighter and oranger, so its rust patches
+    reach vanilla's orange. Across the three benchmarks these two changes raised colour grain by
+    0.4–0.8 before any spec change.
+14. **Accents where the camera looks.** The gun turret's strong colour is its brass ammo belt (new
+    part `ammo_belt`), the car's its springs. Brass hoses hidden behind the hauler's bed added
+    nothing; brass rams and red lamps on the tailgate did. A green cupola inside rims didn't
+    register; an olive ammo drum did.
+15. **Concentrated colour.** A rusty head plus brass trim pushed the turret's chroma over the gun
+    turret's; a plain dark-steel head under brass rims put it in band, with the colour in the
+    accents as on vanilla.
+
+Colour grain is still a little short on all three. More chipping, rust tones 1.0 and 16 roof
+greebles each moved the stamp mill by 0.05 or less. Vanilla's is spread over more mixed-material
+parts than ours.
+
+Light has matched vanilla for all three since the bare-steel pass. Before the
 pixel-feel pass, Gemini picked the base-game sprite every time, and its critiques agreed on what
 was left: surfaces too clean (no oil, soot, grime streaks), no loose cables, hoses or feeds, loads
 that read as loose cubes rather than a pile, and big flat light roofs that read as concrete. The
-pixel-feel pass answers the grime and the cubes; cables, feeds and denser, mixed-material parts
-are part-library work. Critique scores also move by ±2 between runs of the same sprite, so
+pixel-feel pass answers the grime and the cubes, and the colour pass adds feeds (`ammo_belt`)
+and mixed-material accents; loose cables and denser parts are still to do. Critique scores also move by ±2 between runs of the same sprite, so
 compare trends, not single scores.
 
 

@@ -55,7 +55,7 @@ modelled in its own frame (centred, bottom at z = 0, front facing south) and the
 | `rot` | Extra turn about z (degrees, counter-clockwise seen from above). |
 | `out` | Push a wall-mounted part out from the wall (metres). |
 
-Path parts (`pipe`, `cable`, `beam`) take points instead of a mount. A point is `[x, y, z]` in
+Path parts (`pipe`, `cable`, `ammo_belt`, `beam`) take points instead of a mount. A point is `[x, y, z]` in
 entity coordinates, `"ID.face"` (the centre of that face of ID's box), or
 `{at: ID.face, offset: [dx, dy, dz]}`.
 
@@ -126,6 +126,7 @@ disappears.
 | `port` | `side` south, `offset` 0, `length` 0.6, `height` 0.35, `radius` 0.13 | Pipe stub ending on the footprint edge, like vanilla pipe connections. Placed by `side`/`offset`, not `on`. |
 | `beam` | `from`, `to`, `size` 0.12 | Strut between two points. |
 | `cable` | `path`, `radius` 0.025, `paint` rubber | |
+| `ammo_belt` | `path`, `radius` 0.022 (case), `length` 0.11, `pitch` 0.055, `paint` brass, `link` @frame | Brass cartridges lying across a dark link strip along the path: a turret's ammo feed. The gun turret gets most of its strong colour from one. |
 | `louvre` | `size` [0.8, 0.5], `slats` 5 | Wall vent; mount it on a wall. |
 | `motor` | `radius` 0.28, `length` 0.75, `paint` green | Electric motor lying along x; `rot: 90` turns it. |
 | `ladder` | `height` 1.2, `width` 0.34 | Mount it on a wall. |

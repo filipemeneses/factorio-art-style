@@ -173,14 +173,17 @@ Rules that fall out of this:
 * **Moderate colour.** Mean chroma is 5.5–13.6 on buildings, about 7 on turrets and 4–5 on
   vehicles. Colour comes from tier or planet accents, not from the bulk of the metal.
 * **Two hue families and a few accents.** Every vanilla sprite pairs a warm majority (rust,
-  brass, cream, brown steel) with some cool colour (blue-grey or teal paint, glass, cyan lights),
-  and turrets carry patches of strong colour (brass ammo, orange rust). See the table below.
+  brown steel, cream) with a second, cooler family, and carries a few strongly coloured accents.
+  The second family is mostly olive and khaki green (refinery, steam engine, centrifuge: Lab hue
+  95–125); true blue appears on assembling machine 2. The accents are mostly brass and ochre (hue
+  about 70: gears, the gun turret's ammo belt, the car's springs) plus orange rust. See below.
 * **Deep blacks in crevices** (p05 ≈ 0.02–0.05) give the strong local contrast.
 
 ### Colour composition (measured)
 
 Share of lit pixels (L* > 15) that are clearly coloured (C* ≥ 12), strongly coloured (C* ≥ 25),
-and cool (coloured, hue 90–330°, i.e. green, teal or blue):
+and cool (coloured, Lab hue 90–330°: olive, green, teal or blue). `score.py` measures the last two
+as "% strong colour" and "% cool colour":
 
 | Sprites | coloured | strong | cool |
 |---|---|---|---|
@@ -188,9 +191,21 @@ and cool (coloured, hue 90–330°, i.e. green, teal or blue):
 | Turrets (gun, laser) | 25–35 % | 8–9 % | 2–4 % |
 | Vehicles (car, tank) | 10–19 % | 2 % | 1–3 % |
 
-Plan this in the brief: which parts carry the warm majority, which carry the cool family, and
-which small parts get the strong accents. Texture and weathering vary colour within a surface;
-they cannot supply these areas.
+Average colour of those pixels in vanilla:
+
+| | strong (accents) | cool (second family) |
+|---|---|---|
+| assembling machine 2 | `#a5784c` brass, hue 67 | `#3e546b` blue paint, hue 263 |
+| chemical plant, steam engine, centrifuge | `#895c25` `#785020` `#92762c` ochre, hue 71–87 | `#746f54` `#757054` `#736945` khaki, hue 94–101 |
+| oil refinery | `#8e5941` orange rust, hue 48 | `#7a785e` khaki, hue 101 |
+| gun turret | `#a88156` brass ammo belt, hue 72 | `#bfb597` light khaki metal, hue 95 |
+| car, tank | `#7f6233` `#ab7e58` springs, hoses, hue 68–82 | `#9e957d` `#8d8769` khaki, hue 92–99 |
+
+Plan this in the brief: which parts carry the warm majority, which carry the second family
+(olive `green` paint, `blue` paint), and which parts get the strong accents (`brass`, `copper`,
+`red`, orange rust on `iron`). Concentrate colour: vanilla's bulk is fairly plain and its accents
+are saturated. Texture and weathering vary colour within a surface; they cannot supply these areas.
+Accents must face the camera: parts on north faces or behind tall parts don't count.
 
 ### Typical palette clusters (k-means on vanilla sprites)
 * **Rusty steel / iron:** `#181616 #2d2520 #392b22 #4f4138 #654b39 #906b4d`
@@ -206,7 +221,10 @@ they cannot supply these areas.
   vanilla's brightest pixels and make shapes read at 64 px/tile. They're brightest on edges facing
   up and west, toward the sun. The rig rounds every edge in shading with a 1.5 cm Bevel normal, and
   turns convex edges into polished light metal (`EDGE_HIGHLIGHTS` in `factorio_rig.py`). Without
-  it, the demo's p99 was 0.80 and only 0.5 % of its pixels were above 0.85.
+  it, the demo's p99 was 0.80 and only 0.5 % of its pixels were above 0.85. Polished brass and
+  copper keep their colour: the highlight takes the bare metal's colour as far as the material is
+  metallic. Small parts are nearly all edge, so with a neutral highlight brass cartridges and
+  fittings rendered grey.
 * **Cavity grime.** AO-driven darkening plus brown dirt in concave areas.
 * **Colour, not just brightness.** Wear shows a different hue underneath: blue or cream paint
   chips to brown primer and grey metal, rust runs from dark brown to orange, dust is pale and grey,
