@@ -1,13 +1,14 @@
 """Smoke test for the Factorio Art add-on: build the zip, install it in a throwaway Blender
 profile, model a few primitives through the add-on's operators, preview, render, then pack the
-result with tools/kit.py and read it back the way tools/score.py does.
+result and write its mod with tools/kit.py, and audit it with tools/score.py.
 
     python blender/addon/smoke_test.py [--kind building|turret|vehicle|all] [--out DIR]
-                                       [--subprocess] [--full] [--blender PATH]
+                                       [--subprocess] [--full] [--no-audit] [--blender PATH]
 
 Draft quality and 8 directions unless --full. --subprocess renders through the background
-Blender the panel uses instead of in the test's own Blender. Your Blender preferences and
-add-ons are not touched: BLENDER_USER_RESOURCES points to a temporary folder.
+Blender the panel uses instead of in the test's own Blender. The audit needs Factorio (score.py
+reads the mod through the game's data dump); without it, it is skipped with a note. Your Blender
+preferences and add-ons are not touched: BLENDER_USER_RESOURCES points to a temporary folder.
 """
 import argparse
 import json
@@ -213,6 +214,8 @@ def driver(argv):
     ap.add_argument("--blender")
     ap.add_argument("--full", action="store_true", help="full quality and directions (slow)")
     ap.add_argument("--subprocess", action="store_true", help="render in a background Blender, as the panel does")
+    ap.add_argument("--no-audit", action="store_true", help="skip the tools/score.py audit (it needs the game)")
+    ap.add_argument("--factorio", help="factorio executable for the audit (default: found like score.py does)")
     a = ap.parse_args(argv)
     blender = find_blender(a.blender)
     out = Path(a.out or tempfile.mkdtemp(prefix="fa-addon-smoke-")).resolve()
@@ -240,16 +243,46 @@ def driver(argv):
             continue
         spec = load_spec(result["entity"])
         mod = out / "mods" / spec["name"]
-        code = subprocess.call([sys.executable, str(ROOT / "tools" / "kit.py"), "pack", result["entity"], "--mod", str(mod)])
-        if code != 0:
-            failed.append(f"{kind}: kit.py pack exited with {code}")
-            continue
-        import score                                            # reads the sheets as score.py does
-        im = score.ours(spec, str(mod))
-        print(f"  {kind}: packed into {mod}; score.py reads a {im.width}x{im.height} sprite; preview {result['look']}")
+        for step in ("pack", "mod"):
+            code = subprocess.call([sys.executable, str(ROOT / "tools" / "kit.py"), step, result["entity"],
+                                    "--mod", str(mod)])
+            if code != 0:
+                failed.append(f"{kind}: kit.py {step} exited with {code}")
+                break
+        else:
+            gfx = mod / "graphics" / "entity" / spec["name"] / f"{spec['name']}-graphics.lua"
+            if not gfx.is_file():
+                failed.append(f"{kind}: no {gfx.name} after kit.py pack")
+                continue
+            print(f"  {kind}: packed into {mod}; preview {result['look']}", flush=True)
+            if not a.no_audit:
+                err = audit(result["entity"], mod, out / kind / "score", a.factorio)
+                if err:
+                    failed.append(f"{kind}: {err}")
     if failed:
         sys.exit("FAILED\n  " + "\n  ".join(failed))
     print(f"OK: {out}", flush=True)
+
+
+def audit(entity_file, mod, out, factorio=None):
+    """Run tools/score.py on the hand-made entity, as on a kit spec. Needs the game (it reads the
+    mod through Factorio's data dump); skipped with a note without it. Returns an error or None."""
+    import gamedata
+    try:
+        gamedata.find_game(factorio)
+    except SystemExit as e:
+        print(f"  audit skipped: Factorio not found ({e})", flush=True)
+        return None
+    cmd = [sys.executable, str(ROOT / "tools" / "score.py"), entity_file, "--mod", str(mod), "--out", str(out)]
+    cmd += ["--factorio", factorio] if factorio else []
+    p = subprocess.run(cmd, capture_output=True, text=True, errors="replace")
+    card = out / "scorecard.json"
+    if p.returncode != 0 or not card.is_file():
+        return f"score.py exited with {p.returncode}: {(p.stdout + p.stderr).strip()[-600:]}"
+    r = json.loads(card.read_text(encoding="utf-8"))
+    print(f"  audit: {r['in_band']} / {r['of']} metrics in band, rules failed: {r.get('rules_failed') or 'none'}; "
+          f"{out / 'scorecard.md'}", flush=True)
+    return None
 
 
 if __name__ == "__main__":

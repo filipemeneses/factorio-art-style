@@ -1,6 +1,7 @@
 # Agent guide
 
-This repo makes vanilla-style Factorio entities from YAML specs. For entity or pipeline work,
+This repo makes vanilla-style Factorio entities from YAML specs, or from hand-made Blender models
+through the add-on in `blender/addon/`. For entity or pipeline work,
 start with the [Factorio art skill](.claude/skills/factorio-art/SKILL.md). Load only the workflow
 for the requested outcome. Use Create for art changes, Audit for evaluating sprites and Develop
 for tooling, tests or calibration. Skip the art workflow for general repo questions.

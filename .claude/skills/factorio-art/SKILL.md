@@ -7,7 +7,7 @@ description: Create or improve vanilla-style Factorio buildings, turrets and veh
 
 Start with one workflow. Follow a second only when the task reaches that step.
 
-- [Create](references/create.md) for modeling, animation, rendering, packaging or improving an entity. Finish a full build with the in-game check and Audit.
+- [Create](references/create.md) for modeling, animation, rendering, packaging or improving an entity, from a spec or from a hand-made Blender model. Finish a full build with the in-game check and Audit.
 - [Audit](references/audit.md) for scoring a PNG, game entity or packed mod, linting a mod's sprite definitions, interpreting flags or comparing sprites. An evaluation alone needs no rebuild.
 - [Develop](references/develop.md) for changing or testing the kit, Blender code, loaders, metrics or calibration. Use this for investigating the scorer itself.
 

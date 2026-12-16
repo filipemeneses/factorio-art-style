@@ -7,6 +7,7 @@ Read only the matching reference sections. Keep the original inputs and baseline
 |---|---|---|
 | Spec or geometry | `blender/fakit/`, [SPEC](../../../../docs/SPEC.md) | Validate the affected example and inspect its blockout and material preview. |
 | Rendering, packing or mod output | `blender/factorio_rig.py`, `tools/kit.py`, `tools/spritesheet.py`, `tools/kit_mod.py` | Build the affected kind. Use [Create](create.md#build-and-verify) for visual and in-game verification of changed output. |
+| Blender add-on | `blender/addon/`, `blender/fakit/layout.py` (shared with the compiler) | Run `python blender/addon/smoke_test.py --kind all`; add `--subprocess` for the background render path. |
 | Loading or scoring | `tools/gamedata.py`, `tools/score.py`, `tests/test_score.py` | Exercise the affected input paths. For compositing or visual changes inspect the resulting frame and overlays per [Audit](audit.md). |
 | Calibration | `tools/calibrate.py`, [calibration report](../../../../docs/CALIBRATION.md) | Compare clean peers, false alarms and detection of edited sprites. |
 | Sprite lint rules | `tools/lint.py`, `tests/test_lint.py` | Run `python tools/lint.py base` and `space-age` (about 2 min each) and the repo mods. Vanilla must stay at 0 errors and 0 warnings. |

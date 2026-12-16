@@ -2,6 +2,7 @@
 
 Edit the YAML spec. Let the kit generate the Blender model, sheets and sprite Lua.
 For an existing entity, start at the affected step and repeat downstream checks on the final build.
+If the user models in Blender or brings a .blend, follow [Hand-made model](#hand-made-model) instead.
 
 1. Establish kind, footprint, function and three mood keywords. Pick 1–3 vanilla peers of similar
    size and role with `python tools/gamedata.py --list KIND`. Check that the function reads at a
@@ -44,3 +45,20 @@ Use the YAML path for `SPEC`, the mod folder for `MOD` and the example folder fo
 5. Follow [Audit](audit.md) for the packed kit entity. After fixes, rebuild and repeat the
    affected checks with the same peers. Finish when the sprite reads well beside them and
    remaining flags are explained. Deliver the spec, mod, `preview/`, `ingame/` and `score/`.
+
+## Hand-made model
+
+Don't rebuild a hand-made model as a spec. Have the user install the Blender add-on
+(`python blender/addon/build.py`, then install `blender/addon/dist/factorio_art-*.zip`) and follow
+[Your own model](../../../../docs/WORKFLOW.md#your-own-model-the-blender-add-on).
+
+- The add-on's Model panel lists problems with fixes: loose objects, parts not under `FA_Pivot`,
+  a turret without `Base`, lights in the model, node-driven emission and footprint overflow.
+  Resolve them before rendering.
+- Its output folder holds `NAME.json` (`handmade: true`). Use that file as `SPEC` for
+  `tools/kit.py` and `tools/score.py`. `kit.py build` doesn't apply; `look`, `render` and `all`
+  re-render the `build/NAME.blend` the add-on saved, so a change to the model needs a new
+  render from the add-on first.
+- The spec checks above still describe what the model needs. Fixes go into the .blend, then
+  render again from the add-on.
+- Build and verify steps 4 and 5 (in-game check and Audit) apply unchanged.

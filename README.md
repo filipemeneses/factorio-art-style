@@ -10,7 +10,9 @@ Entities are **described, not hand-modelled**: a YAML spec lists parts (housings
 crank press, conveyors, barrels, wheels, imported meshes) and where they sit. The kit builds the
 model, keeps every animation loop seamless, renders it like vanilla, packs the sprites, writes a
 mod, checks it in the real game and scores it against vanilla. It is designed to be driven by an
-LLM agent ([AGENTS.md](AGENTS.md)) as much as by a person.
+LLM agent ([AGENTS.md](AGENTS.md)) as much as by a person. If you'd rather model by hand, the
+[Blender add-on](docs/WORKFLOW.md#your-own-model-the-blender-add-on) gives your scene the same rig,
+materials and layers.
 
 ## Benchmarks (Nauvis industrial)
 
@@ -68,6 +70,7 @@ icons, loop seams), run `tools/lint.py PATH` with Factorio installed. See
 | [docs/FFF_NOTES.md](docs/FFF_NOTES.md) | Notes on every Friday Facts post about the art: Wube's pipeline, how they brainstorm and redesign entities, and what the engine does to sprites. |
 | [docs/WORKFLOW.md](docs/WORKFLOW.md) | Step-by-step pipeline, config reference and troubleshooting. |
 | [blender/factorio_rig.py](blender/factorio_rig.py) | Blender rig and renderer (CLI + add-on panel). Builds the camera, sun, ground, tile guides and weathered material library, then renders `main`, `anim`, `shadow`, `glow`, `mask` and `integration` layers in 1, 4 or N directions. |
+| [blender/addon/](blender/addon/) | **Factorio Art** add-on for hand-made models: a sidebar panel that sets up the rig for a building, turret or vehicle, assigns library materials, previews one direction and renders the kit's layers in the background. Its output packs, mods and scores like a spec. |
 | [tools/spritesheet.py](tools/spritesheet.py) | Packer: sheets plus vanilla-format `.lua` metadata, `-graphics.lua`, icon, style check against vanilla, GIF and HTML preview. |
 | [tools/ingame_shot.py](tools/ingame_shot.py) | In-game check: runs Factorio with a throwaway profile, places your entity beside a vanilla building, and saves day, night and animation screenshots plus a report comparing detail, highlights and shadow with vanilla. |
 | [examples/demo-machine/](examples/demo-machine/) | Procedural 3×3 machine with a fan, flywheel, piston, lamps and tint panel. Exercises the whole pipeline. |
@@ -147,9 +150,12 @@ To see it in the real game, next to a vanilla assembling machine (a game window 
 
 To play with it, copy `mods/fa-demo-machine` into your Factorio `mods` folder as `fa-demo-machine_0.1.0`.
 
-For your own entity: run `setup` and `materials` on your .blend, model on the footprint guide,
-sort the parts into `Static` / `Moving` collections, copy `demo_machine.json`, then render and
-pack. See [docs/WORKFLOW.md](docs/WORKFLOW.md).
+For your own model, install the add-on (`python blender/addon/build.py` builds
+`blender/addon/dist/factorio_art-1.0.0.zip`) and use the **Factorio** tab in the 3D view sidebar.
+*Set Up Rig*, model on the footprint guide, sort the parts into `Static` / `Moving`, then
+*Preview* and *Render Layers*. It writes `NAME.json`, which `tools/kit.py pack`, `tools/kit.py mod`
+and `tools/score.py` take in place of a spec. See
+[Your own model](docs/WORKFLOW.md#your-own-model-the-blender-add-on).
 
 Tested with Blender 5.2.2 (Cycles, OptiX) and Factorio 2.1.25. The 32-frame demo renders in about
 40 s on an RTX 3060.

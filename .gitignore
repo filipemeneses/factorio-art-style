@@ -22,3 +22,5 @@ examples/*/score/blind-*.png
 /score/
 # default output of tools/lint.py
 /lint/
+# built by blender/addon/build.py
+blender/addon/dist/

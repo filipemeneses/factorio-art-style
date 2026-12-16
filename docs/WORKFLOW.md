@@ -35,6 +35,66 @@ The spec format is in [SPEC.md](SPEC.md); the agent workflow is in
 [.claude/skills/factorio-art/SKILL.md](../.claude/skills/factorio-art/SKILL.md). The sections
 below are the manual path, and they explain what the kit does underneath.
 
+## Your own model: the Blender add-on
+
+If you model by hand instead of writing a spec, the **Factorio Art** add-on gives your scene the
+kit's rig, material library and layers. It writes the same folder the kit writes, so `kit.py
+pack`, `kit.py mod` and `score.py` take your model as they take a spec. Build the zip, then
+install it in Blender 4.2+ (tested on 5.2) with *Edit › Preferences › Add-ons › ⌄ › Install from
+Disk…*, or drag it onto the Blender window:
+
+```powershell
+python blender/addon/build.py
+```
+
+The zip (`blender/addon/dist/factorio_art-1.0.0.zip`) carries `blender/factorio_rig.py` and
+`blender/fakit/layout.py`, so it renders with the kit's own code. Its panels are in the
+**Factorio** tab of the 3D view sidebar (N):
+
+| Panel | What it does |
+|---|---|
+| Factorio Entity | Name, kind (building, turret, vehicle), footprint in tiles and directions. *Set Up Rig* adds the camera, sun, ground and tile guides of [section 1](#1-set-up-the-scene), `FA_Pivot`, and the `Static` and `Moving` collections (`Base` too for a turret). |
+| Model | Moves the selection into `Static`, `Moving` or `Base` and hangs it from `FA_Pivot` (a turret's pedestal comes off it). Assigns an `FA_*` [library material](#material-library) to the selected objects, or in Edit Mode to the selected faces. Lists what would go wrong, with a button where there is a fix. |
+| Render | *Preview* renders a still of the chosen direction over dirt with its shadow, at 64 px/tile. *Render Layers* renders every layer, direction and frame in a background Blender with a progress bar, then shows the command that packs the result. |
+
+Model as [section 1](#modelling-rules-the-important-ones) says: 1 Blender unit is 1 tile and the
+footprint is centred on the origin. A building's front faces south (−Y); a turret head or a
+vehicle faces north (+Y). Animated parts go in `Moving` and loop over the scene's frame range:
+render 1..N, and frame N+1 must equal frame 1. Lamps and tint masks are found from their
+materials (rules 5 and 6).
+
+The add-on picks the layers the kit does ([SPEC.md](SPEC.md#kinds-and-what-gets-rendered)). A
+building gets `base`, `anim` when `Moving` holds objects, `shadow`, `glow` when a material emits
+and `mask` when one is a mask material. A turret or vehicle gets `main` and `shadow` in every
+direction, plus `glow` and `mask` on the same terms. A turret also gets a still `-pedestal`
+render of its `Base`. The canvas fits the model and its shadow unless you set one. The output
+folder (default `//factorio/`, beside the .blend) is laid out like a spec's folder:
+
+| Path | What it is |
+|---|---|
+| `NAME.json` | Entity file: name, kind, tiles, directions, `handmade: true`. Use it where a command takes a spec. Keys you add (`title`, `pack`, `prototype`) are kept between renders. |
+| `build/NAME.render.json`, `build/renders/` | The render config ([section 2](#2-describe-the-layers-entity-json)) and the frames ([section 3](#3-render)). |
+| `build/NAME.blend` | The scene as it was rendered. `kit.py render NAME.json` renders it again. |
+
+Then pack it, write the mod and audit it as for a spec (`kit.py build` doesn't apply: there are
+no parts to build):
+
+```powershell
+.venv\Scripts\python tools/kit.py pack path/to/factorio/NAME.json --mod mods/NAME
+```
+
+```powershell
+.venv\Scripts\python tools/kit.py mod path/to/factorio/NAME.json --mod mods/NAME
+```
+
+```powershell
+.venv\Scripts\python tools/score.py path/to/factorio/NAME.json --mod mods/NAME
+```
+
+`blender/addon/smoke_test.py` installs the add-on in a throwaway Blender profile, builds a
+building, a turret and a vehicle from primitives through its operators, then renders, packs and
+audits them.
+
 ---
 
 ## 0. Install
@@ -44,8 +104,8 @@ below are the manual path, and they explain what the kit does underneath.
   ```powershell
   python -m venv .venv; .venv\Scripts\python -m pip install -r requirements.txt
   ```
-* Optional UI: in Blender, go to *Edit › Preferences › Add-ons › Install from disk…* and pick
-  `blender/factorio_rig.py`. A **Factorio** tab appears in the 3D view sidebar (N): *Build / Update Rig*,
+* Optional UI: the **Factorio Art** add-on ([Your own model](#your-own-model-the-blender-add-on)).
+  `blender/factorio_rig.py` also installs on its own as a minimal panel: *Build / Update Rig*,
   *Add Factorio Materials*, *Render All Layers*.
 
 ---

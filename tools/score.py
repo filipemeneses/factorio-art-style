@@ -816,7 +816,8 @@ def load_subject(a):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("spec", nargs="?", help="kit spec (YAML): name, kind and title come from it")
+    ap.add_argument("spec", nargs="?", help="kit spec (YAML), or the NAME.json the Blender add-on writes "
+                    "for a hand-made model: name, kind and title come from it")
     ap.add_argument("--image", help="sprite PNG: one frame at 64 px per tile, transparent background")
     ap.add_argument("--heading", type=str.upper, choices=HEADINGS, default="N",
                     help="vehicle sheet direction to extract, or the supplied PNG's heading (default N)")
