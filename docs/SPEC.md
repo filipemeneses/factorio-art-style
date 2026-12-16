@@ -7,18 +7,19 @@ packs the sprites and writes a mod. The library supplies the Factorio look: beve
 edge highlights, rivets, seams, flanges, weathered materials and loop-safe motion. The spec only
 says *what* goes *where*.
 
-Examples: [stamp mill](../examples/stamp-mill/stamp_mill.yaml) (5×5 building),
+Examples: [chemical works](../examples/chemical-works/chemical_works.yaml) (5×5 building),
 [autocannon turret](../examples/autocannon-turret/autocannon_turret.yaml),
 [ore hauler](../examples/ore-hauler/ore_hauler.yaml) (vehicle).
 
 ```yaml
-name: fa-stamp-mill            # entity / file name; prefix it with your mod's prefix
-title: Stamp mill              # locale name (default: from name)
+name: fa-chemical-works            # entity / file name; prefix it with your mod's prefix
+title: Chemical works              # locale name (default: from name)
 kind: building                 # building | turret | vehicle
 tiles: [5, 5]                  # footprint, east-west x north-south
 loop: 32                       # frames in the animation loop
 animation_speed: 0.4
 directions: 1                  # building: 1 or 4. turret / vehicle: 64 (or 32, 16...)
+layout: tiles                  # building: optional; lay out on the game's grid (below)
 keywords: [heavy, industrial]  # mood; score.py --critique reads it (paintover: --prompt-extra)
 palette: {paint: blue, light: cream, accent: red, frame: iron, metal: steel, deck: steel}
 prototype:                     # what the generated mod copies from vanilla
@@ -41,6 +42,13 @@ y = north, z = up.** The camera looks north from the south, 45° down, and the s
 west. Buildings face south (their best side faces the camera). Turret heads and vehicles face
 **north**: direction 0 is north and directions go clockwise.
 
+With `layout: tiles` (buildings), `at` and path points are **tile positions as the game sees
+them**: x east, n north. Heights stay in metres. The camera shows depth at sin 45, so the compiler
+places n at y = 1.41 n (front edge fixed) and a building fills its whole tile square, as vanilla's
+do. A part's own size stays in metres: a cylinder of radius r covers 0.7 r tiles north-south.
+Add `directions: 4` and each facing is its own model, the ground plan and the `port`s turned a
+quarter at a time ([`tools/rotations.py`](../tools/rotations.py)); the mod joins the four.
+
 ## Placing parts
 
 Parts are built in order, and a part can only refer to parts defined above it. Each part is
@@ -61,7 +69,7 @@ entity coordinates, `"ID.face"` (the centre of that face of ID's box), or
 
 ## Palette roles
 
-A material is a library name (`blue`, `cream`, `green`, `red`, `steel`, `bare_steel`, `iron`, `copper`, `brass`,
+A material is a library name (`blue`, `cream`, `green`, `red`, `steel`, `bare_steel`, `iron`, `copper`, `brass`, `pipe`, `pipe_flange`,
 `concrete`, `rubber`, `hazard`, `mask`, `glass`, `ore_iron`, `ore_copper`, `coal`, `stone`,
 `lamp_green`, `lamp_orange`, `lamp_blue`, `lamp_red`) or a **role** written `"@role"`. Parts
 default to roles, so the spec's `palette:` re-themes everything at once.
@@ -71,7 +79,7 @@ default to roles, so the spec's `palette:` re-themes everything at once.
 | `@paint` | blue | housing walls and roofs, press frame, boxes |
 | `@light` | cream | tanks |
 | `@accent` | red | flywheels, valves, crank wheels |
-| `@frame` | iron (rusty) | structure: frames, chimneys, pipes, gears, hoppers |
+| `@frame` | iron (rusty) | structure: frames, chimneys, gears, hoppers |
 | `@metal` | steel (dark) | fittings, bolts, rails, small parts |
 | `@deck` | steel | plinth |
 | `@trim` | hazard | trims, railings |
@@ -122,8 +130,8 @@ disappears.
 | `tank` | `radius` 0.7, `height` 1.6, `paint` @light, `bands` 3, `top` dome, `ladder` false, `axis` z | Upright tank. `top`: dome / flat. `axis: x` or `y` lays it on two saddles (`height` is then its length), domed at both ends: vanilla lays tanks across roofs and beside bodies. |
 | `hopper` | `top` [1.4, 1.4], `bottom` [0.5, 0.5], `height` 0.9, `legs` 0.5, `paint` @frame, `load` @ore, `fill` 0.8, `chunks` 70, `heap` 0, `corner` 0.08 | Open bin on legs with rounded corners and a rolled rim. `legs: 0` gives a truck bed; `load: null` leaves it empty. `chunks`: rounded lumps per m² on the load. `heap: h` piles the load into a mound h m high. |
 | `chimney` | `radius` 0.22, `height` 2, `paint` @frame, `bands` 3, `cap` true, `glow` false | Its top is reported as a smoke point. |
-| `pipe` | `path`, `radius` 0.11, `paint` @frame, `flanges` true, `bend` 2.5 × radius | Corners bend with radius `bend` (0 for mitred elbows); collars at the bends, flanges at the ends. Run pipes diagonally and over edges: they break the long straight lines. |
-| `port` | `side` south, `offset` 0, `length` 0.6, `height` 0.35, `radius` 0.13 | Pipe stub ending on the footprint edge, like vanilla pipe connections. Placed by `side`/`offset`, not `on`. |
+| `pipe` | `path`, `radius` 0.25, `paint` pipe, `flanges` true, `bend` 2.5 × radius | Corners bend with radius `bend` (0 for mitred elbows); collars at the bends, flanges at the ends. Run pipes diagonally and over edges: they break the long straight lines. Sizes: see [Pipes](STYLE_GUIDE.md#pipes-measured). |
+| `port` | `side` south, `offset` 0, `length` 0.85, `height` 0.33, `radius` 0.315 | A fluid connection mouth: a short plain pipe in the game's colour, from the edge of the tile square inwards. Stand a body over its inner end. `offset` is the tile position along the side. Placed by `side`/`offset`, not `on`; use with `layout: tiles` ([Pipes](STYLE_GUIDE.md#pipes-measured)). |
 | `beam` | `from`, `to`, `size` 0.12 | Strut between two points. |
 | `cable` | `path`, `radius` 0.025, `paint` rubber | |
 | `ammo_belt` | `path`, `radius` 0.022 (case), `length` 0.11, `pitch` 0.055, `paint` brass, `link` @frame | Brass cartridges lying across a dark link strip along the path: a turret's ammo feed. The gun turret gets most of its strong colour from one. |

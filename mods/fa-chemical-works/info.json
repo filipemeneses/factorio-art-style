@@ -1,0 +1,11 @@
+{
+  "name": "fa-chemical-works",
+  "version": "0.1.0",
+  "title": "Chemical works",
+  "author": "factorio-art-style kit",
+  "factorio_version": "2.1",
+  "dependencies": [
+    "base >= 2.1"
+  ],
+  "description": "Chemical works: built from a factorio-art-style spec."
+}

@@ -8,7 +8,7 @@ If the user models in Blender or brings a .blend, follow [Hand-made model](#hand
    size and role with `python tools/gamedata.py --list KIND`. Check that the function reads at a
    glance and in rows, connections are clear and neighbours remain visible. Reserve brightness,
    height and movement for important features.
-2. Use the matching example under `examples/` (`stamp-mill/stamp_mill.yaml`,
+2. Use the matching example under `examples/` (`chemical-works/chemical_works.yaml`,
    `autocannon-turret/autocannon_turret.yaml` or `ore-hauler/ore_hauler.yaml`). Look up the
    parts and keys you use in [SPEC](../../../../docs/SPEC.md). Consult the
    [style measurements](../../../../docs/STYLE_GUIDE.md) or [design notes](../../../../docs/FFF_NOTES.md)

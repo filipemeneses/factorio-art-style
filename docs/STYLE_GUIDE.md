@@ -214,6 +214,48 @@ Accents must face the camera: parts on north faces or behind tall parts don't co
 * **Space Age foundry rust-orange:** `#6f513b #8d7056 #673622 #3f1e12 #b7a186`
 * **Brass / copper pipes:** `#a77d58 #7b5f49 #84563d`
 
+### Pipes (measured)
+Pipes on a building must match the ones the player connects to it, in size and colour. Measured on
+`base/graphics/entity/pipe` at 64 px per tile:
+
+| | vanilla | kit |
+|---|---|---|
+| pipe across | 39 to 41 px (0.63 tiles) | `port` radius 0.31 |
+| flange ring across | 51 px (0.80 tiles) | 1.27 x the pipe |
+| body | olive-grey metal, pale highlights (about `#726a53`, `#d5d1ba`) | material `pipe` |
+| flange rings | dark, rusty brown (about `#4c3a27`) | material `pipe_flange` |
+
+How vanilla's machines carry them, compared in game with pipes placed on the oil refinery and
+chemical plant ([FFF-181](https://factorio.com/blog/post/fff-181): Wube pasted the new pipe
+graphics into both when the pipes went high-res):
+
+* **Fill the tile square.** At 45 degrees a metre of depth shows as 0.71 tiles, so a machine
+  modelled N m deep leaves its connections stranded. The oil refinery's sprite spans its whole
+  5 x 5 square in every facing. Lay out in the game's tiles with `layout: tiles` (a tile of depth
+  is 1.41 m).
+* **The pipe comes out from under the machine.** A short plain length of the game's pipe (`port`)
+  runs from the edge of the tile square in under a vessel, as the oil refinery's do. No big end
+  flange: the game's pipe has its own.
+* **Stand a body over every connection**, about 0.3 tiles in from the edge. From the front it
+  leaves a short stub showing; from behind it covers the joint, so no ground shows at the seam. Low
+  boxes set back from the edge leave a gap, and a base plate under bare stubs looks bolted on.
+* **Match the pipe's shading, not only its colour.** The game bakes a hard directional light into
+  its pipes: across a north-south run, (224,220,199) just left of centre falling to (45,42,28) at
+  the right edge; on an east-west run the highlight is near the top. A lit material renders a mouth
+  flat beside it, so mouths use `FA_Pipe_NS` / `FA_Pipe_EW`, painted by surface normal. Keep your own
+  pipes from starting where the game's pipe ends, or it seems to climb onto them.
+* **A pipe is four different pictures.** Compose each facing as its own model (`directions: 4`):
+  the ground plan turns with the fluid connections, the camera and sun stay put.
+* **Internal pipes come in several sizes** (radius about 0.21 for main runs, 0.12 to 0.15 for the
+  rest, 0.07 for lines), thinner than the connections and crossing over the bodies.
+* **Bends are separate segments** with a bolted flange at each end, and rust beside the flanges.
+  A smooth uniform tube reads as plastic.
+* **Colour:** connections and main runs use the game pipe's; smaller ones follow the machine
+  (rusty iron, dark steel, copper).
+
+Check a new machine with real pipes placed, beside a vanilla one with pipes
+(`ingame_shot.py --setup examples/chemical-works/setup-pipes.lua`).
+
 ### Materials & weathering
 * **Rusted, painted steel** is the default. Paint is worn through on edges and corners, and
   rust collects in cavities.

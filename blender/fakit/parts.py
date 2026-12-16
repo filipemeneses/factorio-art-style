@@ -39,9 +39,8 @@ DEFAULTS = {
     "hopper":    {"top": [1.4, 1.4], "bottom": [0.5, 0.5], "height": 0.9, "legs": 0.5, "paint": "@frame",
                   "load": "@ore", "fill": 0.8, "chunks": 70, "heap": 0.0, "corner": 0.08},
     "chimney":   {"radius": 0.22, "height": 2.0, "paint": "@frame", "bands": 3, "cap": True, "glow": False},
-    "pipe":      {"path": None, "radius": 0.11, "paint": "@frame", "flanges": True, "bend": None},
-    "port":      {"side": "south", "offset": 0.0, "length": 0.6, "height": 0.35, "radius": 0.13,
-                  "paint": "@metal"},
+    "pipe":      {"path": None, "radius": 0.25, "paint": "pipe", "flanges": True, "bend": None},
+    "port":      {"side": "south", "offset": 0.0, "length": 0.85, "height": 0.33, "radius": 0.315},
     "beam":      {"from": None, "to": None, "size": 0.12, "paint": "@metal"},
     "lamp":      {"color": "green", "size": 0.16},
     "louvre":    {"size": [0.8, 0.5], "slats": 5, "paint": "@metal"},
@@ -114,10 +113,10 @@ def bolt_ring(b, name, center, radius, n, axis, r=0.025, mat="@metal", parent=No
               parent=parent)
 
 
-def flange(b, name, center, axis, r, mat="@metal", bolts=6):
-    b.cyl(name, r * 1.45, 0.07, center, mat, axis=axis, verts=24, bevel=0.008)
+def flange(b, name, center, axis, r, mat="@metal", bolts=6, k=1.45, width=0.07):
+    b.cyl(name, r * k, width, center, mat, axis=axis, verts=24, bevel=0.008)
     if bolts:
-        bolt_ring(b, name + "_bolt", center, r * 1.22, bolts, axis, r=0.018, mat=mat)
+        bolt_ring(b, name + "_bolt", center, r * (k + 1) / 2, bolts, axis, r=0.018, mat=mat)
 
 
 def ore_chunks(b, name, lo, hi, n, rng, mat="@ore", parent=None):
@@ -528,29 +527,50 @@ def bend_path(pts, bend, seg=6):
     return out, joints
 
 
+def pipe_joint(b, name, center, direction, r, ring, k, width=0.055, rust=False):
+    """A bolted flange across a pipe: a ring with a bolt head standing on it every few pixels, and
+    on a vanilla-coloured pipe a rust-brown sleeve either side, as the game's pipes carry."""
+    d = Vector(direction).normalized()
+    c = Vector(center)
+    b.aligned_cyl(name, r * k, width, tuple(c), tuple(d), ring, verts=24, bevel=0.008)
+    u = d.orthogonal().normalized()
+    v = d.cross(u)
+    n = max(6, int(round(r * 40)))
+    stud = max(0.016, min(0.026, r * 0.09))
+    for i in range(n):
+        a = 2 * math.pi * (i + 0.5) / n
+        off = (u * math.cos(a) + v * math.sin(a)) * (r * (k + 1) / 2)
+        b.aligned_cyl(f"{name}b{i}", stud, width + 0.035, tuple(c + off), tuple(d), "bare_steel", verts=6,
+                      bevel=0.0)
+    if rust:
+        for side in (-1, 1):
+            b.aligned_cyl(f"{name}r{side}", r * 1.025, r * 0.4, tuple(c + d * side * (width / 2 + r * 0.2)),
+                          tuple(d), "rust", verts=24, bevel=0.0)
+
+
 def pipe(b, p):
     """Pipe along `path`: list of [x, y, z] in the part's local frame (the compiler converts
     entity coordinates). Corners are bent with radius `bend` (default 2.5 x the pipe radius), as
-    vanilla's pipes curve rather than meet at mitred elbows; collars sit at each bend and flanges
-    at both ends."""
+    vanilla's pipes curve rather than meet at mitred elbows. As on vanilla's machines, the bends are
+    separate segments: a bolted flange at both ends of each, and at both ends of the pipe."""
     pts = [Vector(v) for v in p["path"]]
     r = p["radius"]
     bend = p["bend"] if p["bend"] is not None else r * 2.5
     path, joints = bend_path(pts, bend) if bend > 0 else (pts, [])
     b.curve("pipe", [tuple(v) for v in path], r, p["paint"])
     if p["flanges"]:
+        vanilla = p["paint"] == "pipe"
+        ring = "pipe_flange" if vanilla else "@metal"
+        k_ring = 1.27 if r >= 0.2 else 1.4
         for k, (v, d) in enumerate(joints):
-            b.aligned_cyl(f"collar{k}", r * 1.22, r * 0.7, tuple(v), tuple(d), "@metal", verts=20)
+            pipe_joint(b, f"collar{k}", v, d, r, ring, k_ring - 0.05, rust=vanilla)
         for i, v in enumerate(pts):
             if 0 < i < len(pts) - 1:
                 if bend <= 0:
                     b.cyl(f"elbow{i}", r * 1.2, r * 2.4, tuple(v), "@metal", axis="z", verts=20)
                 continue
-            nb = pts[1] if i == 0 else pts[-2]
-            d = (nb - v).normalized()
-            c = v + d * 0.06
-            ax = max(("x", abs(d.x)), ("y", abs(d.y)), ("z", abs(d.z)), key=lambda t: t[1])[0]
-            flange(b, f"flange{i}", tuple(c), ax, r, bolts=6)
+            d = ((pts[1] if i == 0 else pts[-2]) - v).normalized()
+            pipe_joint(b, f"flange{i}", v + d * 0.05, d, r, ring, k_ring, width=0.07, rust=vanilla)
     lo = Vector((min(v.x for v in pts), min(v.y for v in pts), min(v.z for v in pts))) - Vector((r, r, r))
     hi = Vector((max(v.x for v in pts), max(v.y for v in pts), max(v.z for v in pts))) + Vector((r, r, r))
     return {"body": (tuple(lo), tuple(hi))}
@@ -592,14 +612,15 @@ def ammo_belt(b, p):
 
 
 def port(b, p):
-    """Fluid connection: pipe stub from the building edge outward, with a big flange, like
-    vanilla's pipe connections. Built pointing south; the compiler rotates it to `side`."""
+    """Fluid connection mouth, as vanilla's machines have them: a short length of the game's pipe
+    coming out from under a vessel to the edge of the tile square, where the game's pipe carries on
+    (or its pipe cover caps it). Keep it plain: the game's sprite brings its own flange. Put a body
+    over its inner end. Built running north from the end face at the origin; the compiler turns it
+    to `side` and puts it where the game's pipe arrives."""
     L, r, h = p["length"], p["radius"], p["height"]
-    b.cyl("stub", r, L, (0, -L / 2, h), p["paint"], axis="y", verts=24)
-    flange(b, "flange_out", (0, -L + 0.05, h), "y", r, bolts=8)
-    flange(b, "flange_in", (0, -0.05, h), "y", r, bolts=6)
-    b.box("saddle", (r * 2.4, 0.14, h - r + 0.02), (0, -L * 0.55, (h - r + 0.02) / 2), "@metal", bevel=0.01)
-    return {"body": ((-r * 1.5, -L, 0), (r * 1.5, 0, h + r * 1.5))}
+    paint = "pipe_ew" if p["side"] in ("east", "west") else "pipe_ns"     # lit like the game's pipe
+    b.cyl("mouth", r, L + 0.1, (0, (L - 0.1) / 2, h), paint, axis="y", verts=48)     # 0.1 laps the joint
+    return {"body": ((-r * 1.2, -0.1, 0), (r * 1.2, L, h + r * 1.2))}
 
 
 def beam(b, p):

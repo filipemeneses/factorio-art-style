@@ -42,6 +42,33 @@ def game_version():
         return "2.0"
 
 
+def four_way(spec):
+    """A building rendered in all four facings (kit.py builds one model per facing)."""
+    return spec.get("kind", "building") == "building" and spec.get("layout") == "tiles" \
+        and spec.get("directions") == 4
+
+
+def four_way_graphics(spec):
+    """Lua that joins the four packed facings into the entity's graphics_set."""
+    name = spec["name"]
+    lines = [
+        "-- one model per facing: the ground plan turns with the fluid connections",
+        "local sets = { north = graphics }",
+        'for _, way in pairs({ "east", "south", "west" }) do',
+        '  sets[way] = require(path .. name .. "-" .. way .. "-graphics")',
+        "end",
+        "local animation, glow = {}, { fadeout = true }",
+        "for way, set in pairs(sets) do",
+        "  animation[way] = set.animation",
+        "  if set.working_visualisations then",
+        '    glow[way .. "_animation"] = set.working_visualisations[1].animation',
+        "  end",
+        "end",
+        "e.graphics_set = { animation = animation, working_visualisations = { glow } }",
+    ]
+    return lines
+
+
 def write_mod(mod, mod_name, spec, report, force=False):
     mod = Path(mod)
     name = spec["name"]
@@ -100,6 +127,10 @@ def write_mod(mod, mod_name, spec, report, force=False):
         body.append(f"e.crafting_categories = {lua(cats)}")
         if "crafting_speed" in proto:
             body.append(f"e.crafting_speed = {lua(proto['crafting_speed'])}")
+        if any(p.get("type") == "port" for p in spec.get("parts", [])):
+            body.append("e.water_reflection = nil")          # the copied one is the other building's
+        if four_way(spec):
+            body += four_way_graphics(spec)
         if proto.get("fluid_boxes", "none") == "none":
             body += ["e.fluid_boxes = nil", "e.fluid_boxes_off_when_no_fluid_recipe = nil"]
         # the render centre is the entity position, so the selection box top is at +D/2 on screen

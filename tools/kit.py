@@ -97,7 +97,9 @@ class Paths:
         self.blend = self.build / f"{self.name}.blend"
         self.config = self.build / f"{self.name}.render.json"
         self.report = self.build / f"{self.name}.report.json"
-        self.renders = self.build / "renders"
+        # each facing keeps its own frames: "renders", "renders-east", ...
+        self.facing = self.name[len(spec.get("gfx", self.name)):]
+        self.renders = self.build / ("renders" + self.facing)
         self.look = self.build / "look"
         self.preview = self.dir / "preview"
 
@@ -105,7 +107,7 @@ class Paths:
         return self.build / f"{self.name}{suffix}.render.json"
 
     def renders_for(self, suffix):
-        return self.build / ("renders" + suffix)
+        return self.build / ("renders" + self.facing + suffix)
 
     def suffixes(self):
         """'' for the main render, '-pedestal' for a turret base, ... (from the build report)."""
@@ -251,7 +253,7 @@ def cmd_look(a, spec, P):
 def mod_paths(a, spec):
     mod = Path(a.mod).resolve()
     mod_name = mod.name
-    gfx = mod / "graphics" / "entity" / spec["name"]
+    gfx = mod / "graphics" / "entity" / spec.get("gfx", spec["name"])
     return mod, mod_name, gfx
 
 
@@ -287,7 +289,7 @@ def cmd_pack(a, spec, P):
     for suffix in P.suffixes():
         cmd = [sys.executable, str(PACKER), str(P.renders_for(suffix)), "--out", str(gfx),
                "--name", spec["name"] + suffix,
-               "--mod-path", f"__{mod_name}__/graphics/entity/{spec['name']}", "--preview-dir", str(P.preview)]
+               "--mod-path", f"__{mod_name}__/graphics/entity/{spec.get('gfx', spec['name'])}", "--preview-dir", str(P.preview)]
         for key, val in pack_options(spec).items():
             cmd += [f"--{key.replace('_', '-')}", str(val)]
         for r in a.reference or []:
@@ -319,8 +321,31 @@ def main(argv=None):
     ap.add_argument("--blender")
     a = ap.parse_args(argv)
     spec = load_spec(a.spec)
-    P = Paths(a.spec, spec)
     sys.path.insert(0, str(ROOT / "tools"))
+    from kit_mod import four_way                          # noqa: E402
+    from rotations import DIRECTIONS, rotate_spec         # noqa: E402
+    if not is_handmade(spec) and four_way(spec):
+        facings = DIRECTIONS[:1] if a.command == "look" else DIRECTIONS
+        P0 = Paths(a.spec, spec)
+        for way in facings:                               # one model and set of sheets per facing
+            turned = rotate_spec(spec, way)
+            run_stages(a, turned, Paths(a.spec, turned))
+            if way != "north":                            # one icon and preview per entity
+                extra = [*P0.preview.glob(turned["name"] + "-preview.*")]
+                if a.mod:
+                    extra += [Path(a.mod) / "graphics" / "entity" / spec["name"] / (turned["name"] + "-icon.png")]
+                for f in extra:
+                    f.unlink(missing_ok=True)
+        if a.command in ("mod", "all"):
+            cmd_mod(a, spec, Paths(a.spec, spec))
+        return
+    P = Paths(a.spec, spec)
+    run_stages(a, spec, P)
+    if a.command in ("mod", "all"):
+        cmd_mod(a, spec, P)
+
+
+def run_stages(a, spec, P):
     c = a.command
     if is_handmade(spec):
         if c == "build":
@@ -336,8 +361,6 @@ def main(argv=None):
         cmd_render(a, spec, P)
     if c in ("pack", "all"):
         cmd_pack(a, spec, P)
-    if c in ("mod", "all"):
-        cmd_mod(a, spec, P)
 
 
 if __name__ == "__main__":

@@ -400,6 +400,10 @@ MATERIALS = {
     # unpainted, worn steel: the light metal that carries vanilla's brightest pixels on turrets
     # and vehicles (gun-turret top faces, the car's bonnet)
     "FA_Steel_Bare":      ("#bdb6aa", "#dcd6cc", "#5e3c24", 0.50, 0.30, 0.38, 0.35),
+    # vanilla's fluid pipes, sampled from base/graphics/entity/pipe: olive-grey metal with pale
+    # highlights, and dark rusty flange rings
+    "FA_Pipe":            ("#9f957b", "#e2d8be", "#7a4a26", 0.55, 0.42, 0.36, 0.45),
+    "FA_Pipe_Flange":     ("#55503c", "#a29c86", "#6b4526", 0.60, 0.40, 0.50, 0.35),
     "FA_Iron_Rusty":      ("#6a4630", "#8a857c", "#88421c", 0.45, 0.70, 0.75, 0.1),
     "FA_Copper":          ("#b9774a", "#e0a070", "#3f6b55", 0.60, 0.20, 0.35, 0.8),
     "FA_Brass":           ("#b08a4a", "#e6c27a", "#5a4a2a", 0.60, 0.20, 0.35, 0.8),
@@ -673,6 +677,82 @@ def _lamp_material(name, color, strength):
     return mat
 
 
+# The game's pipes carry a hard, baked directional light that the scene's sun cannot give a smooth
+# cylinder, so a mouth that joins them is painted by surface normal. Tones across the pipe, tuned
+# until the packed render matches base/graphics/entity/pipe: (position across the screen width, colour).
+PIPE_TONES = {
+    # running north-south: left edge to right edge
+    "FA_Pipe_NS": ((1, 0, 0), ((0.0, "#78715f"), (0.08, "#867c69"), (0.25, "#c1bc9e"), (0.4, "#e0dcc7"),
+                               (0.5, "#a6a491"), (0.6, "#a3a08d"), (0.75, "#656454"), (0.92, "#2d2a1c"),
+                               (1.0, "#282519"))),
+    # running east-west: top to bottom
+    "FA_Pipe_EW": ((0, -0.7071, -0.7071), ((0.0, "#68675a"), (0.05, "#7d7b67"), (0.2, "#e0d6b8"),
+                                           (0.35, "#e8ddcc"), (0.5, "#a39e86"), (0.65, "#5c5c4c"),
+                                           (0.8, "#232219"), (1.0, "#2a2112"))),
+}
+
+
+def _pipe_material(name, across, tones):
+    """Unlit paint: the colour is read off the surface normal along `across`, then grimed where the
+    pipe runs under something."""
+    mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    nt = node_tree_of(mat)
+    nt.nodes.clear()
+    N, L = nt.nodes, nt.links
+    geo = N.new("ShaderNodeNewGeometry")
+    dot = N.new("ShaderNodeVectorMath")
+    dot.operation = "DOT_PRODUCT"
+    L.new(geo.outputs["Normal"], dot.inputs[0])
+    dot.inputs[1].default_value = across
+    pos = N.new("ShaderNodeMapRange")
+    pos.inputs["From Min"].default_value = -1.0
+    L.new(dot.outputs["Value"], pos.inputs["Value"])
+    ramp = N.new("ShaderNodeValToRGB")
+    L.new(pos.outputs["Result"], ramp.inputs["Fac"])
+    els = ramp.color_ramp.elements
+    while len(els) < len(tones):
+        els.new(0.5)
+    for el, (at, colour) in zip(els, tones):
+        el.position, el.color = at, (*hex_lin(colour), 1.0)
+    ao = N.new("ShaderNodeAmbientOcclusion")
+    ao.inputs["Distance"].default_value = 0.3
+    shade = N.new("ShaderNodeMapRange")
+    shade.inputs["To Min"].default_value = 0.35
+    L.new(ao.outputs["AO"], shade.inputs["Value"])
+    noise = N.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = 14.0
+    coord = N.new("ShaderNodeTexCoord")
+    L.new(coord.outputs["Object"], noise.inputs["Vector"])
+    grain = N.new("ShaderNodeMapRange")
+    grain.inputs["From Min"].default_value, grain.inputs["From Max"].default_value = 0.3, 0.7
+    grain.inputs["To Min"].default_value, grain.inputs["To Max"].default_value = 0.68, 1.08
+    L.new(noise.outputs["Fac"], grain.inputs["Value"])
+    strength = N.new("ShaderNodeMath")
+    strength.operation = "MULTIPLY"
+    L.new(shade.outputs["Result"], strength.inputs[0])
+    L.new(grain.outputs["Result"], strength.inputs[1])
+    # the warm rust film the game's pipes carry, heaviest beside their flanges, where mouths sit
+    blotch = N.new("ShaderNodeTexNoise")
+    blotch.inputs["Scale"].default_value = 3.5
+    L.new(coord.outputs["Object"], blotch.inputs["Vector"])
+    film = N.new("ShaderNodeMapRange")
+    film.inputs["From Min"].default_value, film.inputs["From Max"].default_value = 0.35, 0.65
+    film.inputs["To Min"].default_value, film.inputs["To Max"].default_value = 0.25, 0.9
+    L.new(blotch.outputs["Fac"], film.inputs["Value"])
+    rusted = N.new("ShaderNodeMix")
+    rusted.data_type, rusted.blend_type = "RGBA", "MULTIPLY"
+    L.new(film.outputs["Result"], rusted.inputs[0])
+    L.new(ramp.outputs["Color"], sock(rusted.inputs, "A"))
+    sock(rusted.inputs, "B").default_value = (0.93, 0.83, 0.66, 1.0)
+    emit = N.new("ShaderNodeEmission")
+    L.new(sock(rusted.outputs, "Result"), emit.inputs["Color"])
+    L.new(strength.outputs[0], emit.inputs["Strength"])
+    out = N.new("ShaderNodeOutputMaterial")
+    L.new(emit.outputs["Emission"], out.inputs["Surface"])
+    mat.diffuse_color = (*hex_lin(tones[2][1]), 1.0)  # viewport colour
+    return mat
+
+
 def create_material_library(edge_highlights=None, weathering=None):
     """(Re)build the FA_* materials. edge_highlights overrides keys of EDGE_HIGHLIGHTS,
     weathering keys of WEATHERING."""
@@ -681,6 +761,8 @@ def create_material_library(edge_highlights=None, weathering=None):
         made.append(_weathered_material(name, paint, bare, rust, wear, rust_amt, rough, metal, edge_highlights,
                                         weathering))
     bpy.data.materials["FA_Mask"]["fa_mask"] = True
+    for name, (across, tones) in PIPE_TONES.items():
+        made.append(_pipe_material(name, across, tones))
     made.append(_hazard_material(edge_highlights, weathering))
     for name, (color, strength) in LAMPS.items():
         made.append(_lamp_material(name, color, strength))

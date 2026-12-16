@@ -17,8 +17,8 @@ brief, then puts the result back exactly where it came from:
 
 The output is a copy of the render folder, so the packer runs on it unchanged:
 
-    python tools/paintover.py examples/stamp-mill/build/renders
-    python tools/spritesheet.py examples/stamp-mill/build/renders-painted --out ...
+    python tools/paintover.py examples/chemical-works/build/renders
+    python tools/spritesheet.py examples/chemical-works/build/renders-painted --out ...
 
 Needs GEMINI_API_KEY (sent in a header). Animated layers are not painted: a still layer is.
 """

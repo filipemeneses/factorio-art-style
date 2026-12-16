@@ -24,11 +24,11 @@ rule in this document, then runs sections 3–6 for you:
 ```
 
 ```powershell
-.venv\Scripts\python tools/kit.py look examples/stamp-mill/stamp_mill.yaml --blockout
+.venv\Scripts\python tools/kit.py look examples/chemical-works/chemical_works.yaml --blockout
 ```
 
 ```powershell
-.venv\Scripts\python tools/kit.py all examples/stamp-mill/stamp_mill.yaml --mod mods/fa-stamp-mill
+.venv\Scripts\python tools/kit.py all examples/chemical-works/chemical_works.yaml --mod mods/fa-chemical-works
 ```
 
 The spec format is in [SPEC.md](SPEC.md); the agent workflow is in
@@ -292,11 +292,11 @@ render is duplicated with *Multiply* and *Screen*, then painted through black ma
 pixel-exact:
 
 ```powershell
-.venv\Scripts\python tools/paintover.py examples/stamp-mill/build/renders
+.venv\Scripts\python tools/paintover.py examples/chemical-works/build/renders
 ```
 
 ```powershell
-.venv\Scripts\python tools/spritesheet.py examples/stamp-mill/build/renders-painted --out mods/fa-stamp-mill/graphics/entity/fa-stamp-mill --mod-path "__fa-stamp-mill__/graphics/entity/fa-stamp-mill"
+.venv\Scripts\python tools/spritesheet.py examples/chemical-works/build/renders-painted --out mods/fa-chemical-works/graphics/entity/fa-chemical-works --mod-path "__fa-chemical-works__/graphics/entity/fa-chemical-works"
 ```
 
 * The model sees the whole machine (the still layer with the first animation frame on top), so it
@@ -445,7 +445,7 @@ frame grids, flags and icons the engine reads. It works on any Factorio 2.x mod,
 output. It needs Factorio installed but opens no window.
 
 ```powershell
-.venv\Scripts\python tools/lint.py mods/fa-stamp-mill
+.venv\Scripts\python tools/lint.py mods/fa-chemical-works
 .venv\Scripts\python tools/lint.py path\to\some-mod_1.2.3.zip --extra-mod path\to\its-dependency
 .venv\Scripts\python tools/lint.py base --entity assembling-machine-2 --entity gun-turret
 .venv\Scripts\python tools/lint.py space-age --no-pixels
@@ -536,7 +536,7 @@ Run `tools/score.py` from the repo root. The default audit is local.
 ```powershell
 .venv\Scripts\python tools/score.py --image sprite.png --kind building --tiles 3x3 --shadow shadow.png
 .venv\Scripts\python tools/score.py --mod mods/fa-demo-machine --entity fa-demo-machine
-.venv\Scripts\python tools/score.py examples/stamp-mill/stamp_mill.yaml --mod mods/fa-stamp-mill
+.venv\Scripts\python tools/score.py examples/chemical-works/chemical_works.yaml --mod mods/fa-chemical-works
 .venv\Scripts\python tools/score.py --entity assembling-machine-2
 .venv\Scripts\python tools/score.py --enable space-age --entity foundry
 ```
@@ -777,10 +777,13 @@ unedited views have no ground-truth pass label for road and rail vehicles.
 
 ### Benchmark history
 
-The calibrated audit on Factorio 2.1.25 gives the [mill](../examples/stamp-mill/score/scorecard.md)
-15/17 (straight lines and outline high), the [turret](../examples/autocannon-turret/score/scorecard.md)
+The calibrated audit on Factorio 2.1.25 gives the [chemical works](../examples/chemical-works/score/scorecard.md)
+17/17, the [turret](../examples/autocannon-turret/score/scorecard.md)
 17/17 and the [hauler](../examples/ore-hauler/score/scorecard.md) 16/17 (bright pixel share high).
 All pass seven rules. These are the same packed assets measured with a larger reference group.
+
+The chemical works replaced the first building benchmark, a 5×5 stamp mill, which ended at 15/17
+(straight lines and outline high); its files are in the git history.
 
 Earlier results for the 5×5 stamp mill. Until the pixel-feel pass the card had 9 metrics; that
 pass made it 13, the colour pass 15 (strong and cool colour) and the form pass 17 (straight lines,
@@ -936,8 +939,8 @@ a point at most: the whole vocabulary was boxes aligned to the grid. What change
 19. **Tyres with staggered tread.** Full-width tread blocks drew a stack of horizontal lines;
     this alone took the hauler's straight-line share from 50 to 41 %.
 
-The stamp mill is still at 42 % against at most 27 % for vanilla buildings: its press gantry,
-belt and roof plane keep long lines. Closing the gap is composition: denser, overlapping
+The stamp mill ended at 42 % against at most 27 % for vanilla buildings: its press gantry,
+belt and roof plane kept long lines. The chemical works that replaced it is at 28 %. Closing the gap is composition: denser, overlapping
 machinery at more angles, as in vanilla's assembling machines and refinery.
 
 Light has matched vanilla for all three since the bare-steel pass. Before the

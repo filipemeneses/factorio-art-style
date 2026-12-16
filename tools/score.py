@@ -5,7 +5,7 @@ Audit a standalone PNG, a packed kit spec or a game entity.
 
     python tools/score.py --image SPRITE.png --kind building --tiles 3x3 [--shadow SHADOW.png]
     python tools/score.py --mod path/to/my-mod --entity my-machine
-    python tools/score.py examples/stamp-mill/stamp_mill.yaml --mod mods/fa-stamp-mill   # kit output
+    python tools/score.py examples/chemical-works/chemical_works.yaml --mod mods/fa-chemical-works   # kit output
     python tools/score.py --entity assembling-machine-2        # a game entity, scored against the others
 
 --image takes one frame at 64 px per tile (vanilla's high-resolution scale) on a transparent

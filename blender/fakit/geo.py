@@ -15,6 +15,7 @@ PALETTE = {
     "cream": "FA_Paint_Cream", "blue": "FA_Paint_Blue", "green": "FA_Paint_Green",
     "red": "FA_Paint_RustRed", "rustred": "FA_Paint_RustRed",
     "steel": "FA_Steel_Dark", "bare_steel": "FA_Steel_Bare", "iron": "FA_Iron_Rusty", "rust": "FA_Iron_Rusty",
+    "pipe": "FA_Pipe", "pipe_flange": "FA_Pipe_Flange", "pipe_ns": "FA_Pipe_NS", "pipe_ew": "FA_Pipe_EW",
     "copper": "FA_Copper", "brass": "FA_Brass", "concrete": "FA_Concrete",
     "rubber": "FA_Rubber", "hazard": "FA_Hazard", "mask": "FA_Mask",
     "lamp_green": "FA_Lamp_Green", "lamp_orange": "FA_Lamp_Orange",

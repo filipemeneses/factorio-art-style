@@ -61,6 +61,8 @@ Add to this file whenever a post is read. Keep notes in your own words, with a l
   heavy and industrial: a concrete base under a red-painted metal structure full of holes, so entities
   behind it stay visible. The supports are a pile of optical tricks to fill their collision box. New
   Python tools batch the renders.
+* **[FFF-442 Flip, Flow, and Fresh Paint](https://factorio.com/blog/post/fff-442)** (2026). The
+  diagonal flamethrower turret's hardest part was placing the models so the pipes fit its footprint.
 
 ## Design process (the brainstorm)
 

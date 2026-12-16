@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Technical audit of the sprite definitions of any Factorio 2.x mod.
 
-    python tools/lint.py mods/fa-stamp-mill
+    python tools/lint.py mods/fa-chemical-works
     python tools/lint.py path/to/some-mod_1.2.3.zip --extra-mod path/to/its-dependency
     python tools/lint.py base --entity assembling-machine-2 --entity gun-turret
 

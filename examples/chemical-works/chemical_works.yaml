@@ -1,0 +1,140 @@
+# Benchmark: a 5x5 Nauvis-industrial chemical works, in all four facings.
+# Brief: "Volatile, plumbed, bubbling. A stirred reactor vessel, a distillation column and a flare
+# stack behind it, storage tanks, a cooling fan, and pipe runs tying them to the fluid connections."
+# Peers in vanilla: oil refinery (5x5: fills its whole tile square, tall round forms, pipes of
+# several sizes over the vessels), chemical plant, assembling machine 2.
+# Colour: cream vessels, green pump house and drums for the second hue family; brass fan blades,
+# copper column and red valves for the strong accents. The connection mouths and main runs are in
+# the game's own pipe colour; the smaller pipes are rusty iron, steel and copper.
+#
+# `layout: tiles`: `at` and path points are [x east, n north] in tiles on the game's grid, heights
+# are metres. The footprint is 5 x 5 tiles, so x and n run from -2.5 to 2.5. A vessel of radius r
+# covers r tiles across and 0.7 r tiles north-south. The other three facings are this ground plan
+# turned a quarter at a time, with the connections (the oil refinery's) turning with it.
+#
+#   python tools/kit.py look chemical_works.yaml --blockout   # stage 1: grey blockout (north)
+#   python tools/kit.py look chemical_works.yaml              # stage 2: materials, quick still
+#   python tools/kit.py all  chemical_works.yaml --mod mods/fa-chemical-works
+name: fa-chemical-works
+title: Chemical works
+kind: building
+tiles: [5, 5]
+layout: tiles
+directions: 4
+loop: 32
+animation_speed: 0.4
+keywords: [volatile, plumbed, industrial]
+palette: {paint: green, light: cream, accent: red, frame: iron, metal: steel, deck: steel}
+prototype:
+  copy: assembling-machine/oil-refinery
+  crafting_categories: [chemistry]
+  crafting_speed: 1
+  fluid_boxes: keep
+render:
+  samples: 96
+
+parts:
+  # fluid connections, as the oil refinery's: two inputs on the south side, three outputs north.
+  # Each has a vessel standing over it, 0.3 tiles in from the edge, so the pipe comes out from
+  # underneath in every facing. No base plate: the vessels stand on the ground, edge to edge.
+  - {id: in-w, type: port, side: south, offset: -1.0}
+  - {id: in-e, type: port, side: south, offset: 1.0}
+  - {id: out-w, type: port, side: north, offset: -2.0}
+  - {id: out-c, type: port, side: north, offset: 0.0}
+  - {id: out-e, type: port, side: north, offset: 2.0}
+
+  # back row: a vessel over each output, the day tank and the column between them
+  - {id: recv-w, type: cylinder, at: [-1.95, 1.85], radius: 0.5, height: 1.35, paint: "@frame", bands: 3,
+     rims: true, top: dome, bolts: 10}
+  - {id: day-tank, type: tank, at: [-1.05, 1.6], radius: 0.45, height: 2.0, bands: 4}
+  - {id: recv-c, type: cylinder, at: [0.0, 1.85], radius: 0.56, height: 1.6, paint: "@light", bands: 3,
+     rims: true, band_paint: "@frame", top: dome, bolts: 12}
+  - {id: column, type: cylinder, at: [1.0, 1.65], radius: 0.52, height: 3.1, paint: copper, bands: 6,
+     rims: true, band_paint: "@metal", top: dome}
+  - {id: column-ladder, type: ladder, on: column.south, at: [0.0, 0.1], height: 2.6}
+  - {id: column-cap, type: cylinder, on: column.top, radius: 0.22, height: 0.35, paint: "@frame", z: -0.1,
+     rims: true, bolts: 8}
+  - {id: recv-e, type: cylinder, at: [1.95, 1.85], radius: 0.5, height: 1.3, paint: "@paint", bands: 2,
+     rims: true, top: dome, bolts: 10}
+  - {id: stack, type: chimney, at: [-1.5, 0.95], height: 3.4, radius: 0.24, glow: true}
+
+  # middle: the stirred reactor, the pump house with its cooling fan, the west tank
+  - {id: reactor, type: cylinder, at: [-0.3, 0.15], radius: 1.15, height: 1.7, paint: "@light", bands: 3,
+     rims: true, band_paint: mask, top: dome, bolts: 18}
+  - {id: reactor-neck, type: cylinder, on: reactor.top, radius: 0.55, height: 0.3, paint: "@frame", bolts: 10,
+     rims: true, z: -0.08}
+  - {id: stirrer, type: fan, on: reactor-neck.top, radius: 0.52, blades: 4, turns: 0.5, blade_paint: brass}
+  - {id: pump-house, type: cylinder, at: [1.6, 0.35], radius: 0.78, height: 1.25, paint: "@paint", rims: true,
+     bands: 2, bolts: 14}
+  - {id: cooling-fan, type: fan, on: pump-house.top, radius: 0.64, blades: 6, turns: 0.5, blade_paint: brass}
+  - {id: west-tank, type: tank, at: [-1.9, 0.0], axis: y, radius: 0.5, height: 2.1, bands: 4, paint: "@frame"}
+
+  # front row: a vessel over each input, drums in the corners, the drive behind them
+  - {id: feed-tank-w, type: cylinder, at: [-1.0, -1.85], radius: 0.55, height: 1.45, paint: "@frame", bands: 3,
+     rims: true, top: dome, bolts: 12}
+  - {id: feed-tank-e, type: cylinder, at: [1.0, -1.85], radius: 0.55, height: 1.55, paint: "@paint", bands: 2,
+     rims: true, band_paint: "@metal", top: dome, bolts: 12}
+  - {id: drum-sw, type: cylinder, at: [-1.97, -1.7], radius: 0.46, height: 0.9, paint: "@paint", bands: 3,
+     rims: true, top: dome, bolts: 10}
+  - {id: drum-se, type: cylinder, at: [1.98, -1.95], radius: 0.45, height: 0.75, paint: "@light", bands: 2,
+     rims: true, bolts: 8}
+  - {id: front-box, type: housing, at: [0.0, -1.95], size: [0.9, 0.8, 0.7], paint: "@frame", corner: 0.22,
+     greebles: 4}
+  - {id: south-tank, type: tank, at: [0.0, -1.1], axis: x, radius: 0.45, height: 1.35, bands: 3, paint: "@paint"}
+  - {id: motor, type: motor, at: [1.6, -0.75], radius: 0.3, length: 0.85}
+  - {id: flywheel, type: flywheel, at: [2.0, -1.0], radius: 0.55, spokes: 5, turns: 1}
+  - {id: pump-gears, type: gears, on: pump-house.south, at: [-0.05, 0.35], teeth: [16, 8], module: 0.045,
+     angle: 20, paint: brass, driven_by: {part: flywheel, ratio: 0.25}}
+  - {id: dosing-pump, type: piston, at: [0.45, -0.7], radius: 0.19, length: 0.8, stroke: 0.25, cycles: 1}
+  - {id: mid-west, type: cylinder, at: [-1.4, -0.95], radius: 0.4, height: 1.5, paint: "@light", bands: 3,
+     rims: true, top: dome}
+  - {id: mid-back, type: housing, at: [0.85, 0.95], size: [0.8, 0.8, 1.35], paint: "@metal", corner: 0.25,
+     greebles: 5}
+
+  # main runs, in the game's pipe colour: feeds into the reactor, vapour off the column
+  - {id: feed-w, type: pipe, radius: 0.22, path: [[-0.8, -1.55, 0.85], [-0.6, -1.3, 1.1], [-0.6, -0.75, 1.3],
+     [-0.55, -0.35, 1.3]]}
+  - {id: feed-e, type: pipe, radius: 0.22, path: [[0.8, -1.55, 0.9], [0.6, -1.25, 1.15], [0.45, -0.75, 1.35],
+     [0.25, -0.35, 1.35]]}
+  - {id: vapour, type: pipe, radius: 0.24, path: [[1.0, 1.45, 2.6], [0.8, 1.05, 2.75], [0.2, 0.7, 2.55],
+     [-0.1, 0.45, 1.9]]}
+  - {id: overhead, type: pipe, radius: 0.2, path: [[-0.4, 1.7, 1.15], [-0.55, 1.45, 1.35], [-0.85, 1.45, 1.6],
+     [-1.0, 1.55, 1.6]]}
+  - {id: belt-west, type: pipe, radius: 0.14, paint: "@frame", path: [[-1.9, 1.6, 0.95], [-1.85, 1.0, 1.75],
+     [-1.45, 0.2, 1.8], [-1.05, -0.1, 1.35]]}
+  - {id: belt-east, type: pipe, radius: 0.14, paint: "@metal", path: [[1.9, 1.6, 0.95], [1.9, 1.05, 1.7],
+     [1.2, 0.7, 1.85], [0.5, 0.25, 1.55]]}
+  - {id: west-run, type: pipe, radius: 0.13, paint: "@metal", path: [[-1.97, -1.6, 0.85], [-2.2, -1.2, 1.45],
+     [-2.15, -0.55, 0.9]]}
+  - {id: east-run, type: pipe, radius: 0.15, paint: "@frame", path: [[1.95, 1.75, 0.9], [2.25, 1.25, 1.35],
+     [2.25, 0.0, 1.35], [1.85, -0.2, 1.05]]}
+  - {id: front-run, type: pipe, radius: 0.14, paint: "@frame", path: [[-1.85, -1.75, 0.75], [-1.55, -2.1, 0.9],
+     [-1.15, -1.95, 0.9]]}
+  - {id: front-mid, type: pipe, radius: 0.12, paint: "@metal", path: [[-0.75, -1.9, 0.85], [-0.45, -2.1, 0.95],
+     [-0.1, -1.95, 0.65]]}
+  - {id: front-east, type: pipe, radius: 0.14, paint: "@metal", path: [[1.15, -2.0, 0.9], [1.5, -2.15, 1.0],
+     [1.9, -1.95, 0.65]]}
+  - {id: pump-line, type: pipe, radius: 0.17, paint: copper, path: [[1.15, 0.1, 0.9], [0.8, -0.35, 1.35],
+     [0.35, -1.05, 0.95]]}
+  - {id: tank-loop, type: pipe, radius: 0.12, paint: copper, path: [[-0.55, -1.1, 0.75], [-0.75, -1.35, 1.35],
+     [-1.4, -0.95, 1.6]]}
+  - {id: stack-line, type: pipe, radius: 0.12, paint: "@frame", path: [[-1.5, 0.95, 1.0], [-1.85, 1.3, 1.35],
+     [-1.95, 1.75, 1.25]]}
+
+  # thin lines and cables: the fine detail between the vessels
+  - {id: sample-line, type: pipe, radius: 0.08, paint: copper, path: [[0.45, -0.7, 0.75], [0.2, -0.75, 1.3],
+     [-0.1, -1.05, 0.85]]}
+  - {id: gauge-line, type: pipe, radius: 0.08, paint: "@metal", path: [[-1.9, -0.3, 0.95], [-1.55, 0.1, 1.9],
+     [-1.15, 0.2, 1.55]]}
+  - {id: rail-line, type: pipe, radius: 0.08, paint: "@frame", path: [[-1.6, 1.3, 1.1], [-0.6, 1.3, 1.25],
+     [0.45, 1.2, 1.35], [1.35, 1.25, 1.1]]}
+  - {id: motor-cable, type: cable, radius: 0.04, path: [[1.4, -0.75, 0.6], [1.15, -1.0, 1.05],
+     [1.0, -1.6, 1.0]]}
+  - {id: lamp-cable, type: cable, radius: 0.04, path: [[1.5, 0.6, 1.4], [1.35, 1.0, 1.75], [1.15, 1.5, 1.95]]}
+
+  - {id: status, type: lamp, on: column-cap.top, color: green}
+  - {id: run-lamp, type: lamp, on: day-tank.top, at: [0.0, -0.2], color: orange}
+  - {id: valve-tank, type: valve, on: south-tank.top, at: [0.3, 0.0], radius: 0.18}
+  - {id: valve-west, type: valve, on: west-tank.top, at: [0.0, -0.45], radius: 0.18}
+  - {id: valve-drum, type: valve, on: drum-sw.top, radius: 0.17}
+  - {id: valve-se, type: valve, on: drum-se.top, radius: 0.16}

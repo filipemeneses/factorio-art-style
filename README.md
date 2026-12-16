@@ -4,7 +4,7 @@ A toolkit for making **animated buildings and props in Factorio's own art style*
 Wube's pipeline (Blender render layers → paint-over → `spritesheeter.py` → Lua). The camera,
 lighting and layer formats were **measured from the vanilla 2.1 sprites**, not guessed.
 
-![stamp mill benchmark](examples/stamp-mill/preview/fa-stamp-mill-preview.gif)
+![chemical works benchmark](examples/chemical-works/preview/fa-chemical-works-preview.gif)
 
 Entities are **described, not hand-modelled**: a YAML spec lists parts (housings, tanks, gears, a
 crank press, conveyors, barrels, wheels, imported meshes) and where they sit. The kit builds the
@@ -18,16 +18,16 @@ materials and layers.
 
 | Entity | Kind | In game, beside its vanilla peer | Scorecard |
 |---|---|---|---|
-| [Stamp mill](examples/stamp-mill/stamp_mill.yaml) | 5×5 building: crank press, gear train, flywheel, roof fan, ore belt | ![](examples/stamp-mill/ingame/day.png) | [15 / 17 in band](examples/stamp-mill/score/scorecard.md) |
+| [Chemical works](examples/chemical-works/chemical_works.yaml) | 5×5 building: stirred reactor, distillation column, tanks, cooling fan, oil refinery pipe connections | ![](examples/chemical-works/ingame/day.png) | [17 / 17 in band](examples/chemical-works/score/scorecard.md) |
 | [Autocannon turret](examples/autocannon-turret/autocannon_turret.yaml) | 2×2 turret, 64 directions over a still pedestal | ![](examples/autocannon-turret/ingame/day.png) | [17 / 17 in band](examples/autocannon-turret/score/scorecard.md) |
 | [Ore hauler](examples/ore-hauler/ore_hauler.yaml) | 2×3 vehicle, 64 directions | ![](examples/ore-hauler/ingame/day.png) | [16 / 17 in band](examples/ore-hauler/score/scorecard.md) |
 
 All three pass seven checks for lighting, shadows, scale and placement. The
-[stamp mill overlays](examples/stamp-mill/score/where.png) show long straight edges on the
-press, conveyor and base. The [hauler](examples/ore-hauler/score/where.png) has slightly
+[hauler](examples/ore-hauler/score/where.png) has slightly
 too many bright pixels. Its 2×3 design uses the game's 2×2 car collision footprint.
-The shots predate the form pass. The last Gemini blind test predates the pixel-feel,
-colour and form passes and identified the fan-made sprites every time.
+The turret and hauler shots predate the form pass. The last Gemini blind test predates the
+pixel-feel, colour and form passes and the chemical works; it identified the fan-made sprites
+every time.
 
 ## Audit a sprite
 
@@ -36,7 +36,7 @@ With the Python dependencies in [requirements.txt](requirements.txt), try a sing
 Blender, Factorio or an API key.
 
 ```powershell
-.venv\Scripts\python tools/score.py --image examples/stamp-mill/score/fa-stamp-mill-scored.png --tiles 5x5
+.venv\Scripts\python tools/score.py --image examples/chemical-works/score/fa-chemical-works-scored.png --tiles 5x5
 ```
 
 For a mod folder or zip, use `tools/score.py --mod PATH --entity NAME` with Factorio installed.
@@ -99,23 +99,22 @@ python -m venv .venv; .venv\Scripts\python -m pip install -r requirements.txt
 ```
 
 ```powershell
-.venv\Scripts\python tools/kit.py look examples/stamp-mill/stamp_mill.yaml --blockout
+.venv\Scripts\python tools/kit.py look examples/chemical-works/chemical_works.yaml --blockout
 ```
 
 ```powershell
-.venv\Scripts\python tools/kit.py all examples/stamp-mill/stamp_mill.yaml --mod mods/fa-stamp-mill
+.venv\Scripts\python tools/kit.py all examples/chemical-works/chemical_works.yaml --mod mods/fa-chemical-works
 ```
 
 ```powershell
-.venv\Scripts\python tools/ingame_shot.py mods/fa-stamp-mill --compare oil-refinery --out examples/stamp-mill/ingame
+.venv\Scripts\python tools/ingame_shot.py mods/fa-chemical-works --compare oil-refinery --compare chemical-plant --recipe sulfur --setup examples/chemical-works/setup.lua --out examples/chemical-works/ingame
 ```
 
 ```powershell
-.venv\Scripts\python tools/score.py examples/stamp-mill/stamp_mill.yaml --mod mods/fa-stamp-mill
+.venv\Scripts\python tools/score.py examples/chemical-works/chemical_works.yaml --mod mods/fa-chemical-works
 ```
 
-`look` writes a quick PNG to check before the full render. `all` renders (about 2 min for the
-stamp mill on an RTX 3060), packs and writes the mod. Set `BLENDER_EXE` if Blender is not on PATH.
+`look` writes a quick PNG to check before the full render. `all` renders, packs and writes the mod. Set `BLENDER_EXE` if Blender is not on PATH.
 
 Image-to-3D models such as TRELLIS can supply single parts (`type: mesh`), and a Gemini image
 model can paint over the still layer ([WORKFLOW.md](docs/WORKFLOW.md#automated-paint-over-with-gemini)).

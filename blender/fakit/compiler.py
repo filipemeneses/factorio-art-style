@@ -63,6 +63,7 @@ class Compiler:
         self.name = spec.get("name") or "fa-entity"
         self.kind = spec.get("kind", "building")
         self.tiles = [float(v) for v in spec.get("tiles", [3, 3])]
+        self.tile_layout = spec.get("layout") == "tiles"
         self.loop = int(spec.get("loop", 32))
         self.parts = {}        # id -> {"spec", "root", "lo", "hi", "objects", "motions", "face", ...}
         self.motions = []
@@ -109,7 +110,7 @@ class Compiler:
         """'id.face' -> centre of that face of the part's world box; [x, y, z] -> itself;
         {at: 'id.face', offset: [dx, dy, dz]} -> face centre + offset."""
         if isinstance(ref, (list, tuple)):
-            return Vector(ref) if len(ref) == 3 else Vector((ref[0], ref[1], 0.0))
+            return Vector((ref[0], self.depth_y(ref[1]), ref[2] if len(ref) == 3 else 0.0))
         off = Vector((0, 0, 0))
         if isinstance(ref, dict):
             off = Vector(ref.get("offset", (0, 0, 0)))
@@ -128,6 +129,15 @@ class Compiler:
             raise SpecError(f"{ctx}: '{ref}': face must be one of top, south, north, east, west, center")
         return pt + off
 
+    def depth_y(self, n):
+        """Model y for a north position. `layout: tiles` reads it as the game's tile grid: the
+        45 degree camera shows depth at sin 45, so a tile of the grid is sqrt2 m deep, with the
+        front edge of the footprint staying put. That is how vanilla's buildings and the pipes
+        that join them fill their whole tile square."""
+        if not self.tile_layout:
+            return n
+        return math.sqrt(2) * n + (math.sqrt(2) - 1) / 2 * self.tiles[1]
+
     def placement(self, p, lo, hi):
         """Matrix that places a part whose local body box is (lo, hi)."""
         ctx = f"part '{p['id']}'"
@@ -138,7 +148,7 @@ class Compiler:
         if p["type"] == "port":
             return self.port_placement(p)
         if on in (None, "ground"):
-            return Matrix.Translation((at[0], at[1], dz)) @ Matrix.Rotation(extra, 4, "Z"), "ground"
+            return Matrix.Translation((at[0], self.depth_y(at[1]), dz)) @ Matrix.Rotation(extra, 4, "Z"), "ground"
         pid, _, face = str(on).partition(".")
         face = face or "top"
         if face not in FACES:
@@ -147,7 +157,10 @@ class Compiler:
         plo, phi = P["lo"], P["hi"]
         c = (plo + phi) / 2
         if face == "top":
-            loc = Vector((c.x + at[0], c.y + at[1], phi.z + dz))
+            if self.tile_layout and P["spec"]["type"] == "plinth":      # a deck is ground: tile position
+                loc = Vector((at[0], self.depth_y(at[1]), phi.z + dz))
+            else:
+                loc = Vector((c.x + at[0], c.y + at[1], phi.z + dz))
             return Matrix.Translation(loc) @ Matrix.Rotation(extra, 4, "Z"), "top"
         u, v = at[0], at[1]
         back = hi[1] + float(p.get("out", 0.0))          # local back face touches the wall
@@ -169,21 +182,18 @@ class Compiler:
                 @ Matrix.Rotation(-tilt, 4, "X")), face
 
     def port_placement(self, p):
+        """A connection mouth: its end face on the edge of the tile square, its axis on the line
+        the game's pipe takes there. `offset` is the tile position along that side."""
         W, D = self.tiles
         side = p.get("side", "south")
         off = float(p.get("offset", 0.0))
         if side not in FACE_ROT:
             raise SpecError(f"part '{p['id']}': port side must be south, north, east or west")
-        L = p["length"]
-        if side == "south":
-            loc = (off, -D / 2 + L, 0)
-        elif side == "north":
-            loc = (-off, D / 2 - L, 0)
-        elif side == "east":
-            loc = (W / 2 - L, off, 0)
-        else:
-            loc = (-W / 2 + L, -off, 0)
-        return Matrix.Translation(loc) @ Matrix.Rotation(FACE_ROT[side], 4, "Z"), "edge-" + side
+        x, n = {"south": (off, -D / 2), "north": (off, D / 2),
+                "east": (W / 2, off), "west": (-W / 2, off)}[side]
+        # screen height is y + z, so lifting the axis by z means standing that much further south
+        y = math.sqrt(2) * n + (math.sqrt(2) - 1) / 2 * D - p["height"]
+        return Matrix.Translation((x, y, 0)) @ Matrix.Rotation(FACE_ROT[side], 4, "Z"), "edge-" + side
 
     # -- parts ----------------------------------------------------------------------------------
     def resolve_paths(self, p):
@@ -360,8 +370,9 @@ class Compiler:
             boxes[pid] = bb
             lo, hi = bb
             if self.kind == "building" or (self.kind == "turret" and self.parts[pid]["base"]):
-                over = max(-W / 2 - lo.x, hi.x - W / 2, -D / 2 - lo.y, hi.y - D / 2)
-                if over > tol:
+                north = self.depth_y(D / 2) if self.kind == "building" else D / 2
+                over = max(-W / 2 - lo.x, hi.x - W / 2, -D / 2 - lo.y, hi.y - north)
+                if over > tol and self.parts[pid]["spec"]["type"] != "port":
                     self.error(pid, f"sticks out of the {W:g}x{D:g} footprint by {over:.2f} m")
         # floating: every part must touch the ground or another part
         for pid, (lo, hi) in boxes.items():
