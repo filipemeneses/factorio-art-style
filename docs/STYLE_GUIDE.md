@@ -1,0 +1,249 @@
+# Factorio Art Style Guide (for animated buildings & props)
+
+This guide is the "art bible" behind the toolkit in this repo. Every number in it was either
+**measured from the vanilla sprites of Factorio 2.1 (base + Space Age)** or taken from Wube's
+own **Friday Facts** posts. Sources are listed at the end, and the measurement scripts' method is
+described inline so you can re-check anything against a newer game version.
+
+---
+
+## 1. How Wube actually makes the sprites
+
+Their pipeline (FFF-146, FFF-218), in order:
+
+1. **Concept & requirements.** A designer prototypes the entity with placeholder art. The art team
+   then fixes the visual requirements: colours, animations, layers, and mood. A sketch comes next.
+2. **Model in Blender.** Each entity is modelled once and rendered as **several layers**. The
+   engine reassembles them (body, shadow, lights, masks…).
+3. **Separate MODEL and RENDER scenes.** The render scene pulls the model scenes' *render layers*
+   through compositor nodes. Every pass is written from one place. Python scripts (`bpy`) generate
+   the render layers and compositor nodes so names and setup stay consistent.
+4. **Hand touch-up in Photoshop.** Nearly every sprite gets hand-painted **contrast and
+   edge-clarity masks**. The render is duplicated with *Multiply* and *Screen* blend modes and
+   painted through black masks. This is why vanilla edges "pop" more than a raw render.
+5. **After Effects for batch work.** Used for additive layers (fire), mattes, and parts rendered
+   separately. It also handles time-sliced animations.
+6. **`spritesheeter.py`.** An in-house script packs frames into sheets and writes a **Lua snippet
+   per sheet** plus a **GIF preview**. Those snippets are the `.lua` files that sit next to the PNGs
+   in `data/*/graphics/entity/`, loaded with `util.sprite_load()`. This repo's packer writes the
+   exact same format.
+
+The toolkit mirrors this: **Blender rig (render passes) → optional paint-over → `spritesheet.py`
+(sheets + Lua + previews) → mod.**
+
+---
+
+## 2. Projection & scale (measured)
+
+| Property | Value | How it was measured |
+|---|---|---|
+| Projection | **Orthographic** | Parallel edges stay parallel in every sprite. |
+| Camera tilt | **45° down from horizontal**, looking north | Rocket-silo hole (a ground circle) fits an ellipse with axis ratio **0.712–0.719** ≈ sin 45° = 0.707. |
+| Pixel aspect | **Square** (no vertical stretch) | Horizontal vs vertical pipes have almost equal thickness (53 vs 46 px incl. flanges). |
+| Resolution | **64 px per tile** (HR), declared with `scale = 0.5` | All 2.x sprites. `util.by_pixel(x, y)` = `{x/32, y/32}`, so shift values are *half* the HR pixel offset. |
+| On-screen size | 1 m along X → **64 px** · 1 m along Y (depth) → **45.25 px** · 1 m of height → **45.25 px** | Follows from 45° orthographic. |
+
+### Where a building sits inside its tile square
+The selection box of an N×N entity is an N·64 px square on screen. Vanilla buildings are
+**modelled on a real N×N m footprint**. They are placed so that **the front (south) edge of the
+footprint lands on the bottom edge of the tile square**. Height then grows upward from there.
+
+Measured sprite bottoms relative to the bottom of the tile square (positive = below):
+
+| Entity | size | bottom offset |
+|---|---|---|
+| assembling-machine-1/2/3 base | 3×3 | +4 / +3 / +5 px |
+| crusher | 2×3 | +7 px |
+| electromagnetic-plant | 4×4 | +10 px |
+| foundry | 5×5 | +13 px |
+| heating-tower | 3×3 | +19 px |
+| biochamber | 3×3 | +23 px |
+| cryogenic-plant | 5×5 | +31 px |
+
+The extra few pixels below are the soft **contact shadow / AO fringe** and feet or pipes that poke out.
+
+Consequences you should design around:
+
+* The ground footprint only fills **70.7 %** of the square's height. A plain box of height
+  **h ≈ 0.41·N m** fills the square exactly. Anything taller overhangs **upward** past the
+  selection box, which is fine: chimneys, cranes and towers all do it.
+* In the rig, the camera is aimed at the ground point **(0, 0.2071·D, 0)**, where D is the
+  N-S size in tiles. That makes the render centre equal the entity position, so the packer's
+  `shift` comes out right with no manual nudging.
+* Vehicles, turrets and units are centred on their position instead. Use `anchor = "center"`.
+
+### Ground circles are ellipses
+A round tank of diameter d shows as an ellipse d·64 px wide and d·45 px tall. Do **not**
+stretch models to make circles look round. Vanilla doesn't.
+
+---
+
+## 3. Lighting (measured)
+
+| Property | Value | How it was measured |
+|---|---|---|
+| Sun direction | From the **west**. Shadows fall **east (screen-right)**, 2–5° towards north. | Big electric pole shadow tip is level with its base. Lightning collector: 336 px east, 10 px up. |
+| Sun elevation | **≈ 50°** (49–57° measured) | Pole height 5.5 m vs shadow length 4.8 m → 49°. An independent modder setup uses 50.7°. |
+| Shadow softness | Mostly hard. 3–9 % of shadow pixels are semi-transparent. | Alpha histograms of `*-shadow.png`. |
+| Ambient | Strong and neutral. East faces are dark but never black. | Main-sprite value percentile p05 ≈ 0.02–0.05, p95 ≈ 0.68–0.82. |
+
+Practical reading: **tops and west faces are lit, south faces get grazing light, east faces are
+in shade.** Contact AO is heavy. Every crevice is near-black, which is a big part of the "gritty"
+look.
+
+Rig defaults: Sun rotation `(0°, -40°, 3°)` gives 50° elevation, light towards east and slightly
+north. Colour management is Standard with "Medium High Contrast" and a slight negative exposure.
+Filmic and AgX render too flat and washed out compared with vanilla.
+
+**Calibrated values.** These were tuned on the demo machine until its opaque pixels landed in
+vanilla's measured ranges. The result was value p05 0.014, mean 0.27, p95 0.73, saturation 0.36,
+and R>G>B.
+
+| Setting | Value |
+|---|---|
+| Sun strength | 3.6, colour `(1.0, 0.96, 0.90)`, angle 1° |
+| Sky (world) | 0.55, colour `(0.78, 0.82, 0.90)` |
+| Exposure | −0.45 (Standard view, Medium High Contrast look) |
+| Ground | invisible, but blocks light from below and bounces warm `(0.20, 0.17, 0.13)` |
+| Contact AO | ground-only AO pass with a 0.45 m radius, merged under the body as a black skirt |
+
+Contact AO is rendered as its own pass on purpose. A sky-lit shadow catcher records faint
+occlusion far across the ground, which made sprites fill their whole canvas.
+
+---
+
+## 4. Sprite layers (what vanilla ships)
+
+| Layer | Format in vanilla | Prototype flags | Notes |
+|---|---|---|---|
+| **main / base** | RGBA. Opaque body with a soft, low-alpha AO/dirt fringe at the ground. | — | The *static* part of a building. Often 1 frame with `repeat_count = N`. |
+| **anim** | RGBA | `frame_count = N` | Only the moving parts, pre-occluded by static parts in front (render the static parts as **holdout**). |
+| **shadow** | **Pure black**, alpha ≈ 1 inside, soft edge. LA or paletted PNG. | `draw_as_shadow = true` | The engine merges all shadows and applies the transparency itself. **Never** bake 50 % grey shadows. The under-body part can be cut away, since it's hidden anyway. Shadows are BC4-compressed in game. |
+| **glow / light** | **RGB on black**, no alpha | `draw_as_glow = true` + `blend_mode = "additive"` (status lights, fire) or `draw_as_light = true` (light that only shows in the night light map) | Usually goes into `working_visualisations`, so it only shows while working. The main sprite shows the lamps *off*. |
+| **mask** | Greyscale (R=G=B) with alpha | `apply_runtime_tint = true` | Recoloured at runtime (player colour, recipe tint). FFF-218: keep **tint alpha at 0.5**, and **desaturate** the main-sprite area under the mask, or tints look wrong. |
+| integration patch | RGBA ground decal | `integration_patch` | Dirt and darkening on the ground under labs, radars and similar. |
+| reflection | Tiny low-res sprite, `scale = 5` | `water_reflection` | Only matters for entities on water. |
+| frozen | Full RGBA overlay | `frozen_patch` | Aquilo frost variant. |
+
+---
+
+## 5. Colour, materials & detail
+
+### Measured colour statistics (opaque pixels of main sprites)
+
+| Sprite | mean saturation | value p05 / mean / p95 |
+|---|---|---|
+| assembling-machine-2 | 0.36 | 0.05 / 0.31 / 0.75 |
+| centrifuge | 0.24 | 0.06 / 0.32 / 0.69 |
+| steel-furnace | 0.36 | 0.02 / 0.26 / 0.72 |
+| storage-tank | 0.37 | 0.09 / 0.38 / 0.75 |
+| foundry (Space Age) | 0.50 | 0.02 / 0.27 / 0.68 |
+| electromagnetic-plant | 0.25 | 0.00 / 0.16 / 0.44 |
+
+Rules that fall out of this:
+
+* **Dark overall.** Mean brightness is about 0.25–0.35, and pure white is reserved for tiny
+  specular glints.
+* **Warm bias.** In almost every sprite R > G > B. Even "grey" steel leans brown.
+* **Moderate saturation** (0.25–0.5). Colour comes from tier or planet accents, not from the bulk
+  of the metal.
+* **Deep blacks in crevices** (p05 ≈ 0.02–0.05) give the strong local contrast.
+
+### Typical palette clusters (k-means on vanilla sprites)
+* **Rusty steel / iron:** `#181616 #2d2520 #392b22 #4f4138 #654b39 #906b4d`
+* **Warm metal highlights / painted cream:** `#9a866f #b59a7c #c7b398 #d9c8af`
+* **Tier accents:** AM2 blue `#323e49 #1d2126`. Lab blue `#4862bc #35416a`. Centrifuge olive `#777461 #655e47 #8e886b`.
+* **Space Age foundry rust-orange:** `#6f513b #8d7056 #673622 #3f1e12 #b7a186`
+* **Brass / copper pipes:** `#a77d58 #7b5f49 #84563d`
+
+### Materials & weathering
+* **Rusted, painted steel** is the default. Paint is worn through on edges and corners, and
+  rust collects in cavities.
+* **Edge wear highlights.** Thin, bright, desaturated lines on convex edges help readability at
+  1 px. (The rig's materials use Cycles *Pointiness* or Bevel for this.)
+* **Cavity grime.** AO-driven darkening plus brown dirt in concave areas.
+* **Greebles.** Rivets, bolts, cables, small pipes, hatches and vents. Vanilla is *dense* with
+  detail, but every detail reads as a clear light/dark shape at 64 px/tile.
+* **Hazard stripes** (yellow/black) and small coloured cables are used sparingly as accents.
+* **No outlines.** Edges are defined by lighting contrast and the paint-over, not by drawn lines.
+
+### Readability
+* Strong silhouette at **zoom 0.5** (32 px/tile): squint-test your render.
+* Moving parts must be visible from the 45° camera. Fans and gears face up or south.
+* Status lights sit on the south or west face so they're visible.
+
+---
+
+## 6. Animation
+
+* The game runs at **60 ticks/s**. `animation_speed = 1` means one frame per tick. Crafting
+  machines multiply this by their crafting speed.
+* Common vanilla loops: **64 frames** (assembling machines, centrifuge, crusher) and **24–33 frames**
+  (chemical plant, cryogenic plant, lab). Speeds are typically 0.16–1. The foundry uses 0.16.
+* **Loop seamlessly.** Frame N+1 must equal frame 1. Render frames 1..N of an N-frame cycle, never
+  N+1. For rotations, rotate 360° over N frames exactly.
+* **Split static and moving.** Static parts go in a 1-frame `base` (with `repeat_count = N`).
+  Moving parts go in the `anim` sheet. Static geometry in front of moving parts is rendered as
+  *holdout* in the anim pass. This saves a great deal of VRAM.
+* Lights, fire and smoke live in **`working_visualisations`**, often with `fadeout = true` or
+  `effect = "flicker"`.
+* Multi-state machines (warm-up, loop, cool-down) are separate sheets, as in the
+  electromagnetic plant.
+* Avoid per-frame noise: denoise consistently and use enough samples. Block compression
+  (YCoCg-DXT/BC3) turns frame-to-frame noise into visible shimmer (FFF-281).
+
+---
+
+## 7. Technical limits & conventions
+
+* **8192 px** max per image file. **4096 px** max per frame.
+* Big sheets use `line_length` (frames per row). If a sheet still exceeds 8192 px, split it into
+  `filenames = {"-1.png", "-2.png"}` with `lines_per_file`, exactly as the foundry does.
+* `RotatedAnimation` sheets: **one row per direction, one column per frame**. With
+  `line_length = 0`, each direction gets its own row. Directions start at north and go clockwise.
+* 4-way buildings (`Animation4Way`) use separate north/east/south/west sheets.
+* Sprite metadata file (what `util.sprite_load(path, overrides)` reads from `path.lua`):
+  ```lua
+  return
+  {
+    width = 148,
+    height = 158,
+    shift = util.by_pixel( 1.5, -15.5),
+    line_length = 8,
+    -- optional, for multi-file sheets:
+    -- filenames = { "-1.png", "-2.png" },
+    -- lines_per_file = 8,
+  }
+  ```
+  Frame sizes are **even**, so shifts land on whole HR pixels (multiples of 0.5 in `by_pixel` units).
+* Shadows are always BC4-compressed in game, so only the alpha matters. Everything else uses
+  YCoCg-DXT by default, so expect slight chroma blur on 1 px coloured details.
+
+---
+
+## 8. Checklist before you ship a sprite
+
+- [ ] Rendered with the rig's camera: ortho 45°, 64 px/tile, aimed at `0.2071·D`.
+- [ ] South edge of the footprint sits on the bottom of the tile square. Check this in the preview.
+- [ ] Shadow is pure black, falls east, and is drawn with `draw_as_shadow = true`.
+- [ ] Lamps are *off* in the main sprite and *on* in the glow sheet (`draw_as_glow`, additive).
+- [ ] Mask area is desaturated in the main sprite. Mask uses `apply_runtime_tint` with tint alpha 0.5.
+- [ ] Brightness and saturation fall in the ranges above (the packer prints these stats).
+- [ ] The loop is seamless: no duplicated first/last frame.
+- [ ] Every file is ≤ 8192 px and every frame ≤ 4096 px.
+- [ ] Squint test at 32 px/tile: does the silhouette read?
+- [ ] In-game check (`tools/ingame_shot.py`): status `working`, shadow darkness equal to vanilla's, and nothing floating or sunk next to the vanilla building.
+
+---
+
+## Sources
+* [FFF-146 – The GFX workflow](https://factorio.com/blog/post/fff-146): Blender, Photoshop contrast masks, After Effects, spritesheeter.py
+* [FFF-218 – Import bpy, Export player](https://factorio.com/blog/post/fff-218): bpy-generated render layers, colour masks, tint alpha 0.5
+* [FFF-227 – Rendering, Trees](https://factorio.com/blog/post/fff-227): separate shadow sprites, merged shadows
+* [FFF-281 – For a Few Frames More](https://factorio.com/blog/post/fff-281): texture compression, BC4 shadows
+* [FFF-172 – Blending and Rendering](https://factorio.com/blog/post/fff-172): tints, additive blending, pre-multiplied alpha
+* Forum: [Sharing my Blender setup and tips](https://forums.factorio.com/viewtopic.php?p=614272) (Standard view transform, shadow catcher, sun ≈ 50.7°)
+* Forum: [Question on camera angle / perspective](https://forums.factorio.com/viewtopic.php?p=473901)
+* Forum: [[Guide] Making spritesheets with Blender](https://forums.factorio.com/viewtopic.php?p=84796)
+* Factorio 2.1 prototype docs: `AnimationParameters`, `RotatedAnimation`, `SpriteParameters`, `WorkingVisualisation`
+* Vanilla data: `data/base` and `data/space-age` (`graphics/entity/**/*.png|.lua`, `prototypes/entity/*.lua`)

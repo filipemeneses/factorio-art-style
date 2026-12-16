@@ -1,0 +1,9 @@
+{
+  "name": "fa-demo-machine",
+  "version": "0.1.0",
+  "title": "factorio-art demo machine",
+  "author": "factorio-art toolkit",
+  "factorio_version": "2.1",
+  "description": "Example crafting machine whose sprites were rendered with the factorio-art Blender rig and packed with tools/spritesheet.py.",
+  "dependencies": ["base >= 2.0.0"]
+}

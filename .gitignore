@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.blend1
+# render frames are large and reproducible: rebuild with blender/factorio_rig.py
+examples/*/renders/
+# default output of tools/ingame_shot.py
+/ingame/
+# local Claude Code settings (machine-specific paths)
+.claude/
+# built by examples/*/build_*.py
+examples/*/*.blend
+# large self-contained preview page, rebuilt by every pack
+examples/*/preview/*.html

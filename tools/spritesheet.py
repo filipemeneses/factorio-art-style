@@ -1,0 +1,787 @@
+#!/usr/bin/env python3
+"""
+spritesheet.py - pack rendered frames into Factorio sprite sheets, the way Wube's
+spritesheeter.py does (FFF-146): sheets + one Lua metadata file per sheet + previews.
+
+    python tools/spritesheet.py RENDER_DIR --out MOD/graphics/entity/NAME \
+        --mod-path __my-mod__/graphics/entity/NAME
+
+RENDER_DIR is the folder written by `blender/factorio_rig.py render` (it holds manifest.json).
+
+For every layer in the manifest this:
+  * downsamples supersampled frames (premultiplied-alpha Lanczos)
+  * processes it by pass type:
+      main        edge-clarity sharpen + local contrast (stands in for Wube's Photoshop paint-over)
+      shadow      pure black, alpha levelled to ~1 inside (engine applies shadow opacity)
+      glow        RGB on black, no alpha (drawn additively)
+      mask        greyscale + alpha (apply_runtime_tint)
+      integration black + soft alpha ground patch
+  * trims all frames to one common, even-sized bounding box
+  * lays frames out in rows (line_length) and splits into several files above 8192 px
+    (filenames + lines_per_file, exactly like the foundry's sheets)
+  * writes NAME-LAYER.png and NAME-LAYER.lua (the format util.sprite_load reads)
+Then it writes NAME-graphics.lua (ready-to-use graphics_set), NAME-icon.png, a style report
+against vanilla's measured ranges, and preview.gif + preview.html in the preview folder.
+"""
+import argparse
+import base64
+import io
+import json
+import math
+import os
+import re
+import sys
+from glob import glob
+
+import numpy as np
+from PIL import Image
+
+MAX_FILE_PX = 8192          # engine limit per input file (AnimationParameters docs)
+MAX_FRAME_PX = 4096         # engine limit per frame
+DIR_NAMES = ["north", "east", "south", "west"]
+
+# Vanilla ranges measured from opaque pixels of base/space-age building sprites (STYLE_GUIDE §5)
+VANILLA_RANGES = {
+    "value p05": (0.00, 0.09),
+    "value mean": (0.15, 0.40),
+    "value p95": (0.44, 0.85),
+    "saturation mean": (0.22, 0.52),
+}
+
+
+# ---------------------------------------------------------------------------------------------
+# image helpers (float32, straight alpha, HxWx4)
+# ---------------------------------------------------------------------------------------------
+def gaussian(img, sigma):
+    """Separable gaussian blur on an HxW or HxWxC float array (edge-clamped)."""
+    if sigma <= 0:
+        return img
+    r = max(1, int(math.ceil(3 * sigma)))
+    k = np.exp(-0.5 * (np.arange(-r, r + 1) / sigma) ** 2)
+    k /= k.sum()
+    out = img
+    for axis in (0, 1):
+        pad = [(0, 0)] * out.ndim
+        pad[axis] = (r, r)
+        p = np.pad(out, pad, mode="edge")
+        acc = np.zeros_like(out)
+        n = out.shape[axis]
+        for i, w in enumerate(k):
+            sl = [slice(None)] * out.ndim
+            sl[axis] = slice(i, i + n)
+            acc += w * p[tuple(sl)]
+        out = acc
+    return out
+
+
+def load_frame(path, ss, rgb_only=False):
+    im = Image.open(path)
+    if rgb_only:
+        arr = np.asarray(im.convert("RGB")).astype(np.float32) / 255.0
+        arr = np.dstack([arr, np.ones(arr.shape[:2], np.float32)])
+    else:
+        arr = np.asarray(im.convert("RGBA")).astype(np.float32) / 255.0
+    if ss > 1:
+        arr = downsample(arr, ss)
+    return arr
+
+
+def downsample(arr, ss):
+    h, w = arr.shape[:2]
+    a = arr[..., 3:4]
+    pm = np.concatenate([arr[..., :3] * a, a], axis=2)          # premultiply
+    chans = []
+    for c in range(4):
+        ch = Image.fromarray(pm[..., c], mode="F").resize((w // ss, h // ss), Image.LANCZOS)
+        chans.append(np.asarray(ch))
+    pm = np.stack(chans, axis=2)
+    a = np.clip(pm[..., 3:4], 0, 1)
+    rgb = np.clip(pm[..., :3], 0, None) / np.maximum(a, 1e-6)
+    rgb = np.where(a > 1e-6, np.clip(rgb, 0, 1), 0)
+    return np.concatenate([rgb, a], axis=2).astype(np.float32)
+
+
+def bleed(arr, sigma=2.0):
+    """Fill fully transparent pixels with nearby colours so sharpening doesn't pull dark halos."""
+    a = arr[..., 3:4]
+    pm = gaussian(arr[..., :3] * a, sigma)
+    ab = gaussian(a, sigma)
+    fill = pm / np.maximum(ab, 1e-6)
+    rgb = np.where(a > 0.02, arr[..., :3], fill)
+    return np.concatenate([np.clip(rgb, 0, 1), a], axis=2)
+
+
+def sharpen(arr, amount, clarity):
+    if amount <= 0 and clarity <= 0:
+        return arr
+    arr = bleed(arr)
+    rgb = arr[..., :3]
+    if amount > 0:
+        rgb = rgb + amount * (rgb - gaussian(rgb, 0.8))
+    if clarity > 0:
+        lum = (rgb * [0.2126, 0.7152, 0.0722]).sum(2, keepdims=True)
+        rgb = rgb + clarity * (lum - gaussian(lum, 6.0))
+    return np.concatenate([np.clip(rgb, 0, 1), arr[..., 3:4]], axis=2)
+
+
+def process(arr, kind, args):
+    if kind != "glow":                       # drop denoiser speckle (alpha 1/255) everywhere
+        arr = arr.copy()
+        arr[..., 3] = np.where(arr[..., 3] < 2 / 255, 0, arr[..., 3])
+    if kind == "main":
+        return sharpen(arr, args.sharpen, args.clarity)
+    if kind == "shadow":
+        lo, hi = args.shadow_levels
+        a = np.clip((arr[..., 3] - lo) / (hi - lo), 0, 1)
+        return np.dstack([np.zeros(a.shape + (3,), np.float32), a])
+    if kind == "integration":
+        lo, hi = args.ao_levels
+        a = np.clip((arr[..., 3] - lo) / (hi - lo), 0, 1) * args.integration_gain
+        return np.dstack([np.zeros(a.shape + (3,), np.float32), a])
+    if kind == "glow":
+        rgb = arr[..., :3]
+        return np.dstack([rgb, np.ones(rgb.shape[:2], np.float32)])
+    if kind == "mask":
+        arr = sharpen(arr, args.sharpen, 0.0)
+        lum = (arr[..., :3] * [0.2126, 0.7152, 0.0722]).sum(2)
+        lum = np.where(arr[..., 3] > 0, lum, 0)
+        return np.dstack([lum, lum, lum, arr[..., 3] * args.mask_opacity])
+    raise ValueError(kind)
+
+
+def merge_contact_ao(body, ao, args):
+    """Body over a black, levelled contact-AO fringe (the soft dark skirt vanilla sprites have).
+    The raw catcher alpha has a faint tail of sky occlusion across the whole ground; the
+    levels cut it off so the fringe stays close to the base."""
+    lo, hi = args.ao_levels
+    ao_a = np.clip((ao[..., 3] - lo) / (hi - lo), 0, 1)[..., None] * args.ao_strength
+    ba = body[..., 3:4]
+    out_a = ba + ao_a * (1 - ba)
+    rgb = body[..., :3] * ba / np.maximum(out_a, 1e-6)
+    return np.concatenate([rgb, out_a], axis=2).astype(np.float32)
+
+
+def visible(arr, kind):
+    if kind == "glow":
+        return arr[..., :3].max(2) > 2 / 255
+    return arr[..., 3] > 1 / 255
+
+
+def to_image(arr, kind):
+    u8 = (np.clip(arr, 0, 1) * 255 + 0.5).astype(np.uint8)
+    if kind == "glow":
+        return Image.fromarray(u8[..., :3], "RGB")
+    if kind in ("shadow", "integration", "mask"):
+        return Image.fromarray(np.dstack([u8[..., 0], u8[..., 3]]), "LA")
+    return Image.fromarray(u8, "RGBA")
+
+
+# ---------------------------------------------------------------------------------------------
+# sheet layout + Lua metadata (identical format to vanilla's *.lua next to the PNGs)
+# ---------------------------------------------------------------------------------------------
+def choose_line_length(n, fw, prefer=None, max_px=MAX_FILE_PX):
+    max_cols = max(1, max_px // fw)
+    if prefer and prefer <= max_cols:
+        return prefer
+    L = max(1, math.ceil(math.sqrt(n)))
+    while L < min(n, max_cols) and n % L:
+        L += 1
+    return max(1, min(L, max_cols, n))
+
+
+def lua_metadata(w, h, shift, line_length, filenames=None, lines_per_file=None):
+    s = "return\n{\n"
+    s += f"  width = {w},\n  height = {h},\n"
+    s += f"  shift = util.by_pixel( {shift[0]:.1f}, {shift[1]:.1f}),\n"
+    s += f"  line_length = {line_length},\n"
+    if filenames:
+        s += "  filenames = {\n" + "".join(f'    "{f}",\n' for f in filenames) + "  },\n"
+        s += f"  lines_per_file = {lines_per_file},\n"
+    s += "}\n"
+    return s
+
+
+def even_bbox(mask_any, W, H):
+    ys, xs = np.where(mask_any)
+    x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
+    if (x1 - x0) % 2:
+        x1 = x1 + 1 if x1 < W else x1
+        x0 = x0 - 1 if (x1 - x0) % 2 else x0
+    if (y1 - y0) % 2:
+        y1 = y1 + 1 if y1 < H else y1
+        y0 = y0 - 1 if (y1 - y0) % 2 else y0
+    return int(x0), int(y0), int(x1), int(y1)
+
+
+def write_sheet(frames, kind, out_base, center, prefer_line=None):
+    """frames: list of HxWx4 arrays (already processed). Returns metadata dict."""
+    H, W = frames[0].shape[:2]
+    vis = np.zeros((H, W), bool)
+    for f in frames:
+        vis |= visible(f, kind)
+    if not vis.any():
+        return None
+    x0, y0, x1, y1 = even_bbox(vis, W, H)
+    touches = x0 <= 0 or y0 <= 0 or x1 >= W or y1 >= H
+    fw, fh = x1 - x0, y1 - y0
+    if fw > MAX_FRAME_PX or fh > MAX_FRAME_PX:
+        raise SystemExit(f"{out_base}: frame {fw}x{fh} exceeds the {MAX_FRAME_PX}px engine limit")
+    n = len(frames)
+    L = choose_line_length(n, fw, prefer_line)
+    rows = math.ceil(n / L)
+    lpf = max(1, MAX_FILE_PX // fh)
+    n_files = math.ceil(rows / lpf)
+    mode = {"glow": "RGB", "main": "RGBA"}.get(kind, "LA")
+    filenames = []
+    for fi in range(n_files):
+        r0, r1 = fi * lpf, min(rows, (fi + 1) * lpf)
+        cols = L if rows > 1 else n
+        sheet = Image.new(mode, (cols * fw, (r1 - r0) * fh))
+        for idx in range(r0 * L, min(n, r1 * L)):
+            r, c = divmod(idx, L)
+            tile = to_image(frames[idx][y0:y1, x0:x1], kind)
+            sheet.paste(tile, (c * fw, (r - r0) * fh))
+        name = out_base + (f"-{fi + 1}.png" if n_files > 1 else ".png")
+        sheet.save(name, optimize=True)
+        filenames.append(os.path.basename(name)[len(os.path.basename(out_base)):])
+    shift_hr = ((x0 + fw / 2) - center[0], (y0 + fh / 2) - center[1])
+    shift = (shift_hr[0] / 2, shift_hr[1] / 2)              # util.by_pixel works in 32 px/tile units
+    meta = lua_metadata(fw, fh, shift, L, filenames if n_files > 1 else None, lpf if n_files > 1 else None)
+    with open(out_base + ".lua", "w", newline="\n") as fh_:
+        fh_.write(meta)
+    return {"width": fw, "height": fh, "shift_hr": shift_hr, "line_length": L, "frames": n,
+            "files": [os.path.basename(out_base) + f for f in filenames], "lines_per_file": lpf if n_files > 1 else None,
+            "touches_border": touches, "bbox": [x0, y0, x1, y1]}
+
+
+def write_placeholder(out_base, kind, n):
+    """2x2 transparent (or black, for glow) frames so every direction stays defined."""
+    blank = np.zeros((2, 2, 4), np.float32)
+    if kind == "glow":
+        blank[..., 3] = 1
+    return write_sheet_raw([blank] * n, kind, out_base)
+
+
+def write_sheet_raw(frames, kind, out_base):
+    n = len(frames)
+    L = choose_line_length(n, 2)
+    rows = math.ceil(n / L)
+    mode = {"glow": "RGB", "main": "RGBA"}.get(kind, "LA")
+    sheet = Image.new(mode, ((L if rows > 1 else n) * 2, rows * 2))
+    sheet.save(out_base + ".png", optimize=True)
+    with open(out_base + ".lua", "w", newline="\n") as f:
+        f.write(lua_metadata(2, 2, (0.0, 0.0), L))
+    return {"width": 2, "height": 2, "shift_hr": (0.0, 0.0), "line_length": L, "frames": n,
+            "files": [os.path.basename(out_base) + ".png"], "lines_per_file": None, "touches_border": False,
+            "bbox": [0, 0, 2, 2]}
+
+
+def validate_sheet(out_dir, meta, frames):
+    """Mimic the engine's check: every frame rectangle must lie inside its file, files <= 8192 px."""
+    L, w, h = meta["line_length"], meta["width"], meta["height"]
+    lpf = meta["lines_per_file"] or 10 ** 9
+    sizes = [Image.open(os.path.join(out_dir, f)).size for f in meta["files"]]
+    for fw, fh in sizes:
+        if fw > MAX_FILE_PX or fh > MAX_FILE_PX:
+            return f"file larger than {MAX_FILE_PX}px: {fw}x{fh}"
+    for idx in range(frames):
+        row, col = divmod(idx, L)
+        fi, r = divmod(row, lpf)
+        if fi >= len(sizes):
+            return f"frame {idx} needs file #{fi + 1}, only {len(sizes)} written"
+        fw, fh = sizes[fi]
+        if (col + 1) * w > fw or (r + 1) * h > fh:
+            return f"frame {idx} at ({col * w},{r * h}) {w}x{h} is outside {meta['files'][fi]} ({fw}x{fh})"
+    return None
+
+
+# ---------------------------------------------------------------------------------------------
+# style report
+# ---------------------------------------------------------------------------------------------
+def style_report(arr):
+    vis = arr[..., 3] > 0.98
+    if vis.sum() < 50:
+        return {}
+    rgb = arr[vis][:, :3]
+    v = rgb.max(1)
+    s = np.where(v > 0, (v - rgb.min(1)) / np.maximum(v, 1e-6), 0)
+    return {
+        "value p05": float(np.percentile(v, 5)),
+        "value mean": float(v.mean()),
+        "value p95": float(np.percentile(v, 95)),
+        "saturation mean": float(s.mean()),
+        "rgb mean": [round(float(c), 3) for c in rgb.mean(0)],
+    }
+
+
+def save_gif(path, frames, duration_ms):
+    """Write an animated GIF with one palette for every frame and no dithering.
+
+    Unchanged pixels then stay byte-identical between frames, so the encoder stores only what moves
+    (a per-frame palette re-dithers the whole picture every frame and makes the file ~5x larger).
+    """
+    step = max(1, len(frames) // 4)
+    picks = frames[::step][:4]
+    w, h = frames[0].size
+    sample = Image.new("RGB", (w, h * len(picks)))
+    for i, f in enumerate(picks):
+        sample.paste(f.convert("RGB"), (0, i * h))
+    palette = sample.quantize(colors=256, method=Image.Quantize.MEDIANCUT)
+    q = [f.convert("RGB").quantize(palette=palette, dither=Image.Dither.NONE) for f in frames]
+    q[0].save(path, save_all=True, append_images=q[1:], duration=duration_ms, loop=0, disposal=1)
+
+
+# ---------------------------------------------------------------------------------------------
+# compositing (GIF, icon) - mimics the game's draw order
+# ---------------------------------------------------------------------------------------------
+GROUND = np.array([0.36, 0.31, 0.23], np.float32)
+TINT = np.array([0.95, 0.55, 0.10], np.float32)
+
+
+def composite(layer_frames, order, kinds, frame, size, night=False):
+    H, W = size
+    out = np.ones((H, W, 3), np.float32) * GROUND
+    shadow = np.zeros((H, W), np.float32)
+    for name in order:
+        if kinds[name] == "shadow":
+            fr = layer_frames[name]
+            shadow = np.maximum(shadow, fr[frame % len(fr)][..., 3])
+    out *= 1 - 0.55 * shadow[..., None]
+    for name in order:
+        k = kinds[name]
+        fr = layer_frames[name]
+        f = fr[frame % len(fr)]
+        if k == "main":
+            out = out * (1 - f[..., 3:4]) + f[..., :3] * f[..., 3:4]
+        elif k == "mask":
+            a = f[..., 3:4] * 0.5
+            out = out * (1 - a) + f[..., :3] * TINT * a
+        elif k == "integration":
+            out *= 1 - 0.6 * f[..., 3:4]
+    if night:
+        out *= 0.22
+    for name in order:
+        if kinds[name] == "glow":
+            fr = layer_frames[name]
+            out = out + fr[frame % len(fr)][..., :3]
+    return np.clip(out, 0, 1)
+
+
+def draw_square(img_arr, center, tiles, color=(1.0, 0.9, 0.2)):
+    cx, cy = center
+    hw, hh = tiles[0] * 32, tiles[1] * 32
+    x0, x1, y0, y1 = int(cx - hw), int(cx + hw) - 1, int(cy - hh), int(cy + hh) - 1
+    H, W = img_arr.shape[:2]
+    for x in range(max(0, x0), min(W, x1 + 1)):
+        for y in (y0, y1):
+            if 0 <= y < H:
+                img_arr[y, x] = img_arr[y, x] * 0.4 + np.array(color) * 0.6
+    for y in range(max(0, y0), min(H, y1 + 1)):
+        for x in (x0, x1):
+            if 0 <= x < W:
+                img_arr[y, x] = img_arr[y, x] * 0.4 + np.array(color) * 0.6
+
+
+# ---------------------------------------------------------------------------------------------
+# Lua graphics generator
+# ---------------------------------------------------------------------------------------------
+def lua_value(v):
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, (int, float)):
+        return repr(v)
+    return json.dumps(v)
+
+
+def gen_graphics_lua(name, mod_path, manifest, packed, kinds, total, speed, mode, ndir):
+    flags = {l["name"]: l.get("flags") or {} for l in manifest["layers"]}
+    lines = [
+        f"-- Generated by factorio-art-style/tools/spritesheet.py for '{name}'. Re-run the packer instead of editing.",
+        "-- Usage in a prototype:  graphics_set = require(\"__your-mod__/path/to/this-file\")",
+        "-- (for non-crafting entities use .animation / .working_visualisations from the returned table)",
+        "",
+        f'local path = "{mod_path.rstrip("/")}/"',
+        f"local loop_frames = {total}",
+        f"local animation_speed = {speed}",
+        "",
+        "local function layer(file, extra)",
+        "  extra.priority = extra.priority or \"high\"",
+        "  extra.scale = 0.5",
+        "  extra.animation_speed = extra.animation_speed or animation_speed",
+        "  return util.sprite_load(path .. file, extra)",
+        "end",
+        "",
+    ]
+
+    def props(lname, file_frames):
+        k = kinds[lname]
+        f = flags[lname]
+        p = {}
+        if mode == "rotated":
+            p["direction_count"] = ndir
+            p["frame_count"] = file_frames
+            if file_frames < total and total % file_frames == 0:
+                p["repeat_count"] = total // file_frames
+        elif file_frames == 1:
+            p["repeat_count"] = total
+        else:
+            p["frame_count"] = file_frames
+            if total % file_frames:
+                print(f"  ! {lname}: {file_frames} frames does not divide the {total}-frame loop")
+            elif total != file_frames:
+                p["repeat_count"] = total // file_frames
+        if k == "shadow":
+            p["draw_as_shadow"] = True
+        elif k == "glow":
+            if f.get("draw_as_light"):
+                p["draw_as_light"] = True
+            else:
+                p["draw_as_glow"] = True
+            p["blend_mode"] = f.get("blend_mode", "additive")
+        elif k == "mask" and not f.get("working_visualisation"):
+            p["apply_runtime_tint"] = True      # in working_visualisations use apply_recipe_tint instead
+        for key in ("tint", "blend_mode", "flags"):
+            if key in f and key not in p and key != "flags":
+                p[key] = f[key]
+        return "{ " + ", ".join(f"{k_} = {lua_value(v)}" for k_, v in p.items()) + " }"
+
+    def layer_order():
+        # still main layers, still masks, animated main layers, animated masks, then the rest
+        names = [l["name"] for l in manifest["layers"] if l["name"] in packed]
+        fc = {n: packed[n]["frames_per_dir"] for n in names}
+        key = lambda n: ({"main": 0, "mask": 1}.get(kinds[n], 3) + (2 if fc[n] > 1 and kinds[n] in ("main", "mask") else 0))
+        return sorted(names, key=lambda n: (key(n), names.index(n)))
+
+    order = layer_order()
+    in_wv = [n for n in order if flags[n].get("working_visualisation")]
+    in_anim = [n for n in order if n not in in_wv and kinds[n] != "integration"]
+    integ = [n for n in order if kinds[n] == "integration"]
+
+    def file_for(lname, d):
+        return f"{name}-{lname}" + (f"-{DIR_NAMES[d]}" if mode == "4way" else "")
+
+    def anim_table(names, d, indent="  "):
+        body = ",\n".join(f"{indent}  layer(\"{file_for(n, d)}\", {props(n, packed[n]['frames_per_dir'])})" for n in names)
+        return f"{{\n{indent}layers =\n{indent}{{\n{body}\n{indent}}}\n{indent[:-2]}}}"
+
+    lines.append("local graphics = {}")
+    lines.append("")
+    if mode == "4way":
+        dirs = DIR_NAMES[:ndir]
+        lines.append("graphics.animation =\n{")
+        for d, dn in enumerate(dirs):
+            lines.append(f"  {dn} = " + anim_table(in_anim, d, "    ") + ",")
+        lines.append("}")
+    else:
+        lines.append("graphics.animation = " + anim_table(in_anim, 0, "  "))
+    if in_wv:
+        lines.append("")
+        lines.append("graphics.working_visualisations =\n{")
+        for n in in_wv:
+            f = flags[n]
+            extra = "".join(f"\n    {k} = {lua_value(v)}," for k, v in f.items()
+                            if k in ("fadeout", "synced_fadeout", "constant_speed", "always_draw", "effect",
+                                     "apply_recipe_tint", "apply_tint"))
+            if mode == "4way":
+                anims = "".join(f"\n    {dn}_animation = layer(\"{file_for(n, d)}\", {props(n, packed[n]['frames_per_dir'])}),"
+                                for d, dn in enumerate(DIR_NAMES[:ndir]))
+                lines.append(f"  {{{extra}{anims}\n  }},")
+            else:
+                lines.append(f"  {{{extra}\n    animation = layer(\"{file_for(n, 0)}\", "
+                             f"{props(n, packed[n]['frames_per_dir'])}),\n  }},")
+        lines.append("}")
+    if integ:
+        n = integ[0]
+        lines.append("")
+        lines.append(f"graphics.integration_patch = layer(\"{file_for(n, 0)}\", {{ }})")
+    lines.append("")
+    lines.append("return graphics")
+    return "\n".join(lines) + "\n"
+
+
+# ---------------------------------------------------------------------------------------------
+# HTML previewer (self-contained: sheets embedded as data URLs)
+# ---------------------------------------------------------------------------------------------
+def data_url(path):
+    with open(path, "rb") as f:
+        return "data:image/png;base64," + base64.b64encode(f.read()).decode()
+
+
+def read_vanilla_meta(base):
+    """Parse a vanilla sprite .lua (width/height/shift/line_length) for the reference view."""
+    with open(base + ".lua") as f:
+        t = f.read()
+    num = lambda k: int(re.search(rf"{k}\s*=\s*(\d+)", t).group(1))
+    sx, sy = map(float, re.search(r"by_pixel\(\s*([-\d.]+)\s*,\s*([-\d.]+)\s*\)", t).groups())
+    return {"width": num("width"), "height": num("height"), "shift_hr": [sx * 2, sy * 2]}
+
+
+def write_html(path, name, manifest, packed, kinds, out_dir, total, speed, mode, ndir, references):
+    layers = []
+    for lname in [l["name"] for l in manifest["layers"] if l["name"] in packed]:
+        p = packed[lname]
+        layers.append({
+            "name": lname, "kind": kinds[lname], "frames": p["frames_per_dir"],
+            "dirs": [{"w": m["width"], "h": m["height"], "shift": m["shift_hr"], "line": m["line_length"],
+                      "lpf": m["lines_per_file"] or 999999,
+                      "files": [data_url(os.path.join(out_dir, f)) for f in m["files"]]} for m in p["metas"]],
+        })
+    refs = []
+    for r in references or []:
+        try:
+            m = read_vanilla_meta(r)
+            kind = "shadow" if "shadow" in os.path.basename(r) else "main"
+            refs.append({"kind": kind, "w": m["width"], "h": m["height"], "shift": m["shift_hr"],
+                         "file": data_url(r + ".png"), "name": os.path.basename(r)})
+        except Exception as e:
+            print(f"  ! reference {r}: {e}")
+    data = {"name": name, "tiles": manifest["tiles"], "total": total, "speed": speed, "mode": mode,
+            "ndir": ndir, "layers": layers, "refs": refs}
+    html = HTML_TEMPLATE.replace("/*DATA*/null", json.dumps(data)).replace("%NAME%", name)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(html)
+
+
+HTML_TEMPLATE = r"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>%NAME% - Factorio sprite preview</title>
+<style>
+ body{margin:0;background:#1b1a18;color:#e6dccb;font:13px/1.4 system-ui,sans-serif;display:flex;height:100vh}
+ #side{width:250px;padding:12px;background:#2a2622;overflow:auto;box-sizing:border-box}
+ #side h1{font-size:15px;margin:0 0 8px;color:#ffcf8a}
+ #side fieldset{border:1px solid #4a4238;margin:0 0 10px;padding:6px 8px}
+ #side legend{color:#c9b394}
+ label{display:block;margin:3px 0} input[type=range]{width:100%}
+ #main{flex:1;overflow:auto;display:flex;align-items:center;justify-content:center}
+ canvas{image-rendering:pixelated;box-shadow:0 0 0 1px #000}
+ .muted{color:#9a8f80;font-size:12px}
+</style></head><body>
+<div id="side">
+ <h1>%NAME%</h1>
+ <fieldset><legend>Playback</legend>
+  <button id="play">Pause</button> frame <span id="fno">0</span>/<span id="ftot"></span>
+  <input id="frame" type="range" min="0" value="0">
+  <label>animation_speed <span id="spv"></span><input id="speed" type="range" min="0.02" max="2" step="0.01"></label>
+  <label id="dirl">direction <select id="dir"></select></label>
+ </fieldset>
+ <fieldset><legend>View</legend>
+  <label>zoom <select id="zoom"><option value="0.5">0.5 (game zoom 1)</option><option value="1" selected>1 (HR pixels)</option><option value="2">2</option></select></label>
+  <label><input type="checkbox" id="night"> night (lights only)</label>
+  <label><input type="checkbox" id="grid" checked> tile square + grid</label>
+  <label>ground <input type="color" id="ground" value="#5c4f3b"></label>
+  <label>tint (mask) <input type="color" id="tint" value="#f28c1a"></label>
+ </fieldset>
+ <fieldset><legend>Layers</legend><div id="layers"></div></fieldset>
+ <p class="muted">Draw order follows the game: merged shadows (55% black) &rarr; main layers &rarr; tinted masks &rarr; additive glow. The vanilla reference (if packed with --reference) is drawn to the right at the same scale.</p>
+</div>
+<div id="main"><canvas id="cv"></canvas></div>
+<script>
+const D=/*DATA*/null;
+const $=id=>document.getElementById(id);
+let frame=0,playing=true,acc=0,last=performance.now(),speed=D.speed;
+const imgs=new Map();
+function img(src){if(!imgs.has(src)){const i=new Image();i.src=src;imgs.set(src,i);i.onload=draw;}return imgs.get(src);}
+D.layers.forEach(l=>{l.on=true;l.dirs.forEach(d=>d.files.forEach(img));
+  const lb=document.createElement('label');lb.innerHTML=`<input type=checkbox checked> ${l.name} <span class=muted>(${l.kind}, ${l.frames}f)</span>`;
+  lb.firstChild.onchange=e=>{l.on=e.target.checked;draw();};$('layers').appendChild(lb);});
+D.refs.forEach(r=>img(r.file));
+$('ftot').textContent=D.total;$('frame').max=D.total-1;$('speed').value=speed;$('spv').textContent=speed;
+const nd=D.mode==='single'?1:D.ndir;const names=['north','east','south','west'];
+for(let i=0;i<nd;i++){const o=document.createElement('option');o.value=i;o.textContent=D.mode==='4way'?names[i]:('#'+i);$('dir').appendChild(o);}
+if(nd<=1)$('dirl').style.display='none';
+['zoom','night','grid','ground','tint','dir'].forEach(id=>$(id).oninput=draw);
+$('speed').oninput=e=>{speed=+e.target.value;$('spv').textContent=speed;};
+$('frame').oninput=e=>{frame=+e.target.value;draw();};
+$('play').onclick=()=>{playing=!playing;$('play').textContent=playing?'Pause':'Play';};
+function src(l,dirIdx,f){ // returns [image,sx,sy,w,h,shift]
+  const rot=D.mode==='rotated';const d=l.dirs[rot?0:dirIdx];const fc=l.frames;
+  let idx=(f%fc)+(rot?dirIdx*fc:0);const col=idx%d.line,row=Math.floor(idx/d.line);
+  const file=Math.floor(row/d.lpf),r=row%d.lpf;return [img(d.files[file]),col*d.w,r*d.h,d.w,d.h,d.shift];}
+const cv=$('cv'),ctx=cv.getContext('2d');const off=document.createElement('canvas'),oc=off.getContext('2d');
+function draw(){
+  const z=+$('zoom').value,dirIdx=+$('dir').value||0,T=D.tiles;
+  const slotW=(Math.max(T[0],T[1])+4)*64,slotH=(Math.max(T[0],T[1])+6)*64;const slots=D.refs.length?2:1;
+  cv.width=slotW*slots*z;cv.height=slotH*z;off.width=cv.width;off.height=cv.height;
+  ctx.imageSmoothingEnabled=z<1;ctx.fillStyle=$('ground').value;ctx.fillRect(0,0,cv.width,cv.height);
+  const cx=slotW/2,cy=slotH/2+64;
+  const put=(c,[im,sx,sy,w,h,sh],ox)=>{if(im.complete&&im.naturalWidth)c.drawImage(im,sx,sy,w,h,(ox+cx+sh[0]-w/2)*z,(cy+sh[1]-h/2)*z,w*z,h*z);};
+  // shadows merged, then drawn at fixed opacity
+  oc.clearRect(0,0,off.width,off.height);
+  D.layers.filter(l=>l.on&&l.kind==='shadow').forEach(l=>put(oc,src(l,dirIdx,frame),0));
+  D.refs.filter(r=>r.kind==='shadow').forEach(r=>put(oc,[img(r.file),0,0,r.w,r.h,r.shift],slotW));
+  ctx.globalAlpha=0.55;ctx.drawImage(off,0,0);ctx.globalAlpha=1;
+  D.layers.filter(l=>l.on&&(l.kind==='main'||l.kind==='mask'||l.kind==='integration')).forEach(l=>{
+    const s=src(l,dirIdx,frame);
+    if(l.kind==='main')put(ctx,s,0);
+    else if(l.kind==='integration'){ctx.globalAlpha=0.6;put(ctx,s,0);ctx.globalAlpha=1;}
+    else{oc.clearRect(0,0,off.width,off.height);put(oc,s,0);oc.globalCompositeOperation='multiply';oc.fillStyle=$('tint').value;
+      oc.fillRect(0,0,off.width,off.height);oc.globalCompositeOperation='destination-in';put(oc,s,0);oc.globalCompositeOperation='source-over';
+      ctx.globalAlpha=0.5;ctx.drawImage(off,0,0);ctx.globalAlpha=1;}});
+  D.refs.filter(r=>r.kind==='main').forEach(r=>put(ctx,[img(r.file),0,0,r.w,r.h,r.shift],slotW));
+  if($('night').checked){ctx.fillStyle='rgba(0,0,0,0.78)';ctx.fillRect(0,0,cv.width,cv.height);}
+  ctx.globalCompositeOperation='lighter';
+  D.layers.filter(l=>l.on&&l.kind==='glow').forEach(l=>put(ctx,src(l,dirIdx,frame),0));
+  ctx.globalCompositeOperation='source-over';
+  if($('grid').checked){ctx.strokeStyle='rgba(255,255,255,0.12)';ctx.lineWidth=1;
+    for(let s=0;s<slots;s++){const ox=s*slotW;
+      for(let x=(cx-32*T[0])%64;x<slotW;x+=64){ctx.beginPath();ctx.moveTo((ox+x)*z+0.5,0);ctx.lineTo((ox+x)*z+0.5,cv.height);ctx.stroke();}
+      for(let y=(cy-32*T[1])%64;y<slotH;y+=64){ctx.beginPath();ctx.moveTo(ox*z,y*z+0.5);ctx.lineTo((ox+slotW)*z,y*z+0.5);ctx.stroke();}
+      ctx.strokeStyle='rgba(255,220,60,0.9)';ctx.strokeRect((ox+cx-32*T[0])*z+0.5,(cy-32*T[1])*z+0.5,64*T[0]*z,64*T[1]*z);ctx.strokeStyle='rgba(255,255,255,0.12)';}}
+  $('fno').textContent=frame;$('frame').value=frame;}
+function tick(t){const dt=(t-last)/1000;last=t;if(playing){acc+=dt*60*speed;if(acc>=1){frame=(frame+Math.floor(acc))%D.total;acc%=1;draw();}}requestAnimationFrame(tick);}
+draw();requestAnimationFrame(tick);
+</script></body></html>
+"""
+
+
+# ---------------------------------------------------------------------------------------------
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("render_dir")
+    ap.add_argument("--out", help="folder for sheets + Lua (default: RENDER_DIR/../sheets)")
+    ap.add_argument("--name", help="file prefix (default: entity name from the manifest)")
+    ap.add_argument("--mod-path", help='Lua path of --out, e.g. "__my-mod__/graphics/entity/my-entity"')
+    ap.add_argument("--preview-dir", help="where preview.gif / preview.html go (default: RENDER_DIR/../preview)")
+    ap.add_argument("--sharpen", type=float, default=0.45, help="edge-clarity unsharp amount (main/mask)")
+    ap.add_argument("--clarity", type=float, default=0.30, help="local contrast boost (main)")
+    ap.add_argument("--shadow-levels", type=float, nargs=2, default=[0.06, 0.80], metavar=("LO", "HI"))
+    ap.add_argument("--ao-levels", type=float, nargs=2, default=[0.02, 0.70], metavar=("LO", "HI"),
+                    help="levels for contact AO / integration alpha (cuts the faint sky-occlusion tail)")
+    ap.add_argument("--ao-strength", type=float, default=0.85, help="contact AO opacity under main layers (0 = off)")
+    ap.add_argument("--integration-gain", type=float, default=1.0)
+    ap.add_argument("--mask-opacity", type=float, default=1.0)
+    ap.add_argument("--reference", action="append", default=[],
+                    help="vanilla sprite path without extension (e.g. .../assembling-machine-2/assembling-machine-2-base) "
+                         "to show beside yours in preview.html; repeatable")
+    ap.add_argument("--no-gif", action="store_true")
+    ap.add_argument("--no-html", action="store_true")
+    args = ap.parse_args(argv)
+
+    rdir = os.path.abspath(args.render_dir)
+    with open(os.path.join(rdir, "manifest.json")) as f:
+        manifest = json.load(f)
+    name = args.name or manifest["entity"]
+    out_dir = os.path.abspath(args.out or os.path.join(rdir, "..", "sheets"))
+    prev_dir = os.path.abspath(args.preview_dir or os.path.join(rdir, "..", "preview"))
+    os.makedirs(out_dir, exist_ok=True)
+    os.makedirs(prev_dir, exist_ok=True)
+    mod_path = args.mod_path or f"__MOD__/graphics/entity/{name}"
+    ss = int(manifest["supersample"])
+    center = (manifest["center_px"][0] / ss, manifest["center_px"][1] / ss)
+    mode = manifest["direction_mode"]
+    ndir = int(manifest["directions"])
+    speed = manifest.get("animation_speed", 0.5)
+
+    packed, kinds, dir0_frames = {}, {}, {}
+    for layer in manifest["layers"]:
+        lname, kind = layer["name"], layer["pass"]
+        kinds[lname] = kind
+        per_dir = []
+        for d in range(ndir):
+            files = sorted(glob(os.path.join(rdir, layer["path"], str(d), "*.png")))
+            if not files:
+                raise SystemExit(f"no frames for layer {lname} direction {d}")
+            frames = [load_frame(p, ss, rgb_only=(kind == "glow")) for p in files]
+            if layer.get("ao_path") and args.ao_strength > 0:
+                ao_files = sorted(glob(os.path.join(rdir, layer["ao_path"], str(d), "*.png")))
+                frames = [merge_contact_ao(f, load_frame(a, ss), args) for f, a in zip(frames, ao_files)]
+            per_dir.append([process(f, kind, args) for f in frames])
+        dir0_frames[lname] = per_dir[0]
+        nf = len(per_dir[0])
+        metas = []
+        if mode == "rotated":
+            allf = [f for fr in per_dir for f in fr]                # direction-major, one row per direction
+            m = write_sheet(allf, kind, os.path.join(out_dir, f"{name}-{lname}"), center, prefer_line=nf)
+            metas = [m] if m else []
+        else:
+            for d in range(ndir):
+                suffix = f"-{DIR_NAMES[d]}" if mode == "4way" else ""
+                metas.append(write_sheet(per_dir[d], kind, os.path.join(out_dir, f"{name}-{lname}{suffix}"), center))
+        if not any(metas):
+            print(f"  - {lname}: nothing visible, skipped")
+            continue
+        for d, m in enumerate(metas):
+            if m is None:     # e.g. a mask panel that faces away from the camera in this direction
+                base = os.path.join(out_dir, f"{name}-{lname}-{DIR_NAMES[d]}")
+                metas[d] = write_placeholder(base, kind, nf)
+                print(f"  - {lname}: nothing visible facing {DIR_NAMES[d]}, wrote a transparent placeholder")
+        packed[lname] = {"metas": metas, "frames_per_dir": nf}
+        for m in metas:
+            err = validate_sheet(out_dir, m, nf * (ndir if mode == "rotated" else 1))
+            if err:
+                raise SystemExit(f"{lname}: invalid sheet - {err}")
+        m = metas[0]
+        print(f"  {lname:>12} [{kind:<11}] {nf:>3} frame(s)/dir  {m['width']}x{m['height']}  "
+              f"line_length={m['line_length']}  shift=util.by_pixel({m['shift_hr'][0] / 2:.1f}, {m['shift_hr'][1] / 2:.1f})"
+              f"  -> {', '.join(m['files'])}")
+        if any(mm["touches_border"] for mm in metas):
+            print(f"  ! {lname}: sprite touches the render border - increase 'canvas' in the config")
+
+    if not packed:
+        raise SystemExit("nothing to pack")
+    total = max(p["frames_per_dir"] for p in packed.values())
+    order = [l["name"] for l in manifest["layers"] if l["name"] in packed]
+
+    # graphics Lua
+    lua = gen_graphics_lua(name, mod_path, manifest, packed, kinds, total, speed, mode, ndir)
+    with open(os.path.join(out_dir, f"{name}-graphics.lua"), "w", newline="\n") as f:
+        f.write(lua)
+
+    # composite order for previews: still mains, still masks, anim mains, anim masks, rest
+    def ckey(n):
+        k = kinds[n]
+        anim = packed[n]["frames_per_dir"] > 1
+        return ({"shadow": 0, "integration": 1, "main": 2, "mask": 3, "glow": 9}[k] + (2 if anim and k in ("main", "mask") else 0))
+    corder = sorted(order, key=lambda n: (ckey(n), order.index(n)))
+    lf = {n: dir0_frames[n] for n in order}
+    H, W = next(iter(lf.values()))[0].shape[:2]
+
+    # style report on the day composite of main layers only (frame 0)
+    mains = [n for n in corder if kinds[n] == "main"]
+    if mains:
+        acc = np.zeros((H, W, 4), np.float32)
+        for n in mains:
+            f = lf[n][0]
+            a = f[..., 3:4]
+            acc[..., :3] = acc[..., :3] * (1 - a) + f[..., :3] * a
+            acc[..., 3:4] = acc[..., 3:4] + a * (1 - acc[..., 3:4])
+        rep = style_report(acc)
+        if rep:
+            print("\n  style check vs vanilla (opaque pixels of the main layers):")
+            for k, (lo, hi) in VANILLA_RANGES.items():
+                v = rep[k]
+                verdict = "ok" if lo <= v <= hi else ("LOW" if v < lo else "HIGH")
+                print(f"    {k:<16} {v:6.3f}   vanilla {lo:.2f}-{hi:.2f}   {verdict}")
+            r_, g_, b_ = rep["rgb mean"]
+            print(f"    warm bias (R>=G>=B) {'ok' if r_ >= g_ >= b_ else 'NO - vanilla leans warm'}  rgb mean={rep['rgb mean']}")
+        # icon: crop composite, fit 64x64
+        ys, xs = np.where(acc[..., 3] > 0.05)
+        crop = acc[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+        im = Image.fromarray((np.clip(crop, 0, 1) * 255).astype(np.uint8), "RGBA")
+        im.thumbnail((60, 60), Image.LANCZOS)
+        icon = Image.new("RGBA", (64, 64))
+        icon.paste(im, ((64 - im.width) // 2, (64 - im.height) // 2))
+        icon.save(os.path.join(out_dir, f"{name}-icon.png"))
+
+    # GIF (direction 0)
+    if not args.no_gif:
+        frames = []
+        for fi in range(total):
+            day = composite(lf, corder, kinds, fi, (H, W))
+            draw_square(day, center, manifest["tiles"])
+            night = composite(lf, corder, kinds, fi, (H, W), night=True)
+            both = np.concatenate([day, night], axis=1)
+            frames.append(Image.fromarray((both * 255).astype(np.uint8), "RGB"))
+        dur = max(20, int(round(1000 / (60 * speed))))
+        gif = os.path.join(prev_dir, f"{name}-preview.gif")
+        save_gif(gif, frames, dur)
+        frames[0].save(os.path.join(prev_dir, f"{name}-preview.png"))
+        print(f"\n  preview: {gif}")
+    if not args.no_html:
+        html = os.path.join(prev_dir, f"{name}-preview.html")
+        write_html(html, name, manifest, packed, kinds, out_dir, total, speed, mode, ndir, args.reference)
+        print(f"  preview: {html}")
+    print(f"  graphics: {os.path.join(out_dir, name + '-graphics.lua')}  (loop {total} frames @ animation_speed {speed})")
+
+
+if __name__ == "__main__":
+    main()

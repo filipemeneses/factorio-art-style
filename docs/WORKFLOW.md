@@ -1,0 +1,313 @@
+# Workflow: from Blender model to animated Factorio entity
+
+This mirrors Wube's own pipeline (FFF-146 / FFF-218), with every manual step scripted:
+
+```
+ model (Blender) ──► factorio_rig.py render ──► [optional paint-over] ──► spritesheet.py ──► mod
+                      main/anim/shadow/            Krita/Photoshop           sheets + .lua
+                      glow/mask/integration        on the frames             graphics.lua, previews
+```
+
+Read [STYLE_GUIDE.md](STYLE_GUIDE.md) first. It explains *why* every number below is what it is.
+
+---
+
+## 0. Install
+
+* Blender 4.2+ (tested on **5.2**). Cycles is used; an NVIDIA GPU (OptiX) makes a 32-frame building render in under a minute.
+* Python 3.10+ with Pillow and NumPy for the packer:
+  ```powershell
+  python -m venv .venv; .venv\Scripts\python -m pip install -r requirements.txt
+  ```
+* Optional UI: in Blender, go to *Edit › Preferences › Add-ons › Install from disk…* and pick
+  `blender/factorio_rig.py`. A **Factorio** tab appears in the 3D view sidebar (N): *Build / Update Rig*,
+  *Add Factorio Materials*, *Render All Layers*.
+
+---
+
+## 1. Set up the scene
+
+```powershell
+blender my_entity.blend -b --python blender/factorio_rig.py -- setup --tiles 3 3 --save
+blender my_entity.blend -b --python blender/factorio_rig.py -- materials --save
+```
+
+This creates a collection **`FA_Rig`** containing:
+
+| Object | What it is |
+|---|---|
+| `FA_Camera` | Orthographic, tilted 45°, 1 Blender unit = 1 tile = 64 px. Aimed at the ground point `(0, 0.2071·depth, 0)`, so the render centre is the entity position. |
+| `FA_Sun` | Rotation `(0°, -40°, 3°)`: 50° elevation, light from the west, shadows fall east. |
+| `FA_Ground` | Invisible light blocker and warm bounce. Becomes a shadow catcher or AO receiver only in those passes. |
+| `FA_TileSquareGuide` | Wire grid showing **exactly where the in-game tiles are** as seen by this camera. Its cells are 1 × 1.414 m on the ground, which look square on screen. Not rendered. |
+| `FA_FootprintGuide` | The real N×N m footprint to model on. Not rendered. |
+
+It also creates an empty **`FA_Pivot`** at the origin. Parent your model to it if you need several directions.
+
+### Modelling rules (the important ones)
+1. **Model on a real N×N m footprint centred on the origin, front = −Y (south).** The rig places
+   the camera so the south edge of the footprint lands on the bottom of the tile square, exactly
+   like vanilla buildings. Do not stretch the model.
+2. **Fill the square.** A box of height ≈ 0.41·N m exactly fills the N-tile square on screen.
+   Chimneys and towers may overhang upward. Nothing should stick out sideways or below.
+3. **Put things in collections by role.** The usual setup is `Static` (never moves) and `Moving`
+   (animated parts). Keep collections flat. Objects left in the root *Scene Collection* are always
+   rendered, and the rig warns about them.
+4. **Animate in seamless loops.** Render frames 1..N; frame N+1 must equal frame 1. Use linear
+   keys (Preferences › Animation › Default Interpolation = Linear). Rotational symmetry helps: a
+   6-blade fan only needs 60° (or 120°) per loop.
+5. **Lights:** give lamp and fire surfaces an emissive material (`FA_Lamp_*`, or any material whose
+   Principled *Emission Strength* is a plain value). In main passes emission is turned off (lamps
+   appear "off", like vanilla). The glow pass renders only the light.
+6. **Tint masks:** give recolourable parts a material whose name starts with `FA_Mask` or `MASK`,
+   or that has the custom property `fa_mask = 1`. Keep that paint **desaturated** (FFF-218).
+7. **Detail density.** Vanilla is full of greebles: rivets, pipes, cables, vents and hatches. Each
+   should read as a clear light/dark shape at 64 px per tile. Bevel every hard edge, because edge
+   highlights are what make Factorio sprites readable.
+
+### Material library
+`materials` adds Cycles materials tuned to the vanilla palette. Paint colours from the measured
+clusters are combined with:
+* AO-driven cavity grime,
+* edge wear (Bevel-node edge detection),
+* rust blotches,
+* dirt creeping up from the ground,
+* vertical rust streaks,
+* fine speckle grain.
+
+`FA_Paint_Cream/Blue/Green/RustRed`, `FA_Steel_Dark`, `FA_Iron_Rusty`, `FA_Copper`, `FA_Brass`,
+`FA_Concrete`, `FA_Rubber`, `FA_Hazard` (stripes), `FA_Mask`, `FA_Lamp_Green/Orange/Blue/Red`.
+Duplicate one and change the paint colour to make your own.
+
+---
+
+## 2. Describe the layers (entity JSON)
+
+Example: [`examples/demo-machine/demo_machine.json`](../examples/demo-machine/demo_machine.json)
+
+```json
+{
+  "name": "my-entity",
+  "tiles": [3, 3],
+  "canvas": [5, 7],
+  "frames": [1, 32],
+  "animation_speed": 0.5,
+  "layers": [
+    { "name": "base",   "pass": "main",   "collections": ["Static"], "frames": "still" },
+    { "name": "anim",   "pass": "main",   "collections": ["Moving"], "holdout": ["Static"] },
+    { "name": "shadow", "pass": "shadow", "collections": ["Static", "Moving"], "frames": "still" },
+    { "name": "glow",   "pass": "glow",   "collections": ["Static", "Moving"], "frames": "still",
+      "flags": { "working_visualisation": true, "fadeout": true } },
+    { "name": "mask",   "pass": "mask",   "collections": ["Static"], "holdout": ["Moving"], "frames": "still" }
+  ]
+}
+```
+
+**Passes**
+
+| pass | output | how it's rendered |
+|---|---|---|
+| `main` | RGBA body | Listed collections are visible and `holdout` collections are transparent but still occlude. With `contact_ao` (default when there's no holdout), a second render captures ground-only AO. The packer merges it as the soft dark skirt. |
+| `shadow` | black + alpha | Collections are *indirect only*: they cast shadows but are invisible. The ground is a shadow catcher, world light is off, and only the sun is on. |
+| `glow` | RGB on black | Sun, sky and ground are off. Only emission shows, and surfaces stay black but still occlude. |
+| `mask` | greyscale + alpha | Mask materials are swapped to white diffuse (keeping their shading). Everything else becomes holdout. |
+| `integration` | black + alpha | Ground AO with a wider radius, for `integration_patch`. |
+
+**Why split `base` and `anim`?** It's what vanilla does. The static body is one frame repeated with
+`repeat_count`, and only the moving parts take a full sheet. The static parts render as *holdout*
+in the anim pass, so anything in front of a moving part correctly hides it.
+
+**All config keys** (defaults are in `DEFAULTS` at the top of `factorio_rig.py`):
+
+| key | default | meaning |
+|---|---|---|
+| `name` | — | file prefix for sheets and Lua |
+| `tiles` | `[3,3]` | footprint `[east-west, north-south]` |
+| `canvas` | `max(tiles)+4` square | render area in tiles. Enlarge it if the packer warns that a sprite touches the border. |
+| `supersample` | `2` | render at 2× and let the packer downsample |
+| `samples` / `denoise` / `device` | `128` / `true` / `auto` | Cycles quality and device |
+| `anchor` | `footprint` | `center` for vehicles, turrets and units |
+| `target_offset` | `[0,0,0]` | nudge the camera target (metres) |
+| `sun_rotation_deg`, `sun_strength`, `sun_angle_deg`, `sun_color` | `[0,-40,3]`, `3.6`, `1.0`, warm white | lighting |
+| `world_color`, `world_strength` | cool grey, `0.55` | sky ambient |
+| `view_transform`, `look`, `exposure` | `Standard`, `Medium High Contrast`, `-0.45` | colour management. Calibrated so values land in vanilla's range. |
+| `contact_ao`, `contact_ao_distance` | `true`, `0.45` m | dark skirt around the base |
+| `integration_distance` | `1.2` m | radius for the `integration` pass |
+| `main_emission` | `0` | emission multiplier in main passes (`0` = lamps off) |
+| `directions`, `direction_mode`, `pivot` | `1`, `auto`, `FA_Pivot` | 2/4 → `4way` (separate N/E/S/W sheets); anything else → `rotated` (one RotatedAnimation sheet, one row per direction). The pivot is rotated clockwise. |
+| `frames` | scene range | default frame range for animated layers |
+| `animation_speed` | `0.5` | written into the generated Lua |
+
+**Per-layer keys:**
+* `name`, `pass`
+* `collections`, `holdout`
+* `frames` (`"still"` or `[a, b]`), `still_frame`
+* `contact_ao`
+* `flags`. These are passed into the Lua:
+  * `working_visualisation`, `fadeout`, `synced_fadeout`, `constant_speed`, `always_draw`
+  * `effect` (`"flicker"`, `"uranium-glow"`)
+  * `draw_as_light` (instead of `draw_as_glow`), `blend_mode`
+  * `apply_recipe_tint`, `apply_tint`
+
+---
+
+## 3. Render
+
+```powershell
+blender my_entity.blend -b --python blender/factorio_rig.py -- render --config my_entity.json --out renders/my_entity
+```
+
+Useful flags:
+* `--quick` gives a draft (16 samples, no supersampling).
+* `--frames 1 4` renders only part of the loop.
+* `--only base,shadow` re-renders some layers and keeps the rest of the manifest.
+
+Output: `renders/my_entity/<layer>/<direction>/<frame>.png` plus `manifest.json`.
+
+---
+
+## 4. (Optional) paint-over, as Wube does
+
+FFF-146: nearly every vanilla sprite gets hand-painted **contrast and edge-clarity** passes. The
+render is duplicated with *Multiply* and *Screen*, then painted through black masks.
+
+* For static layers, open `renders/<entity>/base/0/0000.png` in Krita or Photoshop and paint. Keep
+  the canvas size, and keep the file at 2× if you supersampled. Then run the packer.
+* For animated layers, do the same with a batch action or AE-style comp per frame. Or rely on the
+  packer's automatic stand-in: `--sharpen` (edge clarity) and `--clarity` (local contrast).
+
+---
+
+## 5. Pack
+
+```powershell
+python tools/spritesheet.py renders/my_entity --out my-mod/graphics/entity/my-entity --mod-path "__my-mod__/graphics/entity/my-entity" --reference "C:/Program Files (x86)/Steam/steamapps/common/Factorio/data/base/graphics/entity/assembling-machine-2/assembling-machine-2-base"
+```
+
+Per layer you get `my-entity-<layer>.png` and **`my-entity-<layer>.lua`**, the exact metadata
+format of the vanilla files that `util.sprite_load` reads:
+
+```lua
+return
+{
+  width = 118,
+  height = 140,
+  shift = util.by_pixel( 1.0, -5.5),
+  line_length = 8,
+}
+```
+
+The packer also:
+* downsamples with premultiplied-alpha Lanczos;
+* makes shadows pure black with levelled alpha (`--shadow-levels`);
+* merges and levels contact AO (`--ao-levels`, `--ao-strength`);
+* trims every frame to one even-sized box;
+* picks `line_length` and splits into `-1.png`, `-2.png` with `lines_per_file` above 8192 px;
+* checks every frame rectangle against the file, like the engine does.
+
+It also writes:
+* **`my-entity-graphics.lua`**: a ready `CraftingMachineGraphicsSet`. Animation layers get
+  `repeat_count`/`frame_count`, the shadow gets `draw_as_shadow`, masks get
+  `apply_runtime_tint`, and glow goes into `working_visualisations` with `draw_as_glow` + additive.
+  For 4-way entities it writes `Animation4Way` tables, and for rotated ones `RotatedAnimation` with
+  `direction_count`.
+* **`my-entity-icon.png`** (64×64).
+* A **style check**: value and saturation stats of your main layers against vanilla's measured
+  ranges, plus the warm-bias check.
+* **`preview/<name>-preview.gif`** (day and night) and **`preview/<name>-preview.html`**: a
+  self-contained player that composites like the game. It shows merged shadows, tinted masks and
+  additive glow, has night mode, zoom, a tile grid and per-layer toggles, and draws vanilla
+  `--reference` sprites alongside at the same scale. Serve the folder (`python -m http.server`)
+  or open the file directly.
+
+---
+
+## 6. Use in a mod
+
+See [`mods/fa-demo-machine/data.lua`](../mods/fa-demo-machine/data.lua):
+
+```lua
+local graphics = require("__my-mod__/graphics/entity/my-entity/my-entity-graphics")
+local machine = table.deepcopy(data.raw["assembling-machine"]["assembling-machine-2"])
+machine.name = "my-entity"
+machine.graphics_set = graphics
+```
+
+For other entity types, take `graphics.animation` (and `graphics.working_visualisations`) and put
+them wherever that prototype expects an `Animation` or `RotatedAnimation`. Or call
+`util.sprite_load("__my-mod__/graphics/entity/my-entity/my-entity-anim", { frame_count = 32, scale = 0.5 })`
+yourself, the same way vanilla does.
+
+To quickly check that the data stage loads (no window opens):
+
+```powershell
+& "C:\Program Files (x86)\Steam\steamapps\common\Factorio\bin\x64\factorio.exe" --dump-data --mod-directory <folder with your mod + mod-list.json>
+```
+
+---
+
+## 7. Check it in-game
+
+[`tools/ingame_shot.py`](../tools/ingame_shot.py) puts your entity in the real game beside a
+vanilla building, takes screenshots and measures the difference:
+
+```powershell
+.venv\Scripts\python tools/ingame_shot.py mods/fa-demo-machine --out examples/demo-machine/ingame
+```
+
+A game window opens for about 45 s and closes by itself. You get:
+
+| File | What it is |
+|---|---|
+| `day.png`, `night.png` | Your entity beside vanilla (default `assembling-machine-2`), bottoms aligned, at 64 px per tile (1:1 with the sprites). Both are powered and working, so working visualisations and glows show. |
+| `anim.gif` | The animation as the engine plays it. |
+| `report.md` | Brightness, saturation, fine detail, shadow darkness and shadow reach of each entity, next to the vanilla building's. |
+| `layout.json` | Where everything was placed, and each entity's status (`working`, `no_power`, `no_recipe`, …). |
+| `measured.png` | Only with `--masks`: what the report counted as building (bright) and as shadow (magenta). |
+
+**Reading the report.** Building and shadow pixels are found by comparing with a bare-ground shot
+taken after the entities are removed, so the ground texture doesn't skew the numbers.
+* **Shadow darkness should equal vanilla's (0.50).** The engine sets it. A lighter value means your
+  shadow sprite has partial alpha.
+* **Shadow reach grows with height.** It's measured east of the footprint, in tiles.
+* **Fine detail and the p99 highlights** are where hand-modelled vanilla usually still leads. The
+  demo scores 0.72× vanilla's detail and −0.08 highlights. Brightness and saturation are on par.
+
+**It never touches your own game.**
+* **Separate profile:** Factorio runs with a throwaway profile (its own config, mods folder and
+  saves) in your temp folder. It's deleted afterwards.
+* **Base game only:** built-in expansions stay off unless your mod requires them (or you pass
+  `--enable space-age`).
+* **Steam relaunch:** started outside Steam, Factorio relaunches itself through Steam. The script
+  follows the new process, and it only ever closes game processes that use the throwaway profile.
+* **Load errors:** if your mod fails to load, it prints Factorio's error and closes the game.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--entity NAME` | entity named like the mod, else the placeable entities the mod created | What to place. Repeatable. |
+| `--compare NAME` | `assembling-machine-2` | Vanilla building(s) to place alongside. Repeatable; `none` to skip. |
+| `--all-directions` | off | Place your entity facing N, E, S and W. |
+| `--recipe` / `--fuel` / `--furnace-input` | `iron-gear-wheel` / `coal` / `iron-ore` | What gets your entity working. |
+| `--setup FILE.lua` | none | `return function(entity, info) ... end` for anything else: lab packs, fluids, circuit conditions. |
+| `--extra-mod PATH` / `--enable NAME` | none | Load mods yours depends on. |
+| `--tile` / `--zoom` | `dirt-4` / `2` | Ground and scale. Zoom 2 = 64 px per tile. |
+| `--frames` / `--every` / `--warmup` | `32` / `2` / `240` | Animation shots, ticks between them, ticks before the first shot. |
+| `--factorio PATH` | auto (Steam libraries, `FACTORIO_EXE`) | The game executable. |
+| `--masks`, `--keep-frames`, `--keep-profile` | off | Extra outputs. A kept profile may hold a copy of your Steam Cloud blueprint storage. |
+
+---
+
+## Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| "sprite touches the render border" | Increase `canvas` (tiles). Shadows of tall buildings fall far east. |
+| Building sits too high or low in its selection box | Model footprint must be centred on the origin with front = −Y, and `tiles[1]` must be the N-S size. Use `target_offset` for deliberate cheats. |
+| Visible seam or jump at the loop point | You rendered frame N+1 (= frame 1). Render 1..N. |
+| Shimmering in game | Raise `samples`, keep `denoise`, and keep `use_animated_seed` off (the rig does). Block compression amplifies frame-to-frame noise. |
+| Mask looks wrong when tinted | Desaturate the paint under the mask, and keep tint alpha at 0.5. |
+| Lamps visible in the base sprite | Their emission strength is driven by nodes. Use a plain value so the rig can switch it off. |
+| Style check says too bright or too saturated | Lower `exposure`, darken the paints, add grime. Vanilla means are 0.26–0.38 value and 0.24–0.50 saturation. |
+| In-game check: "Factorio exited before the screenshots were taken" | Close any Factorio that's already running. Steam may refuse a second copy. |
+| In-game report shows `no_power`, `no_recipe` or `no_ingredients` | Pass a `--recipe` your machine can make, or a `--setup` Lua function that prepares it. |
+| In-game shadow darkness lighter than vanilla's 0.50 | The shadow sprite has partial alpha. Keep it solid black and let `draw_as_shadow` set the opacity. |

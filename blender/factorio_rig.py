@@ -1,0 +1,1058 @@
+"""
+Factorio sprite rig for Blender (4.2+ / 5.x, Cycles).
+
+Reproduces the camera, sun and layer passes measured from vanilla Factorio 2.x sprites
+(see docs/STYLE_GUIDE.md), then renders every layer the game needs:
+
+    main        RGBA body (static "base" or moving "anim"); contact AO rendered as a sub-pass
+    shadow      pure black + alpha, cast on the ground only            -> draw_as_shadow
+    glow        RGB emission on black                                  -> draw_as_glow / draw_as_light
+    mask        greyscale shading of mask materials, rest transparent  -> apply_runtime_tint
+    integration ground AO / dirt patch under the building              -> integration_patch
+
+Command line (run from anywhere):
+    blender my_model.blend -b --python blender/factorio_rig.py -- setup  --tiles 3 3 --save
+    blender my_model.blend -b --python blender/factorio_rig.py -- render --config my_entity.json --out renders/my_entity
+    blender my_model.blend -b --python blender/factorio_rig.py -- materials --save
+
+Inside Blender: Edit > Preferences > Add-ons > Install from disk... > pick this file, then use the
+"Factorio" tab in the 3D view sidebar (N).
+"""
+
+bl_info = {
+    "name": "Factorio Sprite Rig",
+    "author": "factorio-art-style toolkit",
+    "version": (1, 0, 0),
+    "blender": (4, 2, 0),
+    "location": "View3D > Sidebar > Factorio",
+    "description": "Camera/sun/ground rig and multi-pass renderer matching vanilla Factorio sprites",
+    "category": "Render",
+}
+
+import json
+import math
+import os
+import sys
+import time
+
+import bpy
+from mathutils import Euler, Vector
+
+# --------------------------------------------------------------------------------------------
+# Measured constants (docs/STYLE_GUIDE.md §2-3)
+# --------------------------------------------------------------------------------------------
+PX_PER_TILE = 64                                     # HR sprites, used in-game with scale = 0.5
+CAM_TILT_DEG = 45.0                                  # silo-hole ellipse ratio 0.712-0.719
+FOOTPRINT_OFFSET = (math.sqrt(2.0) - 1.0) / 2.0      # 0.2071: south edge of footprint on tile-square bottom
+RIG_COLLECTION = "FA_Rig"
+PASSES = ("main", "shadow", "glow", "mask", "integration")
+
+DEFAULTS = {
+    "name": "my-entity",
+    "tiles": [3, 3],              # footprint in tiles: [east-west, north-south]
+    "canvas": None,               # render canvas in tiles [w, h]; default (max(tiles)+4) squared
+    "supersample": 2,             # render at 2x, packer downsamples (crisper, cleaner AA)
+    "anchor": "footprint",        # "footprint" (buildings) or "center" (vehicles, turrets, units)
+    "target_offset": [0.0, 0.0, 0.0],
+    "samples": 128,
+    "denoise": True,
+    "device": "auto",             # "auto" | "cpu"
+    "sun_rotation_deg": [0.0, -40.0, 3.0],   # 50 deg elevation, shadows fall east, ~3 deg north
+    # calibrated so the demo's value distribution lands in vanilla's range
+    # (V p05 ~0.03, mean ~0.27, p95 ~0.70; see docs/STYLE_GUIDE.md section 5)
+    "sun_strength": 3.6,
+    "sun_angle_deg": 1.0,                    # shadow softness
+    "sun_color": [1.0, 0.96, 0.90],
+    "world_color": [0.78, 0.82, 0.90],
+    "world_strength": 0.55,
+    "view_transform": "Standard",
+    "look": "Medium High Contrast",
+    "exposure": -0.45,
+    "ground_color": [0.20, 0.17, 0.13],      # warm bounce light from dirt
+    "contact_ao": True,
+    "contact_ao_distance": 0.45,   # metres; how far the dark skirt reaches from the base
+    "integration_distance": 1.2,   # metres; for the separate integration_patch layer
+    "main_emission": 0.0,          # emission multiplier in main passes (lamps "off", like vanilla)
+    "directions": 1,
+    "direction_mode": "auto",      # "auto" | "4way" | "rotated"
+    "pivot": "FA_Pivot",
+    "frames": None,                # [start, end]; default = scene frame range
+    "animation_speed": 0.5,
+    "layers": None,
+}
+
+
+# --------------------------------------------------------------------------------------------
+# Small helpers
+# --------------------------------------------------------------------------------------------
+def log(*a):
+    print("[factorio-rig]", *a, flush=True)
+
+
+def merged_config(cfg=None):
+    out = json.loads(json.dumps(DEFAULTS))
+    for k, v in (cfg or {}).items():
+        out[k] = v
+    return out
+
+
+def canvas_tiles(cfg):
+    if cfg.get("canvas"):
+        return [float(cfg["canvas"][0]), float(cfg["canvas"][1])]
+    m = max(cfg["tiles"])
+    return [m + 4.0, m + 4.0]          # room for tall parts above and the east-falling shadow
+
+
+def canvas_px(cfg):
+    cw, ch = canvas_tiles(cfg)
+    ss = int(cfg["supersample"])
+    w = int(round(cw * PX_PER_TILE)) * ss
+    h = int(round(ch * PX_PER_TILE)) * ss
+    return w + (w % 2), h + (h % 2)
+
+
+def ensure_collection(name, parent):
+    coll = bpy.data.collections.get(name)
+    if coll is None:
+        coll = bpy.data.collections.new(name)
+    if parent is not None and coll.name not in parent.children:
+        parent.children.link(coll)
+    return coll
+
+
+def ensure_object(name, data, coll):
+    obj = bpy.data.objects.get(name)
+    if obj is None:
+        obj = bpy.data.objects.new(name, data)
+    if obj.name not in coll.objects:
+        coll.objects.link(obj)
+    return obj
+
+
+def node_tree_of(idblock):
+    try:
+        if hasattr(idblock, "use_nodes") and not idblock.use_nodes:
+            idblock.use_nodes = True
+    except Exception:
+        pass
+    return idblock.node_tree
+
+
+def sock(sockets, name):
+    """First *enabled* socket with this name (Mix nodes have several 'A'/'B'/'Result' sockets)."""
+    for s in sockets:
+        if s.name == name and getattr(s, "enabled", True):
+            return s
+    return sockets[name]
+
+
+# --------------------------------------------------------------------------------------------
+# Rig construction
+# --------------------------------------------------------------------------------------------
+def camera_target(cfg, depth_tiles):
+    off = Vector(cfg.get("target_offset") or (0, 0, 0))
+    if cfg["anchor"] == "center":
+        return off
+    return Vector((0.0, FOOTPRINT_OFFSET * depth_tiles, 0.0)) + off
+
+
+def place_camera(cam, cfg, depth_tiles):
+    tilt = math.radians(CAM_TILT_DEG)
+    forward = Vector((0.0, math.sin(tilt), -math.cos(tilt)))
+    target = camera_target(cfg, depth_tiles)
+    cam.location = target - forward * 60.0
+    cam.rotation_euler = Euler((tilt, 0.0, 0.0), "XYZ")
+
+
+def _grid_mesh(name, width, depth, cell_w, cell_d, center):
+    """Edge-only grid mesh (for viewport guides; never rendered)."""
+    verts, edges = [], []
+    x0, x1 = center[0] - width / 2, center[0] + width / 2
+    y0, y1 = center[1] - depth / 2, center[1] + depth / 2
+    nx = max(1, int(round(width / cell_w)))
+    ny = max(1, int(round(depth / cell_d)))
+    for i in range(nx + 1):
+        x = x0 + (x1 - x0) * i / nx
+        verts += [(x, y0, 0.002), (x, y1, 0.002)]
+        edges.append((len(verts) - 2, len(verts) - 1))
+    for j in range(ny + 1):
+        y = y0 + (y1 - y0) * j / ny
+        verts += [(x0, y, 0.002), (x1, y, 0.002)]
+        edges.append((len(verts) - 2, len(verts) - 1))
+    me = bpy.data.meshes.get(name) or bpy.data.meshes.new(name)
+    me.clear_geometry()
+    me.from_pydata(verts, edges, [])
+    me.update()
+    return me
+
+
+def setup_world(scene, cfg):
+    world = bpy.data.worlds.get("FA_World") or bpy.data.worlds.new("FA_World")
+    nt = node_tree_of(world)
+    bg = nt.nodes.get("Background")
+    if bg is None:
+        nt.nodes.clear()
+        bg = nt.nodes.new("ShaderNodeBackground")
+        out = nt.nodes.new("ShaderNodeOutputWorld")
+        nt.links.new(bg.outputs["Background"], out.inputs["Surface"])
+    bg.inputs["Color"].default_value = (*cfg["world_color"], 1.0)
+    bg.inputs["Strength"].default_value = cfg["world_strength"]
+    scene.world = world
+    return bg
+
+
+def ground_material(cfg):
+    mat = bpy.data.materials.get("FA_Ground") or bpy.data.materials.new("FA_Ground")
+    nt = node_tree_of(mat)
+    bsdf = nt.nodes.get("Principled BSDF")
+    if bsdf is None:
+        nt.nodes.clear()
+        bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+        out = nt.nodes.new("ShaderNodeOutputMaterial")
+        nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    bsdf.inputs["Base Color"].default_value = (*cfg["ground_color"], 1.0)
+    bsdf.inputs["Roughness"].default_value = 1.0
+    return mat
+
+
+def ground_ao_material(distance):
+    """Ground as seen in the contact-AO / integration passes: black with alpha = 1 - AO.
+    Unlike a shadow catcher lit by the sky, the AO node has a hard distance limit, so the
+    dark skirt stays tight around the base like vanilla's."""
+    mat = bpy.data.materials.get("FA_GroundAO") or bpy.data.materials.new("FA_GroundAO")
+    nt = node_tree_of(mat)
+    nt.nodes.clear()
+    ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
+    ao.samples = 32
+    ao.only_local = False
+    ao.inputs["Distance"].default_value = distance
+    inv = nt.nodes.new("ShaderNodeMath")
+    inv.operation = "SUBTRACT"
+    inv.inputs[0].default_value = 1.0
+    nt.links.new(ao.outputs["AO"], inv.inputs[1])
+    tr = nt.nodes.new("ShaderNodeBsdfTransparent")
+    em = nt.nodes.new("ShaderNodeEmission")
+    em.inputs["Color"].default_value = (0, 0, 0, 1)
+    em.inputs["Strength"].default_value = 0.0
+    mix = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(inv.outputs[0], mix.inputs[0])
+    nt.links.new(tr.outputs[0], mix.inputs[1])
+    nt.links.new(em.outputs[0], mix.inputs[2])
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    nt.links.new(mix.outputs[0], out.inputs["Surface"])
+    return mat
+
+
+def setup_render_settings(scene, cfg):
+    r = scene.render
+    r.engine = "CYCLES"
+    w, h = canvas_px(cfg)
+    r.resolution_x, r.resolution_y = w, h
+    r.resolution_percentage = 100
+    r.pixel_aspect_x = r.pixel_aspect_y = 1.0
+    r.film_transparent = True
+    r.use_persistent_data = True
+    r.image_settings.file_format = "PNG"
+    r.image_settings.color_mode = "RGBA"
+    r.image_settings.color_depth = "8"
+    c = scene.cycles
+    c.samples = int(cfg["samples"])
+    c.use_adaptive_sampling = True
+    c.adaptive_threshold = 0.01
+    c.use_animated_seed = False          # same noise pattern every frame -> no shimmer
+    c.seed = 0
+    c.use_denoising = bool(cfg["denoise"])
+    if cfg["denoise"]:
+        try:
+            c.denoiser = "OPENIMAGEDENOISE"
+            c.denoising_prefilter = "ACCURATE"
+            c.denoising_use_gpu = True
+        except Exception:
+            pass
+    c.max_bounces = 6
+    c.diffuse_bounces = 3
+    c.glossy_bounces = 3
+    c.transparent_max_bounces = 8
+    vs = scene.view_settings
+    vs.view_transform = cfg["view_transform"]
+    try:
+        vs.look = cfg["look"]
+    except Exception:
+        log(f"look '{cfg['look']}' not available for {cfg['view_transform']}, using None")
+        vs.look = "None"
+    vs.exposure = cfg["exposure"]
+    vs.gamma = 1.0
+    setup_device(scene, cfg)
+
+
+def setup_device(scene, cfg):
+    if cfg.get("device", "auto") == "cpu":
+        scene.cycles.device = "CPU"
+        return
+    try:
+        prefs = bpy.context.preferences.addons["cycles"].preferences
+        for t in ("OPTIX", "CUDA", "HIP", "ONEAPI", "METAL"):
+            try:
+                prefs.compute_device_type = t
+            except Exception:
+                continue
+            prefs.get_devices()
+            gpus = [d for d in prefs.devices if d.type == t]
+            if gpus:
+                for d in prefs.devices:
+                    d.use = d.type == t
+                scene.cycles.device = "GPU"
+                log(f"rendering on GPU ({t}): {', '.join(d.name for d in gpus)}")
+                return
+    except Exception as e:  # pragma: no cover - depends on machine
+        log("GPU setup failed, using CPU:", e)
+    scene.cycles.device = "CPU"
+
+
+def setup_rig(scene=None, cfg=None):
+    """Create/update camera, sun, world, ground shadow-catcher, guides and render settings."""
+    scene = scene or bpy.context.scene
+    cfg = merged_config(cfg)
+    rig = ensure_collection(RIG_COLLECTION, scene.collection)
+
+    # camera -----------------------------------------------------------------------------
+    cam_data = bpy.data.cameras.get("FA_Camera") or bpy.data.cameras.new("FA_Camera")
+    cam = ensure_object("FA_Camera", cam_data, rig)
+    cam_data.type = "ORTHO"
+    cam_data.sensor_fit = "HORIZONTAL"
+    cam_data.ortho_scale = canvas_tiles(cfg)[0]      # 1 Blender unit = 1 tile = 64 px
+    cam_data.shift_x = cam_data.shift_y = 0.0
+    cam_data.clip_start, cam_data.clip_end = 0.1, 500.0
+    place_camera(cam, cfg, cfg["tiles"][1])
+    scene.camera = cam
+
+    # sun --------------------------------------------------------------------------------
+    sun_data = bpy.data.lights.get("FA_Sun") or bpy.data.lights.new("FA_Sun", "SUN")
+    sun = ensure_object("FA_Sun", sun_data, rig)
+    sun_data.energy = cfg["sun_strength"]
+    sun_data.color = cfg["sun_color"]
+    sun_data.angle = math.radians(cfg["sun_angle_deg"])
+    sun.rotation_euler = Euler([math.radians(a) for a in cfg["sun_rotation_deg"]], "XYZ")
+    sun.location = (0, 0, 20)
+
+    # ground shadow catcher -----------------------------------------------------------------
+    gmesh = bpy.data.meshes.get("FA_Ground")
+    if gmesh is None:
+        gmesh = bpy.data.meshes.new("FA_Ground")
+        s = 100.0
+        gmesh.from_pydata([(-s, -s, 0), (s, -s, 0), (s, s, 0), (-s, s, 0)], [], [(0, 1, 2, 3)])
+    ground = ensure_object("FA_Ground", gmesh, rig)
+    ground.is_shadow_catcher = True
+    gmesh.materials.clear()
+    gmesh.materials.append(ground_material(cfg))
+    ground.hide_select = True
+
+    # guides (viewport only) ---------------------------------------------------------------
+    w, d = cfg["tiles"]
+    tgt = camera_target(cfg, d)
+    tile_guide = ensure_object("FA_TileSquareGuide",
+                               _grid_mesh("FA_TileSquareGuide", w, d * math.sqrt(2), 1.0, math.sqrt(2), (0, tgt.y)), rig)
+    foot_guide = ensure_object("FA_FootprintGuide",
+                               _grid_mesh("FA_FootprintGuide", w, d, w, d, (0, 0)), rig)
+    for g in (tile_guide, foot_guide):
+        g.hide_render = True
+        g.hide_select = True
+        g.display_type = "WIRE"
+        g.show_in_front = True
+
+    # pivot for directions -----------------------------------------------------------------
+    if bpy.data.objects.get(cfg["pivot"]) is None:
+        piv = bpy.data.objects.new(cfg["pivot"], None)
+        piv.empty_display_type = "ARROWS"
+        piv.empty_display_size = 1.0
+        scene.collection.objects.link(piv)
+        log(f"created empty '{cfg['pivot']}' at the origin: parent your model to it for multi-direction renders")
+
+    setup_world(scene, cfg)
+    setup_render_settings(scene, cfg)
+    scene["fa_config"] = json.dumps({k: cfg[k] for k in cfg if k != "layers"})
+    log(f"rig ready: tiles={cfg['tiles']} canvas={canvas_tiles(cfg)} tiles -> {canvas_px(cfg)} px "
+        f"(supersample x{cfg['supersample']}), anchor={cfg['anchor']}")
+    return {"camera": cam, "sun": sun, "ground": ground, "cfg": cfg}
+
+
+# --------------------------------------------------------------------------------------------
+# Material library (Cycles): weathered, AO-grimed, edge-worn Factorio-style materials
+# --------------------------------------------------------------------------------------------
+def srgb_to_linear(c):
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def hex_lin(h):
+    h = h.lstrip("#")
+    return tuple(srgb_to_linear(int(h[i:i + 2], 16) / 255.0) for i in (0, 2, 4))
+
+
+# Albedos chosen from the vanilla palette clusters (STYLE_GUIDE §5), slightly brighter than the
+# observed pixels because lighting/AO darkens them again.
+MATERIALS = {
+    # name                  paint         bare metal    rust          wear  rust  rough  metal
+    "FA_Paint_Cream":     ("#b5a07f", "#8f8a80", "#6b3f22", 0.55, 0.35, 0.55, 0.0),
+    "FA_Paint_Blue":      ("#36506a", "#8f8a80", "#6b3f22", 0.55, 0.35, 0.50, 0.0),
+    "FA_Paint_Green":     ("#55603c", "#8f8a80", "#6b3f22", 0.55, 0.35, 0.55, 0.0),
+    "FA_Paint_RustRed":   ("#9a4a2c", "#8f8a80", "#5a2d18", 0.50, 0.45, 0.60, 0.0),
+    "FA_Steel_Dark":      ("#3a3631", "#8a857c", "#5a3a24", 0.70, 0.25, 0.45, 0.3),
+    "FA_Iron_Rusty":      ("#5c4433", "#8a857c", "#6e3a1e", 0.45, 0.70, 0.75, 0.1),
+    "FA_Copper":          ("#b9774a", "#e0a070", "#3f6b55", 0.60, 0.20, 0.35, 0.8),
+    "FA_Brass":           ("#b08a4a", "#e6c27a", "#5a4a2a", 0.60, 0.20, 0.35, 0.8),
+    "FA_Concrete":        ("#7d7568", "#9a9285", "#5a4a3a", 0.30, 0.20, 0.90, 0.0),
+    "FA_Rubber":          ("#1c1a18", "#2a2826", "#2a2826", 0.20, 0.05, 0.80, 0.0),
+    "FA_Mask":            ("#a8a8a8", "#8f8a80", "#6b5a4a", 0.40, 0.10, 0.55, 0.0),
+}
+LAMPS = {
+    "FA_Lamp_Green":  ("#2bff4a", 8.0),
+    "FA_Lamp_Orange": ("#ff8a1c", 10.0),
+    "FA_Lamp_Blue":   ("#3ab8ff", 8.0),
+    "FA_Lamp_Red":    ("#ff3020", 8.0),
+}
+
+
+def _weathered_material(name, paint, bare, rust, wear_amt, rust_amt, rough, metal):
+    mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    nt = node_tree_of(mat)
+    nt.nodes.clear()
+    N, L = nt.nodes, nt.links
+
+    def node(t, x, y, **props):
+        n = N.new(t)
+        n.location = (x, y)
+        for k, v in props.items():
+            setattr(n, k, v)
+        return n
+
+    def math_node(op, a, b=None, x=0, y=0, clamp=False):
+        m = node("ShaderNodeMath", x, y, operation=op, use_clamp=clamp)
+        if isinstance(a, (int, float)):
+            m.inputs[0].default_value = a
+        else:
+            L.new(a, m.inputs[0])
+        if b is not None:
+            if isinstance(b, (int, float)):
+                m.inputs[1].default_value = b
+            else:
+                L.new(b, m.inputs[1])
+        return m.outputs[0]
+
+    def map_range(src, a, b, x, y, to_min=0.0, to_max=1.0):
+        m = node("ShaderNodeMapRange", x, y, clamp=True)
+        L.new(src, m.inputs["Value"])
+        m.inputs["From Min"].default_value = a
+        m.inputs["From Max"].default_value = b
+        m.inputs["To Min"].default_value = to_min
+        m.inputs["To Max"].default_value = to_max
+        return m.outputs["Result"]
+
+    def mix_rgb(fac, a, b, x, y, blend="MIX"):
+        m = node("ShaderNodeMix", x, y, data_type="RGBA", blend_type=blend, clamp_result=True)
+        L.new(fac, m.inputs[0]) if not isinstance(fac, float) else setattr(m.inputs[0], "default_value", fac)
+        for key, val in (("A", a), ("B", b)):
+            s = sock(m.inputs, key)
+            if isinstance(val, tuple):
+                s.default_value = (*val, 1.0)
+            else:
+                L.new(val, s)
+        return sock(m.outputs, "Result")
+
+    coord = node("ShaderNodeTexCoord", -1400, 0)
+    noise_rust = node("ShaderNodeTexNoise", -1150, 250)
+    noise_rust.inputs["Scale"].default_value = 3.5
+    noise_rust.inputs["Detail"].default_value = 8.0
+    noise_rust.inputs["Roughness"].default_value = 0.65
+    L.new(coord.outputs["Object"], noise_rust.inputs["Vector"])
+    noise_wear = node("ShaderNodeTexNoise", -1150, -50)
+    noise_wear.inputs["Scale"].default_value = 14.0
+    noise_wear.inputs["Detail"].default_value = 6.0
+    L.new(coord.outputs["Object"], noise_wear.inputs["Vector"])
+
+    ao = node("ShaderNodeAmbientOcclusion", -1150, -350, samples=16)
+    ao.inputs["Distance"].default_value = 0.5
+    bevel = node("ShaderNodeBevel", -1150, -600, samples=8)
+    bevel.inputs["Radius"].default_value = 0.025
+    geo = node("ShaderNodeNewGeometry", -1150, -800)
+    dot = node("ShaderNodeVectorMath", -950, -650, operation="DOT_PRODUCT")
+    L.new(bevel.outputs["Normal"], dot.inputs[0])
+    L.new(geo.outputs["Normal"], dot.inputs[1])
+    edge = map_range(math_node("SUBTRACT", 1.0, dot.outputs["Value"], -800, -650), 0.002, 0.06, -650, -650)
+
+    def mul_rgb(color, factor, x, y):
+        comb = node("ShaderNodeCombineColor", x, y - 150)
+        for i in range(3):
+            L.new(factor, comb.inputs[i])
+        return mix_rgb(1.0, color, comb.outputs["Color"], x + 150, y, blend="MULTIPLY")
+
+    # paint wear on convex edges, broken up by noise
+    wear = math_node("MULTIPLY", edge, map_range(noise_wear.outputs["Fac"], 0.35, 0.6, -800, -100), -500, -400)
+    wear = math_node("MULTIPLY", wear, wear_amt, -350, -400, clamp=True)
+    # rust: cavities (AO) + large blotches
+    cavity = map_range(ao.outputs["AO"], 0.85, 0.25, -800, -350)
+    blotch = map_range(noise_rust.outputs["Fac"], 0.52, 0.72, -800, 250)
+    rust_mask = math_node("MULTIPLY", math_node("ADD", math_node("MULTIPLY", cavity, 0.7, -650, -250), blotch, -500, 0),
+                          rust_amt, -350, 0, clamp=True)
+    # dirt creeping up from the ground (world Z) + vertical rust streaks + fine speckle grain
+    sep = node("ShaderNodeSeparateXYZ", -1000, -1000)
+    L.new(geo.outputs["Position"], sep.inputs[0])
+    ground_dirt = map_range(sep.outputs["Z"], 0.0, 0.55, -800, -1000, to_min=0.75, to_max=0.0)
+    mapping = node("ShaderNodeMapping", -1150, 500)
+    mapping.inputs["Scale"].default_value = (9.0, 9.0, 0.9)
+    L.new(coord.outputs["Object"], mapping.inputs["Vector"])
+    noise_streak = node("ShaderNodeTexNoise", -1000, 500)
+    noise_streak.inputs["Scale"].default_value = 2.0
+    noise_streak.inputs["Detail"].default_value = 3.0
+    L.new(mapping.outputs["Vector"], noise_streak.inputs["Vector"])
+    streak = map_range(noise_streak.outputs["Fac"], 0.48, 0.70, -800, 500, to_min=1.0, to_max=0.62)
+    noise_fine = node("ShaderNodeTexNoise", -1000, 750)
+    noise_fine.inputs["Scale"].default_value = 55.0
+    noise_fine.inputs["Detail"].default_value = 2.0
+    L.new(coord.outputs["Object"], noise_fine.inputs["Vector"])
+    speckle = map_range(noise_fine.outputs["Fac"], 0.3, 0.7, -800, 750, to_min=0.78, to_max=1.12)
+    # grime multiplier: darken occluded areas (the deep Factorio crevices)
+    grime = map_range(ao.outputs["AO"], 0.0, 1.0, -800, -500, to_min=0.12, to_max=1.0)
+
+    c1 = mix_rgb(wear, hex_lin(paint), hex_lin(bare), -150, -200)
+    c2 = mix_rgb(rust_mask, c1, hex_lin(rust), 50, -100)
+    c2 = mix_rgb(ground_dirt, c2, hex_lin("#3b2e22"), 150, -300)
+    c2 = mul_rgb(c2, speckle, 300, 300)
+    c2 = mul_rgb(c2, streak, 300, 600)
+    c3 = mul_rgb(c2, grime, 300, -500)
+
+    bsdf = node("ShaderNodeBsdfPrincipled", 500, 0)
+    L.new(c3, bsdf.inputs["Base Color"])
+    rough_n = math_node("ADD", rough, math_node("MULTIPLY", rust_mask, 0.25, 250, 150), 350, 200, clamp=True)
+    L.new(rough_n, bsdf.inputs["Roughness"])
+    metal_n = math_node("ADD", metal, math_node("MULTIPLY", wear, 0.6, 250, 300), 350, 350, clamp=True)
+    L.new(metal_n, bsdf.inputs["Metallic"])
+    bsdf.inputs["Specular IOR Level"].default_value = 0.35
+    out = node("ShaderNodeOutputMaterial", 800, 0)
+    L.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    mat.diffuse_color = (*hex_lin(paint), 1.0)        # viewport colour
+    return mat
+
+
+def _lamp_material(name, color, strength):
+    mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    nt = node_tree_of(mat)
+    nt.nodes.clear()
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    lin = hex_lin(color)
+    bsdf.inputs["Base Color"].default_value = (*[c * 0.25 for c in lin], 1.0)   # dark lens when "off"
+    bsdf.inputs["Roughness"].default_value = 0.2
+    bsdf.inputs["Emission Color"].default_value = (*lin, 1.0)
+    bsdf.inputs["Emission Strength"].default_value = strength
+    mat["fa_glow"] = True
+    mat.diffuse_color = (*lin, 1.0)
+    return mat
+
+
+def create_material_library():
+    made = []
+    for name, (paint, bare, rust, wear, rust_amt, rough, metal) in MATERIALS.items():
+        made.append(_weathered_material(name, paint, bare, rust, wear, rust_amt, rough, metal))
+    bpy.data.materials["FA_Mask"]["fa_mask"] = True
+    made.append(_hazard_material())
+    for name, (color, strength) in LAMPS.items():
+        made.append(_lamp_material(name, color, strength))
+    for m in made:
+        m.use_fake_user = True
+    log(f"material library: {', '.join(m.name for m in made)}")
+    return made
+
+
+def _hazard_material():
+    """Yellow/black diagonal hazard stripes, grimed like the rest."""
+    base = _weathered_material("FA_Hazard", "#d9a520", "#8f8a80", "#5a3a24", 0.6, 0.3, 0.6, 0.0)
+    nt = base.node_tree
+    N, L = nt.nodes, nt.links
+    coord = next(n for n in N if n.bl_idname == "ShaderNodeTexCoord")
+    first_mix = min((n for n in N if n.bl_idname == "ShaderNodeMix"), key=lambda n: n.location.x)
+    wave = N.new("ShaderNodeTexWave")
+    wave.location = (-650, 120)
+    wave.wave_type = "BANDS"
+    wave.bands_direction = "DIAGONAL"
+    wave.wave_profile = "SAW"
+    wave.inputs["Scale"].default_value = 2.2
+    L.new(coord.outputs["Object"], wave.inputs["Vector"])
+    step = N.new("ShaderNodeMath")
+    step.operation = "GREATER_THAN"
+    step.inputs[1].default_value = 0.5
+    step.location = (-450, 120)
+    L.new(wave.outputs["Fac"], step.inputs[0])
+    stripes = N.new("ShaderNodeMix")
+    stripes.data_type = "RGBA"
+    stripes.location = (-300, 120)
+    L.new(step.outputs[0], stripes.inputs[0])
+    sock(stripes.inputs, "A").default_value = (*hex_lin("#d9a520"), 1.0)
+    sock(stripes.inputs, "B").default_value = (*hex_lin("#1a1714"), 1.0)
+    L.new(sock(stripes.outputs, "Result"), sock(first_mix.inputs, "A"))
+    return base
+
+
+# --------------------------------------------------------------------------------------------
+# Pass configuration
+# --------------------------------------------------------------------------------------------
+def iter_layer_collections(lc):
+    for child in lc.children:
+        yield child
+        yield from iter_layer_collections(child)
+
+
+def set_collection_roles(view_layer, roles, default_role):
+    """roles: {collection name: 'visible'|'holdout'|'indirect'|'exclude'} (children inherit)."""
+    def walk(lc, inherited):
+        for child in lc.children:
+            name = child.collection.name
+            if name == RIG_COLLECTION:
+                child.exclude, child.holdout, child.indirect_only = False, False, False
+                continue
+            role = roles.get(name, inherited)
+            # never exclude a parent whose children are wanted; give it the child's role instead
+            child.exclude = role == "exclude" and not _has_wanted_descendant(child, roles)
+            child.holdout = role == "holdout"
+            child.indirect_only = role == "indirect"
+            walk(child, role)
+    walk(view_layer.layer_collection, default_role)
+
+
+def _has_wanted_descendant(lc, roles):
+    for c in iter_layer_collections(lc):
+        if roles.get(c.collection.name, "exclude") != "exclude":
+            return True
+    return False
+
+
+class EmissionState:
+    """Scales every emission strength (Principled 'Emission Strength', Emission 'Strength')."""
+
+    def __init__(self):
+        self.orig = {}
+        for mat in bpy.data.materials:
+            if not mat.node_tree:
+                continue
+            for n in mat.node_tree.nodes:
+                for key in ("Emission Strength", "Strength") if n.bl_idname in (
+                        "ShaderNodeBsdfPrincipled", "ShaderNodeEmission") else ():
+                    s = n.inputs.get(key)
+                    if s is not None and not s.is_linked and hasattr(s, "default_value"):
+                        self.orig[(mat.name, n.name, key)] = s.default_value
+
+    def scale(self, factor):
+        for (m, n, key), v in self.orig.items():
+            bpy.data.materials[m].node_tree.nodes[n].inputs[key].default_value = v * factor
+
+    def restore(self):
+        self.scale(1.0)
+
+
+def holdout_material():
+    mat = bpy.data.materials.get("FA_Holdout") or bpy.data.materials.new("FA_Holdout")
+    nt = node_tree_of(mat)
+    nt.nodes.clear()
+    h = nt.nodes.new("ShaderNodeHoldout")
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    nt.links.new(h.outputs[0], out.inputs["Surface"])
+    return mat
+
+
+def mask_shade_material():
+    mat = bpy.data.materials.get("FA_MaskShade") or bpy.data.materials.new("FA_MaskShade")
+    nt = node_tree_of(mat)
+    nt.nodes.clear()
+    d = nt.nodes.new("ShaderNodeBsdfDiffuse")
+    d.inputs["Color"].default_value = (0.8, 0.8, 0.8, 1.0)
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    nt.links.new(d.outputs[0], out.inputs["Surface"])
+    return mat
+
+
+def is_mask_material(mat):
+    return mat is not None and (bool(mat.get("fa_mask")) or mat.name.upper().startswith("MASK")
+                                or mat.name.startswith("FA_Mask"))
+
+
+class MaskSwap:
+    """Mask pass: mask materials -> white diffuse (keeps shading), everything else -> holdout."""
+
+    def __init__(self, objects):
+        self.slots, self.added = {}, []
+        hold, shade = holdout_material(), mask_shade_material()
+        for obj in objects:
+            if obj.type not in {"MESH", "CURVE", "SURFACE", "META", "FONT"}:
+                continue
+            if obj.name.startswith("FA_"):
+                continue
+            if len(obj.material_slots) == 0:
+                if obj.data not in self.added:      # meshes can be shared between objects
+                    obj.data.materials.append(hold)
+                    self.added.append(obj.data)
+                continue
+            for i, slot in enumerate(obj.material_slots):
+                owner = obj if slot.link == "OBJECT" else obj.data
+                key = (owner.as_pointer(), i)
+                if key in self.slots:
+                    continue
+                self.slots[key] = (owner, i, slot.material, slot.link)
+                new = shade if is_mask_material(slot.material) else hold
+                if slot.link == "OBJECT":
+                    obj.material_slots[i].material = new
+                else:
+                    obj.data.materials[i] = new
+
+    def restore(self):
+        for owner, i, mat, link in self.slots.values():
+            if link == "OBJECT":
+                # object-linked slot: find any object with that owner
+                owner.material_slots[i].material = mat
+            else:
+                owner.materials[i] = mat
+        for data in self.added:
+            data.materials.pop()
+
+
+def wants_contact_ao(cfg, layer):
+    return layer["pass"] == "main" and layer.get("contact_ao", cfg["contact_ao"] and not layer.get("holdout"))
+
+
+def configure_pass(scene, rig, cfg, layer, emission, p=None):
+    """p overrides layer['pass']; 'ao' is the internal contact-AO sub-pass of main layers."""
+    p = p or layer["pass"]
+    if p not in PASSES + ("ao",):
+        raise ValueError(f"unknown pass '{p}' (use one of {PASSES})")
+    sun, ground = rig["sun"], rig["ground"]
+    bg = scene.world.node_tree.nodes["Background"]
+    vs = scene.view_settings
+    catcher = p in ("shadow", "integration", "ao")
+
+    # World light everywhere except shadow/glow; the sun only where direct light matters.
+    bg.inputs["Strength"].default_value = cfg["world_strength"] if p in ("main", "mask", "integration", "ao") else 0.0
+    sun.hide_render = p in ("glow", "integration", "ao")
+    # The ground always blocks light from below and bounces warm light, but the camera only
+    # sees it in the shadow pass (as a shadow catcher) and the AO passes (as a black
+    # "1 - ambient occlusion" mask with a hard distance limit). Main sprites stay clean.
+    ground.hide_render = p == "glow"
+    ground.visible_camera = catcher
+    ground.is_shadow_catcher = p == "shadow"
+    if p in ("ao", "integration"):
+        dist = cfg["contact_ao_distance"] if p == "ao" else cfg["integration_distance"]
+        ground.data.materials[0] = ground_ao_material(dist)
+    else:
+        ground.data.materials[0] = ground_material(cfg)
+    scene.render.film_transparent = p != "glow"
+    scene.render.image_settings.color_mode = "RGB" if p == "glow" else "RGBA"
+    if p in ("main", "mask"):
+        vs.look = cfg["look"] if cfg["look"] else "None"
+        vs.exposure = cfg["exposure"]
+    else:
+        vs.look = "None"
+        vs.exposure = 0.0
+    emission.scale(1.0 if p == "glow" else (cfg["main_emission"] if p == "main" else 0.0))
+
+    wanted = layer.get("collections") or []
+    held = layer.get("holdout") or []
+    roles = {}
+    for name in wanted:
+        roles[name] = "indirect" if catcher else "visible"
+    for name in held:
+        roles[name] = "indirect" if catcher else "holdout"
+    for name in list(roles):
+        if bpy.data.collections.get(name) is None:
+            raise ValueError(f"layer '{layer['name']}': collection '{name}' does not exist")
+    set_collection_roles(bpy.context.view_layer, roles, "exclude" if wanted else
+                         ("indirect" if catcher else "visible"))
+
+
+def default_layers():
+    has_glow = any(m.get("fa_glow") for m in bpy.data.materials if m.users > (1 if m.use_fake_user else 0))
+    has_mask = any(is_mask_material(m) for m in bpy.data.materials if m.users > (1 if m.use_fake_user else 0))
+    layers = [{"name": "main", "pass": "main"}, {"name": "shadow", "pass": "shadow"}]
+    if has_glow:
+        layers.append({"name": "glow", "pass": "glow"})
+    if has_mask:
+        layers.append({"name": "mask", "pass": "mask"})
+    return layers
+
+
+# --------------------------------------------------------------------------------------------
+# Rendering
+# --------------------------------------------------------------------------------------------
+def direction_mode(cfg):
+    n = int(cfg["directions"])
+    if cfg["direction_mode"] != "auto":
+        return cfg["direction_mode"]
+    if n == 1:
+        return "single"
+    return "4way" if n in (2, 4) else "rotated"
+
+
+def layer_frames(scene, cfg, layer):
+    fr = layer.get("frames", cfg.get("frames"))
+    base = cfg.get("frames") or [scene.frame_start, scene.frame_end]
+    if fr == "still":
+        f = layer.get("still_frame", base[0])
+        return [f, f]
+    if fr is None:
+        return list(base)
+    return [int(fr[0]), int(fr[1])]
+
+
+def render_entity(cfg, out_dir, only=None, scene=None):
+    scene = scene or bpy.context.scene
+    cfg = merged_config(cfg)
+    rig = setup_rig(scene, cfg)
+    layers = cfg.get("layers") or default_layers()
+    if only:
+        layers = [l for l in layers if l["name"] in only]
+    out_dir = os.path.abspath(bpy.path.abspath(out_dir))
+    os.makedirs(out_dir, exist_ok=True)
+
+    n_dir = int(cfg["directions"])
+    mode = direction_mode(cfg)
+    pivot = bpy.data.objects.get(cfg["pivot"])
+    if n_dir > 1 and (pivot is None or not pivot.children):
+        raise RuntimeError(f"{n_dir} directions requested but '{cfg['pivot']}' has no children: "
+                           "parent the model to it so it can be rotated")
+    pivot_rot = pivot.rotation_euler.z if pivot else 0.0
+
+    emission = EmissionState()
+    lc_state = {lc.collection.name: (lc.exclude, lc.holdout, lc.indirect_only)
+                for lc in iter_layer_collections(bpy.context.view_layer.layer_collection)}
+    frame0 = scene.frame_current
+    loose = [o.name for o in scene.collection.objects if not o.name.startswith("FA_") and o.type != "EMPTY"]
+    if loose:
+        log(f"WARNING: objects directly in the Scene Collection are always rendered: {loose}")
+
+    manifest_path = os.path.join(out_dir, "manifest.json")
+    manifest = {}
+    if only and os.path.exists(manifest_path):
+        with open(manifest_path) as f:
+            manifest = json.load(f)
+    w_px, h_px = canvas_px(cfg)
+    manifest.update({
+        "version": 1,
+        "entity": cfg["name"],
+        "tiles": cfg["tiles"],
+        "px_per_tile": PX_PER_TILE,
+        "supersample": int(cfg["supersample"]),
+        "canvas_px": [w_px, h_px],
+        "center_px": [w_px / 2.0, h_px / 2.0],
+        "anchor": cfg["anchor"],
+        "directions": n_dir,
+        "direction_mode": mode,
+        "animation_speed": cfg["animation_speed"],
+        "blender": bpy.app.version_string,
+    })
+    entries = {l["name"]: l for l in manifest.get("layers", [])}
+
+    t0 = time.time()
+    try:
+        for layer in layers:
+            fs, fe = layer_frames(scene, cfg, layer)
+            count = fe - fs + 1
+            # a main layer with contact AO renders twice: clean body, then ground-only AO
+            subpasses = [(layer["pass"], layer["name"])]
+            if wants_contact_ao(cfg, layer):
+                subpasses.append(("ao", layer["name"] + "__ao"))
+            for p, subdir in subpasses:
+                configure_pass(scene, rig, cfg, layer, emission, p)
+                mask_swap = MaskSwap(list(scene.objects)) if p == "mask" else None
+                try:
+                    for k in range(n_dir):
+                        if pivot is not None:
+                            pivot.rotation_euler.z = pivot_rot - 2.0 * math.pi * k / n_dir
+                        depth = cfg["tiles"][1] if (mode != "4way" or k % 2 == 0) else cfg["tiles"][0]
+                        place_camera(rig["camera"], cfg, depth)
+                        for i, f in enumerate(range(fs, fe + 1)):
+                            scene.frame_set(f)
+                            scene.render.filepath = os.path.join(out_dir, subdir, str(k), f"{i:04d}.png")
+                            bpy.ops.render.render(write_still=True)
+                        log(f"{subdir:>14} [{p}] dir {k + 1}/{n_dir}: {count} frame(s) "
+                            f"({time.time() - t0:.0f}s elapsed)")
+                finally:
+                    if mask_swap:
+                        mask_swap.restore()
+            entries[layer["name"]] = {
+                "name": layer["name"],
+                "pass": layer["pass"],
+                "frames": [fs, fe],
+                "frame_count": count,
+                "path": layer["name"],
+                "ao_path": layer["name"] + "__ao" if len(subpasses) > 1 else None,
+                "collections": layer.get("collections"),
+                "holdout": layer.get("holdout"),
+                "flags": layer.get("flags", {}),
+            }
+    finally:
+        emission.restore()
+        for lc in iter_layer_collections(bpy.context.view_layer.layer_collection):
+            if lc.collection.name in lc_state:
+                lc.exclude, lc.holdout, lc.indirect_only = lc_state[lc.collection.name]
+        if pivot is not None:
+            pivot.rotation_euler.z = pivot_rot
+        place_camera(rig["camera"], cfg, cfg["tiles"][1])
+        rig["sun"].hide_render = False
+        rig["ground"].hide_render = False
+        rig["ground"].visible_camera = True
+        rig["ground"].is_shadow_catcher = True
+        rig["ground"].data.materials[0] = ground_material(cfg)
+        scene.world.node_tree.nodes["Background"].inputs["Strength"].default_value = cfg["world_strength"]
+        scene.render.film_transparent = True
+        scene.render.image_settings.color_mode = "RGBA"
+        scene.frame_set(frame0)
+
+    order = [l["name"] for l in (cfg.get("layers") or layers)]
+    manifest["layers"] = sorted(entries.values(), key=lambda e: order.index(e["name"]) if e["name"] in order else 99)
+    with open(manifest_path, "w") as f:
+        json.dump(manifest, f, indent=2)
+    log(f"done in {time.time() - t0:.0f}s -> {manifest_path}")
+    return manifest_path
+
+
+# --------------------------------------------------------------------------------------------
+# UI (add-on)
+# --------------------------------------------------------------------------------------------
+class FA_Props(bpy.types.PropertyGroup):
+    tiles_w: bpy.props.IntProperty(name="Width (tiles)", default=3, min=1, max=32)
+    tiles_d: bpy.props.IntProperty(name="Depth (tiles)", default=3, min=1, max=32)
+    supersample: bpy.props.IntProperty(name="Supersample", default=2, min=1, max=4)
+    anchor: bpy.props.EnumProperty(name="Anchor", items=[
+        ("footprint", "Building footprint", "South edge sits on the bottom of the tile square"),
+        ("center", "Centre", "Vehicles, turrets, units: sprite centred on the entity position")])
+    config_path: bpy.props.StringProperty(name="Config", subtype="FILE_PATH")
+    out_dir: bpy.props.StringProperty(name="Output", subtype="DIR_PATH", default="//renders/")
+
+
+def _ui_cfg(context):
+    p = context.scene.fa_props
+    cfg = {}
+    if p.config_path and os.path.exists(bpy.path.abspath(p.config_path)):
+        with open(bpy.path.abspath(p.config_path)) as f:
+            cfg = json.load(f)
+    else:
+        cfg = {"tiles": [p.tiles_w, p.tiles_d], "supersample": p.supersample, "anchor": p.anchor}
+    return cfg
+
+
+class FA_OT_setup(bpy.types.Operator):
+    bl_idname = "factorio.setup_rig"
+    bl_label = "Build / Update Rig"
+    bl_description = "Create the Factorio camera, sun, ground catcher and tile guides"
+
+    def execute(self, context):
+        setup_rig(context.scene, _ui_cfg(context))
+        return {"FINISHED"}
+
+
+class FA_OT_materials(bpy.types.Operator):
+    bl_idname = "factorio.materials"
+    bl_label = "Add Factorio Materials"
+
+    def execute(self, context):
+        create_material_library()
+        return {"FINISHED"}
+
+
+class FA_OT_render(bpy.types.Operator):
+    bl_idname = "factorio.render_layers"
+    bl_label = "Render All Layers"
+    bl_description = "Render every layer/direction/frame (blocks the UI until done)"
+
+    def execute(self, context):
+        render_entity(_ui_cfg(context), context.scene.fa_props.out_dir, scene=context.scene)
+        return {"FINISHED"}
+
+
+class FA_PT_panel(bpy.types.Panel):
+    bl_label = "Factorio Sprite Rig"
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
+    bl_category = "Factorio"
+
+    def draw(self, context):
+        p = context.scene.fa_props
+        col = self.layout.column(align=True)
+        col.prop(p, "tiles_w")
+        col.prop(p, "tiles_d")
+        col.prop(p, "supersample")
+        col.prop(p, "anchor")
+        self.layout.operator("factorio.setup_rig", icon="CAMERA_DATA")
+        self.layout.operator("factorio.materials", icon="MATERIAL")
+        self.layout.separator()
+        self.layout.prop(p, "config_path")
+        self.layout.prop(p, "out_dir")
+        self.layout.operator("factorio.render_layers", icon="RENDER_ANIMATION")
+
+
+CLASSES = (FA_Props, FA_OT_setup, FA_OT_materials, FA_OT_render, FA_PT_panel)
+
+
+def register():
+    for c in CLASSES:
+        bpy.utils.register_class(c)
+    bpy.types.Scene.fa_props = bpy.props.PointerProperty(type=FA_Props)
+
+
+def unregister():
+    del bpy.types.Scene.fa_props
+    for c in reversed(CLASSES):
+        bpy.utils.unregister_class(c)
+
+
+# --------------------------------------------------------------------------------------------
+# Command line
+# --------------------------------------------------------------------------------------------
+def _cli(argv):
+    import argparse
+    ap = argparse.ArgumentParser(prog="factorio_rig.py", description="Factorio sprite rig")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for name in ("setup", "render", "materials"):
+        s = sub.add_parser(name)
+        s.add_argument("--config", help="entity JSON config (see examples/)")
+        s.add_argument("--tiles", nargs=2, type=int)
+        s.add_argument("--canvas", nargs=2, type=float)
+        s.add_argument("--supersample", type=int)
+        s.add_argument("--samples", type=int)
+        s.add_argument("--anchor", choices=["footprint", "center"])
+        s.add_argument("--device", choices=["auto", "cpu"])
+        s.add_argument("--save", action="store_true", help="save the .blend afterwards")
+        if name == "render":
+            s.add_argument("--out", required=True, help="output folder for frames + manifest.json")
+            s.add_argument("--only", help="comma-separated layer names to (re)render")
+            s.add_argument("--frames", nargs=2, type=int, help="override frame range (testing)")
+            s.add_argument("--quick", action="store_true", help="draft quality: 16 samples, no supersample")
+    a = ap.parse_args(argv)
+
+    cfg = {}
+    if a.config:
+        with open(a.config) as f:
+            cfg = json.load(f)
+    for key in ("tiles", "canvas", "supersample", "samples", "anchor", "device"):
+        v = getattr(a, key, None)
+        if v is not None:
+            cfg[key] = v
+    if a.cmd == "render":
+        if a.frames:
+            cfg["frames"] = a.frames
+        if a.quick:
+            cfg["samples"], cfg["supersample"] = 16, 1
+
+    if a.cmd == "materials":
+        create_material_library()
+    elif a.cmd == "setup":
+        setup_rig(bpy.context.scene, cfg)
+    elif a.cmd == "render":
+        render_entity(cfg, a.out, only=a.only.split(",") if a.only else None)
+    if a.save:
+        bpy.ops.wm.save_mainfile()
+        log("saved", bpy.data.filepath)
+
+
+if __name__ == "__main__":
+    if "--" in sys.argv:
+        _cli(sys.argv[sys.argv.index("--") + 1:])
+    else:
+        register()
