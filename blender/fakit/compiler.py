@@ -23,13 +23,14 @@ import math
 import bpy
 from mathutils import Euler, Matrix, Vector
 
-from . import geo, parts
+from . import geo, layout, parts
+# bounds and canvas fitting are shared with the Blender add-on (blender/addon)
+from .layout import SIN45, world_bounds  # noqa: F401 (world_bounds is part of this module's API)
+from .layout import aabb as _aabb
+from .layout import box_corners as _box_corners
 
 FACES = ("top", "south", "north", "east", "west")
 FACE_ROT = {"south": 0.0, "north": math.pi, "east": math.pi / 2, "west": -math.pi / 2}
-SIN45 = math.sqrt(0.5)
-SHADOW_COT = 1.0 / math.tan(math.radians(50.0))      # sun elevation 50 deg -> shadow length / height
-CANVAS_MARGIN = 0.4                                     # tiles around the projected bounds
 
 
 class SpecError(ValueError):
@@ -39,15 +40,6 @@ class SpecError(ValueError):
 # ---------------------------------------------------------------------------------------------
 # Small helpers
 # ---------------------------------------------------------------------------------------------
-def _box_corners(lo, hi):
-    return [Vector((x, y, z)) for x in (lo[0], hi[0]) for y in (lo[1], hi[1]) for z in (lo[2], hi[2])]
-
-
-def _aabb(points):
-    xs, ys, zs = zip(*[(p.x, p.y, p.z) for p in points])
-    return Vector((min(xs), min(ys), min(zs))), Vector((max(xs), max(ys), max(zs)))
-
-
 def _descendants(obj):
     out = [obj]
     for c in obj.children:
@@ -59,27 +51,6 @@ def _move_to(obj, coll):
     for c in list(obj.users_collection):
         c.objects.unlink(obj)
     coll.objects.link(obj)
-
-
-def world_bounds(objs, depsgraph=None):
-    """AABB of evaluated mesh/curve geometry of objs (modifiers applied)."""
-    depsgraph = depsgraph or bpy.context.evaluated_depsgraph_get()
-    pts = []
-    for o in objs:
-        if o.type not in {"MESH", "CURVE"}:
-            continue
-        ev = o.evaluated_get(depsgraph)
-        mw = ev.matrix_world
-        if o.type == "CURVE":
-            # an evaluated curve's bound_box is padded by 1 m on every side: measure its mesh
-            me = ev.to_mesh()
-            if me is not None and len(me.vertices):
-                vs = [mw @ v.co for v in me.vertices]
-                pts += list(_aabb(vs))
-            ev.to_mesh_clear()
-            continue
-        pts += [mw @ Vector(c) for c in ev.bound_box]
-    return _aabb(pts) if pts else None
 
 
 # ---------------------------------------------------------------------------------------------
@@ -436,101 +407,27 @@ class Compiler:
         return lamps, has_mask
 
     # -- canvas & config -----------------------------------------------------------------------
-    def projected_bounds(self, boxes, rotated=False):
-        """Screen-space bounds (tiles) of the model and its shadow, relative to the camera target.
-        rotated: the model spins about z (64-direction renders), so sweep the corners around."""
-        D = self.tiles[1]
-        ty = 0.0 if self.kind != "building" else (math.sqrt(2.0) - 1.0) / 2.0 * D
-        xs, ys = [], []
-        corners = [c for lo, hi in boxes.values() for c in _box_corners(lo, hi)]
-        if rotated:
-            corners = [Matrix.Rotation(2 * math.pi * k / 16, 3, "Z") @ c for c in corners for k in range(16)]
-        for c in corners:
-            xs.append(c.x)
-            ys.append((c.y - ty) * SIN45 + c.z * SIN45)
-            xs.append(c.x + c.z * SHADOW_COT)                       # shadow on the ground, east
-            ys.append((c.y + c.z * SHADOW_COT * 0.05 - ty) * SIN45)
-        return min(xs), max(xs), min(ys), max(ys)
-
-    def canvas(self, boxes, rotated=False):
-        x0, x1, y0, y1 = self.projected_bounds(boxes, rotated)
-        hw = max(-x0, x1) + CANVAS_MARGIN
-        hh = max(-y0, y1) + CANVAS_MARGIN
-        return [math.ceil(hw * 2), math.ceil(hh * 2)], {"x": [round(x0, 2), round(x1, 2)],
-                                                        "y": [round(y0, 2), round(y1, 2)]}
-
     def render_configs(self, boxes, lamps, has_mask):
-        """{suffix: config}. Buildings and vehicles have one; turrets add a '-pedestal'."""
+        """{suffix: config}. Buildings and vehicles have one; turrets add a '-pedestal'.
+        The layer plan and canvas fitting live in fakit.layout (shared with the add-on)."""
+        head = [k for k in boxes if not self.parts[k]["base"]]
+        base = [k for k in boxes if self.parts[k]["base"]]
+        if self.kind == "turret" and not base:
+            raise SpecError("a turret needs at least one part with base: true (the pedestal)")
         if self.kind == "building":
-            canvas, bounds = self.canvas(boxes)
-            return {"": self.render_config(canvas, lamps, has_mask)}, bounds
-        n_dir = int(self.spec.get("directions", 64))
-        head = {k: v for k, v in boxes.items() if not self.parts[k]["base"]}
-        canvas, bounds = self.canvas(head, rotated=True)
-        cols = ["Static", "Moving"] if self.motions else ["Static"]
-        layers = [{"name": "main", "pass": "main", "collections": cols}]
-        if self.kind == "turret":
-            layers[0]["holdout"] = ["Base"]
-        layers.append({"name": "shadow", "pass": "shadow", "collections": cols, "frames": "still"})
-        head_mats = self.materials_of([k for k in head])
-        if any(m.startswith("FA_Lamp") for m in head_mats):
-            layers.append({"name": "glow", "pass": "glow", "collections": cols, "frames": "still"})
-        if "FA_Mask" in head_mats:
-            layers.append({"name": "mask", "pass": "mask", "collections": cols, "frames": "still"})
-        cfg = self.base_config(canvas, layers)
-        cfg.update({"directions": n_dir, "direction_mode": "rotated"})
-        out = {"": cfg}
-        if self.kind == "turret":
-            base = {k: v for k, v in boxes.items() if self.parts[k]["base"]}
-            if not base:
-                raise SpecError("a turret needs at least one part with base: true (the pedestal)")
-            bcanvas, _ = self.canvas(base)
-            bmats = self.materials_of(list(base))
-            blayers = [{"name": "base", "pass": "main", "collections": ["Base"], "frames": "still"},
-                       {"name": "shadow", "pass": "shadow", "collections": ["Base"], "frames": "still"}]
-            if "FA_Mask" in bmats:
-                blayers.append({"name": "mask", "pass": "mask", "collections": ["Base"], "frames": "still"})
-            bcfg = self.base_config(bcanvas, blayers)
-            bcfg.update({"name": self.name + "-pedestal", "directions": 1, "frames": [1, 1]})
-            out["-pedestal"] = bcfg
-        return out, bounds
+            glow, mask = bool(lamps), has_mask
+        else:
+            head_mats = self.materials_of(head)
+            glow, mask = any(m.startswith("FA_Lamp") for m in head_mats), "FA_Mask" in head_mats
+        return layout.render_configs(
+            self.name, self.kind, self.tiles, [boxes[k] for k in head], [boxes[k] for k in base],
+            animated=bool(self.motions), frames=[1, self.loop], glow=glow, mask=mask,
+            base_mask="FA_Mask" in self.materials_of(base), directions=self.spec.get("directions"),
+            animation_speed=float(self.spec.get("animation_speed", 0.5)), overrides=self.spec.get("render"))
 
     def materials_of(self, pids):
         return {s.material.name for pid in pids for o in self.parts[pid]["objects"]
                 if o.type in {"MESH", "CURVE"} for s in o.material_slots if s.material}
-
-    def base_config(self, canvas, layers):
-        cfg = {
-            "name": self.name,
-            "tiles": self.tiles,
-            "canvas": canvas,
-            "supersample": 2,
-            "samples": 96,
-            "anchor": "footprint" if self.kind == "building" else "center",
-            "frames": [1, self.loop],
-            "animation_speed": float(self.spec.get("animation_speed", 0.5)),
-            "layers": layers,
-        }
-        for k, v in (self.spec.get("render") or {}).items():
-            cfg[k] = v
-        return cfg
-
-    def render_config(self, canvas, lamps, has_mask):
-        """Building layers: still base, animated moving parts, shadow, glow, mask."""
-        has_anim = bool(self.motions)
-        layers = [{"name": "base", "pass": "main", "collections": ["Static"], "frames": "still"}]
-        if has_anim:
-            layers.append({"name": "anim", "pass": "main", "collections": ["Moving"], "holdout": ["Static"]})
-        layers.append({"name": "shadow", "pass": "shadow", "collections": ["Static", "Moving"], "frames": "still"})
-        if lamps:
-            layers.append({"name": "glow", "pass": "glow", "collections": ["Static", "Moving"], "frames": "still",
-                           "flags": {"working_visualisation": True, "fadeout": True}})
-        if has_mask:
-            layers.append({"name": "mask", "pass": "mask", "collections": ["Static"],
-                           "holdout": ["Moving"] if has_anim else [], "frames": "still"})
-        cfg = self.base_config(canvas, layers)
-        cfg["directions"] = int(self.spec.get("directions", 1))
-        return cfg
 
     # -- main ----------------------------------------------------------------------------------
     def run(self, fr):

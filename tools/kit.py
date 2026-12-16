@@ -11,6 +11,10 @@ Everything generated goes into SPEC_DIR/build/ (ignored by git) except the packe
 go into the mod, and the preview GIF, which goes into SPEC_DIR/preview/.
 The spec format is documented in docs/SPEC.md. Blender is found through --blender, the
 BLENDER_EXE environment variable, PATH, or the usual install folders.
+
+A model made by hand with the Blender add-on (blender/addon) has no parts: its NAME.json entity
+file says `handmade: true`, and the add-on writes build/ like `build` does. pack, mod, render
+(re-renders build/NAME.blend, the snapshot the add-on saved) and look take it in place of a spec.
 """
 import argparse
 import glob
@@ -39,14 +43,20 @@ def load_spec(path):
         spec = yaml.load(text, Loader=_spec_loader(yaml))
     else:
         spec = json.loads(text)
-    if not isinstance(spec, dict) or "parts" not in spec:
-        sys.exit(f"{path}: a spec is a mapping with at least name, tiles and parts")
+    if not isinstance(spec, dict) or ("parts" not in spec and not spec.get("handmade")):
+        sys.exit(f"{path}: a spec is a mapping with at least name, tiles and parts "
+                 "(or the entity file of a hand-made model, which has handmade: true)")
     spec.setdefault("name", path.stem.replace("_", "-"))
     for part in spec.get("parts", []):                 # mesh files are relative to the spec
         if isinstance(part, dict) and part.get("file"):
             f = Path(part["file"])
             part["file"] = str(f if f.is_absolute() else (path.resolve().parent / f).resolve())
     return spec
+
+
+def is_handmade(spec):
+    """An entity file written by the Blender add-on: no parts, the model is a .blend."""
+    return bool(spec.get("handmade")) and "parts" not in spec
 
 
 def _spec_loader(yaml):
@@ -297,7 +307,7 @@ def cmd_mod(a, spec, P):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("command", choices=["build", "look", "render", "pack", "mod", "all"])
-    ap.add_argument("spec")
+    ap.add_argument("spec", help="SPEC.yaml, or the NAME.json the Blender add-on writes for a hand-made model")
     ap.add_argument("--blockout", action="store_true", help="grey clay materials, no bevels (stage 1)")
     ap.add_argument("--quick", action="store_true", help="draft render quality")
     ap.add_argument("--only", help="comma-separated layers to render")
@@ -312,7 +322,13 @@ def main(argv=None):
     P = Paths(a.spec, spec)
     sys.path.insert(0, str(ROOT / "tools"))
     c = a.command
-    if c in ("build", "look", "render", "all") and not (a.no_build and P.blend.exists()):
+    if is_handmade(spec):
+        if c == "build":
+            sys.exit(f"{a.spec}: a hand-made model has nothing to build; render it from Blender's Factorio "
+                     "panel, then pack it")
+        if c in ("look", "render", "all") and not P.blend.exists():
+            sys.exit(f"{P.blend} is missing: render once from Blender's Factorio panel, which saves it")
+    elif c in ("build", "look", "render", "all") and not (a.no_build and P.blend.exists()):
         cmd_build(a, spec, P)
     if c == "look":
         cmd_look(a, spec, P)

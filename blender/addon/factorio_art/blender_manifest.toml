@@ -1,0 +1,19 @@
+schema_version = "1.0.0"
+
+id = "factorio_art"
+version = "1.0.0"
+name = "Factorio Art"
+tagline = "Render hand-made models as Factorio sprites in the vanilla style"
+maintainer = "factorio-art-style"
+type = "add-on"
+website = "https://github.com/filipemeneses/factorio-art-style"
+tags = ["Render", "Material"]
+
+blender_version_min = "4.2.0"
+
+# Blender requires a license here; GPL is what add-ons that use bpy are distributed under.
+license = ["SPDX:GPL-3.0-or-later"]
+
+[permissions]
+files = "Writes render frames, render configs and a copy of the scene to the output folder"
+clipboard = "Copies the command that packs a render"
