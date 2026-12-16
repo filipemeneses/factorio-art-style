@@ -1,9 +1,34 @@
 {
   "entity": "fa-ore-hauler",
   "kind": "vehicle",
+  "tiles": [
+    2,
+    2
+  ],
   "peers": [
     "car",
-    "tank"
+    "tank",
+    "locomotive",
+    "cargo-wagon",
+    "fluid-wagon",
+    "artillery-wagon"
+  ],
+  "closest": [
+    "car",
+    "tank",
+    "locomotive"
+  ],
+  "source": "Frame 0, direction 0 (car)",
+  "game_version": "2.1.25",
+  "reference": "local",
+  "spec_tiles": [
+    2,
+    3
+  ],
+  "metrics_version": 2,
+  "band_profile": "vehicle-v1",
+  "enabled": [
+    "base"
   ],
   "metrics": {
     "value_mean": 0.2690950334072113,
@@ -13,7 +38,7 @@
     "chroma": 5.065292134476175,
     "warmth": 0.025649620220065117,
     "detail": 0.16376344859600067,
-    "shape_contrast": 0.18558883666992188,
+    "shape_contrast": 0.1873193383216858,
     "mid_detail": 0.07215327024459839,
     "fine_coarse": 1.0259017944335938,
     "colour_grain": 3.2427690029144287,
@@ -24,92 +49,166 @@
     "outline_straight_pct": 56.35964912280702,
     "pixels": 13160
   },
+  "rule_measures": {
+    "light": 0.6472043328815037,
+    "light_halves": 0.05887901782989502,
+    "light_shading": 0.3325052261352539,
+    "light_runs": 0.10317185521125793,
+    "size": 0.84375,
+    "footprint": -0.21875,
+    "shadow_dx": 0.3711458766582023,
+    "shadow_right": 0.859375,
+    "shadow_value": 0.0,
+    "shadow_alpha": 1.0
+  },
+  "rules": {
+    "light": {
+      "value": "+0.65",
+      "ok": true,
+      "target": "west-light index > 0"
+    },
+    "shadow_layer": {
+      "value": "yes",
+      "ok": true,
+      "target": "visible separate layer"
+    },
+    "shadow_east": {
+      "value": "+0.37 / +0.86 tiles",
+      "ok": true,
+      "target": "centre and right edge both >= +0.10 tiles"
+    },
+    "shadow_black": {
+      "value": "max 0.000",
+      "ok": true,
+      "target": "max RGB <= 3/255"
+    },
+    "shadow_solid": {
+      "value": "p90 1.00",
+      "ok": true,
+      "target": "alpha p90 >= 0.95"
+    },
+    "size": {
+      "value": "0.84 x",
+      "ok": true,
+      "target": "0.75 to 1.35 x width"
+    },
+    "footprint": {
+      "value": "-0.22 tiles",
+      "ok": true,
+      "target": "-0.80 to +0.45 tiles"
+    }
+  },
   "bands": {
     "mean brightness": [
-      0.24910754084587097,
-      0.3256037819385529,
+      0.2543904074171546,
+      0.38404552259650204,
       true
     ],
     "bright end (p95)": [
-      0.7168627595901489,
-      0.840000011920929,
+      0.6720859096987324,
+      0.8147441079830399,
       true
     ],
     "highlights (p99)": [
-      0.9364705896377563,
-      1.0164705896377564,
+      0.7590139535199809,
+      1.0,
       true
     ],
     "% pixels above 0.85": [
-      1.589501206757844,
-      4.7824721667142445,
-      true
+      0.0,
+      4.1068485487665045,
+      false
     ],
     "colour (chroma C*)": [
-      3.6213187664840003,
-      5.175733292655429,
+      2.2457361937246034,
+      5.7210423435800255,
       true
     ],
     "warmth (R-B)": [
-      0.006426536738872529,
-      0.06795822337269783,
+      0.007601657038969171,
+      0.05075125853117071,
       true
     ],
     "fine detail": [
-      0.11423745334148407,
-      0.21655171036720275,
+      0.08716855978550427,
+      0.21659344399390706,
       true
     ],
     "shape contrast @16px/tile": [
-      0.1821627575159073,
-      0.22725254714488982,
+      0.15490087086104032,
+      0.23567241185632765,
       true
     ],
     "mid detail (2-4 px)": [
-      0.06270176982879638,
-      0.08102635228633881,
+      0.04710019299493974,
+      0.10000703801553905,
       true
     ],
     "fine / coarse detail": [
-      0.5844612956047058,
-      0.9376058936119079,
-      false
+      0.4724712635164706,
+      1.2315303419942412,
+      true
     ],
     "colour grain": [
-      2.834644079208374,
-      4.2396674156188965,
+      1.3357769262357673,
+      4.29961573962727,
       true
     ],
     "% hard 1-px edges": [
-      5.7940312005426176,
-      15.006783389861582,
+      2.697462484734,
+      15.667898021184294,
       true
     ],
     "% strong colour (accents)": [
-      0.6882673942701227,
-      3.291230518725285,
+      0.0,
+      4.126179895573519,
       true
     ],
     "% cool colour": [
-      -0.1858571760874621,
-      4.4021145975443385,
+      0.0,
+      6.09997574788609,
       true
     ],
     "% straight lines": [
-      15.80559085133418,
-      27.594352881052767,
-      false
+      11.822898535523333,
+      53.95523467428945,
+      true
     ],
     "% straight outline": [
-      27.79785809906292,
-      52.3138548539114,
-      false
+      11.091357761105026,
+      82.26063789830289,
+      true
     ]
   },
-  "palette_distance": 2.7816799895696622,
+  "palette_distance": 2.4402279832041804,
+  "palette_band": [
+    0.0,
+    3.93667710189022,
+    2.472493542820205
+  ],
   "palette_ok": true,
-  "in_band": 14,
+  "off": [
+    "bright_pct"
+  ],
+  "in_band": 16,
   "of": 17,
+  "rules_failed": [],
+  "rules_untested": [],
+  "calibration": {
+    "counts": {
+      "car": 0,
+      "tank": 0,
+      "locomotive": 0,
+      "cargo-wagon": 4,
+      "fluid-wagon": 0,
+      "artillery-wagon": 0
+    },
+    "none": 0.8333333333333334,
+    "le1": 0.8333333333333334,
+    "le2": 0.8333333333333334,
+    "p90": 4,
+    "max": 4
+  },
   "loops_close": true,
   "errors": 0
 }

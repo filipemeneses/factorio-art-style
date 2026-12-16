@@ -379,12 +379,45 @@ taken after the entities are removed, so the ground texture doesn't skew the num
 
 ## Score and iterate
 
-`tools/score.py` turns "does it look like Factorio?" into numbers. It composites the packed sprites
-the game will draw and measures them against vanilla peers read from your install:
+Run `tools/score.py` from the repo root. The default audit is local.
 
 ```powershell
-.venv\Scripts\python tools/score.py examples/stamp-mill/stamp_mill.yaml --mod mods/fa-stamp-mill --critique
+.venv\Scripts\python tools/score.py --image sprite.png --kind building --tiles 3x3 --shadow shadow.png
+.venv\Scripts\python tools/score.py --mod mods/fa-demo-machine --entity fa-demo-machine
+.venv\Scripts\python tools/score.py examples/stamp-mill/stamp_mill.yaml --mod mods/fa-stamp-mill
+.venv\Scripts\python tools/score.py --entity assembling-machine-2
+.venv\Scripts\python tools/score.py --enable space-age --entity foundry
 ```
+
+* **PNG** — Supply a single transparent frame at 64 px/tile. Leave out the shadow, glow and tint.
+  Give `--shadow` a separate RGBA image on the same canvas. Without a shadow or `--tiles`, the
+  corresponding checks show `n/a`. A PNG has no entity origin, so placement remains untested.
+  The default kind is building. Use `--kind turret` or `--kind vehicle` as appropriate.
+  Default peers come from [peers.json](peers.json), which contains measurements only.
+  Use `--factorio PATH`, `--enable` or a peer outside that file to use a local game instead.
+* **Game or mod** — Set `FACTORIO_EXE` or pass `--factorio PATH` if discovery fails.
+  Repeat `--mod` for dependency folders or zip files. Use trusted mods, since the game runs their
+  data-stage Lua. The tool runs `factorio --dump-data` in a throwaway profile and caches the dump
+  and measurements under `.cache/gamedata/`. Vanilla peers always come from a separate profile
+  without user mods. When scoring a vanilla entity the tool excludes it from its own reference.
+* **Kit** — The spec identifies the packed entity. If you omit `--mod`, it looks in `mods/NAME`.
+  Build first. Existing kit build reports supply loop and structural checks. With a spec and
+  `--image`, the spec instead supplies kind, tiles and brief for the supplied frame.
+
+Inspect `NAME-scored.png` first. The loader composites common sprite layouts at frame 0,
+north or the first variation by default, applying sprite shifts and scales and separating shadow layers.
+It omits runtime tint, light and glow. Special draw order, dynamic offsets, procedural parts,
+static tints and working effects can differ from the game. For unusual layouts, supply a
+composited PNG. Keep using the in-game check for motion, placement and runtime effects.
+
+Open `scorecard.md` and `where.png` in `SPEC_DIR/score` for a spec or `score/NAME` otherwise.
+Use `--out DIR` to save a separate run. `scorecard.json` includes measurements, reference version,
+peers, bands, rule states, failed and untested checks, and per-peer calibration counts.
+Start with the [seven style checks](STYLE_GUIDE.md#automated-checks), then review the metrics.
+Red and green overlays separate straight interior edges from the silhouette. Magenta shows
+hard steps, yellow highlights, orange warm accents and cyan cool colours. Purple locates
+large fine-scale changes in lightness. Real edges can also light up there. The last panel
+enlarges the 16 px/tile version so you can judge the large shapes.
 
 | Metric | What it catches |
 |---|---|
@@ -396,7 +429,7 @@ the game will draw and measures them against vanilla peers read from your instal
 | fine / coarse detail (1 px over 8 px) | pixel noise or sharpening instead of structure |
 | colour grain (local spread of a*, b*) | surfaces that vary only in brightness, one hue each |
 | hard 1 px edges | outlines and over-sharpening |
-| % strong colour (C* ≥ 25) | no accents: brass, copper, orange rust, red paint |
+| % strong warm colour (C* ≥ 25, excluding cool hues) | missing brass, copper, orange rust or red paint |
 | % cool colour (olive to blue) | one warm hue, no second colour family |
 | % straight lines, % straight outline | a CAD look: boxes, seams and slabs aligned to the grid |
 | palette distance (CIELAB) | colours vanilla doesn't use |
@@ -406,20 +439,198 @@ Mid detail to hard edges are the "pixel feel" metrics
 light and palette but still looks different up close. The straight-line metrics measure form
 ([STYLE_GUIDE.md](STYLE_GUIDE.md#form-measured)).
 
-Each metric passes when it is inside the peers' range plus a tolerance. Default peers:
-assembling machine 2, chemical plant, centrifuge, oil refinery and steam engine for buildings;
-gun turret and laser turret (base plus head) for turrets; car and tank for vehicles. The scorecard
-(`examples/NAME/score/scorecard.md`) also lists the kit's structure checks. The levers for each
-metric are in the skill
-([SKILL.md](../.claude/skills/factorio-art/SKILL.md#levers-metric-off--what-to-change-in-the-spec)).
+### Reading the bands
 
-* `--critique` sends **only your sprite** to a Gemini vision model (free tier is enough) and asks
+Buildings and turrets share 26 reference entities. Vehicles use six, including four rail
+vehicles. List the groups with `tools/gamedata.py --list building`, `--list turret` or
+`--list vehicle`. Repeat `--peer NAME` to replace the comparison group with selected vanilla
+entities. Small groups make the bands narrower. One peer gives 16 metrics, two add palette
+distance, and at least three allow a leave-one-out comparison.
+
+The standard band (`range-v1`) spans the peer minimum to maximum plus half the robust
+spread on either side. The spread is the interquartile range divided by 1.349 across the
+reference pool. A held-out entity contributes neither to the range nor to this spread.
+The palette score averages the distance from each of the subject's eight Lab clusters to
+its nearest peer cluster, weighted by subject pixel share. The upper limit is the largest
+peer-to-other-peers distance plus half the robust spread of those distances. Closest peers
+use the root mean square of the 16 metric differences scaled by the pool spread.
+
+#### Why vehicle bands differ
+
+Holding out a vehicle leaves just five observations to estimate the extremes of 17 metrics.
+The car is one of only two road vehicles. Without it the old upper limit for hard edges
+fell to 11.72%, below its 14.00%. The fluid wagon's p99 of 0.796 and its 0.41% share of
+bright pixels describe the same dim highlights. Both were flagged, along with p95.
+Meanwhile, the broad colour range of buildings allowed a heavily desaturated tank to pass.
+
+Default vehicle audits use `vehicle-v1` with at least five training vehicles. Explicit
+`--peer` lists, buildings and turrets keep `range-v1`. The JSON records `band_profile`.
+Both use identical measurements, peer medians, rule checks and nearest-peer rankings.
+When the subject is itself one of the six vehicles, its bands use the other five.
+Its comparison summary uses the same six leave-one-out tests as the calibration report.
+Dropping two vehicles at once left only four training examples and lost some previously
+detected edits in stress testing, so smaller groups retain the original method.
+
+* **Shape and detail.** At the same pixel scale, the larger pool helps estimate the spread of
+  straight edges, outline and shape contrast. Take the log of positive values and transform
+  the median ± two robust spreads back to the original units. Expand the vehicle range to
+  include this interval, stopping at the standard bounds of the entire pool. For fine and
+  mid detail, fine/coarse ratio and hard edges, expand only the upper end to preserve blur
+  detection. This is an empirical tolerance, not a confidence interval.
+* **Highlights.** For p95 and p99 measure the pooled spread of `log(max(1 − value, 1/255))`.
+  Multiply the gap between white and the lowest vehicle percentile by the exponential of
+  half that spread. Allow this dimmer lower bound up to the standard pooled limit.
+  If p99 can fall below 0.85, allow zero pixels above 0.85. The upper brightness bounds
+  and both mean brightness bounds stay fixed.
+* **Colour.** Cap the standard margin for chroma, warmth, colour grain and both colour
+  shares at two sample standard deviations of the training vehicles. For palette distance,
+  use one robust spread above the worst peer distance because removing one of six palettes
+  can remove the closest colour match.
+
+The [calibration report](CALIBRATION.md) holds out each peer in turn. All 32 pass the seven
+checks. The number of vehicles within every band rose from 1/6 to 5/6, while stationary
+results stayed at 20/26. The cargo wagon still stands out for mean brightness, fine/coarse
+detail and both straightness measurements. At 51% straight lines it exceeds the revised
+34.6% upper bound by a wide margin. Review such differences visually before changing the art.
+
+Detection means an edit caused at least one **new** failure on that same sprite. The vehicle
+result rose from 70/72 to 72/72 on the original edits and from 35/48 to 37/48 on milder
+edits. Neither suite lost a previously detected case. The sample informed the band design,
+so these numbers cannot predict performance on unseen vehicles. See the
+[skill](../.claude/skills/factorio-art/SKILL.md) for changes to try.
+
+The first command regenerates the report and standalone reference. The second runs the
+vehicle comparison alone. Both use the local game. With `--check`, the command fails if
+clean vehicle counts and total false alarms do not both improve or if any previously
+detected vehicle edit loses its last new flag. The third command runs offline tests.
+Bump `METRICS_VERSION` in
+`tools/score.py` when changing the measurement or compositing code.
+
+```powershell
+.venv\Scripts\python tools/calibrate.py --check --out docs/CALIBRATION.md --export docs/peers.json
+.venv\Scripts\python tools/calibrate.py --vehicles-only --check
+.venv\Scripts\python -m unittest discover -s tests
+```
+
+### Score a vehicle at a specific heading
+
+```powershell
+.venv\Scripts\python tools/score.py --entity car --heading NE --out .cache/car-ne
+.venv\Scripts\python tools/score.py --image frame.png --kind vehicle --heading SW
+```
+
+Use one of N (default), NE, E, SE, S, SW, W or NW. For game entities and packed mods,
+the loader selects the exact sheet slot for the body and shadow. For PNGs, specify the
+heading already shown in the image. The scorer never rotates the pixels. Non-north
+audits omit the north footprint checks and north leave-one-out summary. Use separate
+output folders to keep multiple views. Compare like headings.
+
+Default diagonal vehicle audits use `vehicle-direction-v2`. Long pixel runs along a
+silhouette can disappear in projection. For each peer we average outline straightness
+1/64 turn either side of the requested diagonal. The minimum peer average can lower the
+north floor. The upper limit stays fixed. Half-turn sheets reuse the opposite pair.
+The peer median in that row uses the same averages.
+
+For interior straightness the scorer uses the same interpolation only when two adjacent
+interior pixels differ in brightness by **more than 204/255**. It checks horizontal and
+vertical neighbours after eroding the half-opacity mask twice. Brightness is the maximum
+RGB channel. Reducing global contrast to 80% limits the change to 204 levels. Mild blur
+also suppresses abrupt steps. On the 40 off-compass training views, 28 clean views and
+none of their 80 mild blur or contrast edits cleared this threshold. A single sharp edge
+can still survive a local edit elsewhere. Low-contrast clean art retains the north floor.
+See `interior_calibration` in the JSON for the measured step and whether the adjustment
+applied. Cardinal headings keep `vehicle-v1` and explicit peers keep `range-v1`.
+
+The [outline adjustment](DIRECTION_VALIDATION.md) reduced clean flags from 109 to 99.
+The [interior regression report](INTERIOR_VALIDATION.md) compares v2 against that baseline.
+Interior misses fell from 19 to 9 on 20 diagonals. Across 34 held-out reference views,
+total flags fell to 89 and full passes rose from 2 to 4. No previously detected edit was
+lost across 66 frames and 1,320 edits. The regression tests rejected earlier candidates
+that missed mild edits. These results measure regression coverage on known cases.
+Sensitivity to silhouette redesigns remains untested.
+
+The [direction reference](vehicle-directions.json) contains 40 unique off-compass frames
+from the six vehicle sheets. The exporter reads only those slots. Regression checks reject
+reused artwork by hash and exclude the tested design from both references in each holdout.
+Use the first command to rebuild the reference from the matching base game. The second runs
+the base regression without fitting. Add the three optional inputs below for full coverage.
+
+```powershell
+.venv\Scripts\python tools/calibrate_directions.py --out docs/vehicle-directions.json
+.venv\Scripts\python tools/validate_vehicles.py --directional --check --out .cache/directions.md
+```
+
+Use `--outline-only` in place of `--directional` to compare the original outline adjustment
+with the north baseline.
+
+### Validate additional vehicle views
+
+[Vehicle validation](VEHICLE_VALIDATION.md) compares `range-v1` and `vehicle-v1` on frames outside the calibration
+set. **Use north-facing frames for comparable scores.** The improvement from 1/6 to 5/6 clean
+north frames did not carry over to new headings. With each design held out, only 2/34 other
+views passed all 17 metrics under either profile. Individual misses fell from 128 to 109.
+With all six north frames in the reference, the new profile passed 5/34 views.
+
+* **Direction matters.** The straight-line metric counts long horizontal and vertical runs.
+  It read low on 19/20 diagonal views. Even removing both straightness checks for diagnosis
+  would clear only three diagonal views. Brightness and detail also vary with heading.
+* **Detection depends on the view.** Holding out the design, the new bands gained 14 edit
+  detections and lost nine across the two suites. The east-facing car and tank lost the
+  16-colour posterization flag. Both edited views had shape contrast around 0.166, below
+  the old floor of about 0.167 but above the new floor of about 0.155.
+* **Unseen designs remain uncertain.** Across eight hovercraft headings and eight space
+  capsule launch phases, edit detections fell from 276/320 to 268/320. All eight changes were losses.
+  For example, blurring the northwest hovercraft reduced straight lines from 18% to 12%.
+  The old floor was 15.5% and the new floor 11.8%. The unedited image already failed
+  several detail checks, so those could not trigger a new detection. A lost detection
+  means no additional metric failed. The edited sprite can still have many flags.
+
+These are repeated views of a few designs, and the edits are the same ones used in development.
+Keep these frames separate from any future tuning set. Compare a vehicle with peers at the same
+heading before treating a flagged metric as an art defect.
+
+Use the following command to run the base-game portion. It requires the version recorded in
+`docs/peers.json`. No Blender, Gemini or network access is needed.
+
+```powershell
+.venv\Scripts\python tools/validate_vehicles.py --out .cache/vehicle-validation.md
+```
+
+To include all the designs in the report, supply the two local graphics archives and packed
+hauler. The script reads the legacy mods' main sheets at their specified scale without executing
+their Lua. The hauler uses the game's data dump. The report contains numbers only.
+
+```powershell
+$mods = Join-Path $env:APPDATA 'Factorio\mods'
+.venv\Scripts\python tools/validate_vehicles.py --out docs/VEHICLE_VALIDATION.md `
+  --hovercraft "$mods\Hovercrafts_1.2.2.zip" `
+  --capsule "$mods\space-exploration-graphics_0.6.15.zip" `
+  --hauler mods/fa-ore-hauler
+```
+
+The default is three measurement workers. Use `--jobs 1` on a memory-constrained machine.
+The script caches measurements under `.cache/vehicle-validation/`. It checks the six north
+frames against the frozen reference and rejects repeated images. Direction indices refer
+to the original sheets. Runtime motion and procedural parts are outside this test.
+The two mod designs and the vanilla torso and pod are separate transfer tests. Their
+unedited views have no ground-truth pass label for road and rail vehicles.
+
+### Optional external reviews
+
+* `--critique` sends **your sprite and brief** to a Gemini vision model and asks
   for a style score out of 10, the main differences and concrete fixes.
 * `--blind-ingame examples/NAME/ingame` crops your entity and the vanilla peer from the same
   in-game screenshot and asks, sides shuffled, which one is from the base game. About 50 % means
   indistinguishable. This sends a screenshot that includes the vanilla sprite, so it is opt-in.
 
-Benchmark history for the 5×5 stamp mill. Until the pixel-feel pass the card had 9 metrics; that
+### Benchmark history
+
+The calibrated audit on Factorio 2.1.25 gives the [mill](../examples/stamp-mill/score/scorecard.md)
+15/17 (straight lines and outline high), the [turret](../examples/autocannon-turret/score/scorecard.md)
+17/17 and the [hauler](../examples/ore-hauler/score/scorecard.md) 16/17 (bright pixel share high).
+All pass seven rules. These are the same packed assets measured with a larger reference group.
+
+Earlier results for the 5×5 stamp mill. Until the pixel-feel pass the card had 9 metrics; that
 pass made it 13, the colour pass 15 (strong and cool colour) and the form pass 17 (straight lines,
 straight outline). Scores are on the card of their time; the version before the colour pass
 scores 11 / 15, and the versions before the form pass score 14 / 17 (mill, turret) and 13 / 17

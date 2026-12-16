@@ -16,3 +16,7 @@ examples/*/*.blend
 examples/*/preview/*.html
 # blind-test crops (the peer crop is a vanilla entity on its own)
 examples/*/score/blind-*.png
+# game data dumps and peer metrics (tools/gamedata.py, tools/score.py)
+/.cache/
+# default output of tools/score.py for sprites outside a kit spec
+/score/

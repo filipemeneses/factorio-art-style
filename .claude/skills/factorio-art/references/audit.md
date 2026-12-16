@@ -1,0 +1,40 @@
+# Audit
+
+Choose the matching input. Add `--out DIR` to keep runs separate.
+
+| Input | Command |
+|---|---|
+| Built kit entity | `python tools/score.py SPEC --mod MOD` |
+| Transparent frame | `python tools/score.py --image FILE.png --kind building --tiles 3x3` |
+| Packed mod | `python tools/score.py --mod MOD --entity NAME` |
+| Game entity | `python tools/score.py --entity NAME` |
+
+For PNGs use the actual kind and tile size, 64 px/tile, no glow, tint or baked shadow.
+Add `--shadow FILE.png` for a separate same-canvas shadow. Bundled numeric peers work offline.
+Placement requires a prototype. For trusted mods repeat `--mod` for dependencies. Factorio
+runs their data-stage Lua.
+
+For vehicles, use `--heading N|NE|E|SE|S|SW|W|NW` to select a sheet view or describe a PNG.
+Compare matching headings. Diagonal views adjust the outline floor. The interior floor
+also adjusts when a one-pixel brightness change inside the body exceeds 80% of full scale.
+Check `interior_calibration` in the JSON. Non-north views skip footprint checks.
+
+## Inspect and report
+
+1. Inspect `NAME-scored.png` at full size before interpreting numbers. Check frame zero for
+   missing layers, offsets and draw order. For unsupported layouts use a composited PNG.
+   Motion, placement and runtime effects still need in-game verification.
+2. Open `scorecard.md` and `where.png` under the spec's `score/` or `score/NAME/` by default.
+   Address lighting, shadow and footprint failures first. Red marks straight lines, green
+   straight outlines, magenta hard edges, yellow highlights, purple fine detail, orange warm
+   accents and cyan cool colour.
+3. Compare the same peers and `band_profile`. Defaults use 26 stationary entities or six vehicles.
+   Keep the default vehicle group for calibrated bands. Explicit `--peer NAME` lists use
+   standard ranges. Even vanilla peers miss bands. Check [calibration](../../../../docs/CALIBRATION.md)
+   for false alarms or [scoring limits](../../../../docs/WORKFLOW.md#score-and-iterate) as needed.
+4. Report visible gaps, outliers, failed and untested checks separately. For batch runs extract
+   `off`, `rules_failed` and `rules_untested` from `scorecard.json`. Use [metric fixes](metric-fixes.md)
+   for relevant recommendations. If asked to change the art, continue with [Create](create.md).
+
+Optional `--critique` sends the sprite and brief to Gemini. `--blind-ingame DIR` also shares
+a vanilla peer crop from the in-game comparison.

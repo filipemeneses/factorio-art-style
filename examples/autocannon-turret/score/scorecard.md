@@ -1,28 +1,56 @@
-# Scorecard: fa-autocannon-turret
+# Style audit of fa-autocannon-turret
 
-turret, [2, 2] tiles. Compared with vanilla: gun-turret, laser-turret (first frame, direction 0, opaque pixels). Band = peers' range plus a tolerance.
+**7/7 rules passed, 17/17 metrics in band**
 
-| Metric | Ours | Band | | gun-turret | laser-turret |
+Frame 0, direction 0 (ammo-turret). Kind turret, 2 x 2 tiles from prototype. Compared with 26 local vanilla peers from Factorio 2.1.25. The closest matches are gun-turret, flamethrower-turret, electric-mining-drill.
+
+Each peer was scored against the remaining group. The median number of metrics outside the bands was 0 and the maximum was 4. This sprite had 0 outside the bands.
+
+## Style guide checks
+
+| Rule | Measured | Target | Result | Suggested change |
+|---|---|---|---|---|
+| lit from the west (west faces lighter) | +1.87 | west-light index > 0 | ok |  |
+| shadow is its own layer | yes | visible separate layer | ok |  |
+| shadow cast east, past the right edge | +0.32 / +0.70 tiles | centre and right edge both >= +0.10 tiles | ok |  |
+| shadow pixels are black | max 0.000 | max RGB <= 3/255 | ok |  |
+| opaque shadow interior | p90 1.00 | alpha p90 >= 0.95 | ok |  |
+| width relative to footprint | 0.80 x | 0.75 to 1.35 x width | ok |  |
+| bottom edge on the footprint | -0.53 tiles | -0.80 to +0.45 tiles | ok |  |
+
+## Metrics
+
+Bands extend the observed peer range by half the robust spread of the reference pool. Palette distance uses distances within the peer group.
+
+| Metric | Measured | Band | Peer median | Result | Suggested change |
 |---|---|---|---|---|---|
-| mean brightness | 0.314 | 0.273 to 0.385 | ok | 0.303 | 0.355 |
-| bright end (p95) | 0.843 | 0.780 to 1.009 | ok | 0.820 | 0.969 |
-| highlights (p99) | 0.961 | 0.960 to 1.040 | ok | 1.000 | 1.000 |
-| % pixels above 0.85 | 4.735 | 3.297 to 12.076 | ok | 4.297 | 11.076 |
-| colour (chroma C*) | 7.205 | 5.975 to 7.802 | ok | 7.302 | 6.475 |
-| warmth (R-B) | 0.070 | 0.032 to 0.099 | ok | 0.069 | 0.062 |
-| fine detail | 0.181 | 0.145 to 0.197 | ok | 0.165 | 0.177 |
-| shape contrast @16px/tile | 0.203 | 0.185 to 0.282 | ok | 0.205 | 0.262 |
-| mid detail (2-4 px) | 0.079 | 0.076 to 0.104 | ok | 0.080 | 0.100 |
-| fine / coarse detail | 0.836 | 0.469 to 0.787 | **off** | 0.687 | 0.569 |
-| colour grain | 3.998 | 4.022 to 5.292 | **off** | 4.522 | 4.792 |
-| % hard 1-px edges | 13.415 | 9.920 to 13.582 | ok | 10.920 | 12.582 |
-| % strong colour (accents) | 6.634 | 5.907 to 9.402 | ok | 8.402 | 6.907 |
-| % cool colour | 3.663 | 1.370 to 4.806 | ok | 2.370 | 3.806 |
-| % straight lines | 19.559 | 11.818 to 20.837 | ok | 14.818 | 17.837 |
-| % straight outline | 27.767 | 11.313 to 22.260 | **off** | 16.313 | 17.260 |
-| palette distance (CIELAB) | 2.5 | up to 8.2 | ok | 5.2 | 5.2 |
+| mean brightness | 0.314 | 0.217 to 0.379 | 0.305 | ok |  |
+| bright end (p95) | 0.843 | 0.589 to 0.995 | 0.759 | ok |  |
+| highlights (p99) | 0.961 | 0.779 to 1.000 | 0.941 | ok |  |
+| % pixels above 0.85 | 4.735 | 0.000 to 11.860 | 2.700 | ok |  |
+| colour (chroma C*) | 7.205 | 3.647 to 23.052 | 9.255 | ok |  |
+| warmth (R-B) | 0.070 | 0.013 to 0.216 | 0.075 | ok |  |
+| fine detail | 0.181 | 0.075 to 0.208 | 0.139 | ok |  |
+| shape contrast @16px/tile | 0.201 | 0.149 to 0.273 | 0.186 | ok |  |
+| mid detail (2-4 px) | 0.079 | 0.036 to 0.107 | 0.064 | ok |  |
+| fine / coarse detail | 0.836 | 0.362 to 1.193 | 0.679 | ok |  |
+| colour grain | 3.998 | 2.737 to 9.831 | 4.903 | ok |  |
+| % hard 1-px edges | 13.415 | 0.935 to 14.252 | 6.776 | ok |  |
+| % strong colour (accents) | 6.634 | 0.000 to 28.315 | 6.966 | ok |  |
+| % cool colour | 3.663 | 0.000 to 58.237 | 8.444 | ok |  |
+| % straight lines | 19.559 | 4.867 to 38.438 | 19.695 | ok |  |
+| % straight outline | 27.767 | 0.000 to 55.050 | 28.213 | ok |  |
+| palette distance (CIELAB) | 1.9 | up to 6.9 | 2.5 | ok |  |
 
-Metrics in band: **14 / 17**
+## Where to look
+
+The overlays mark pixels contributing to each measurement. Purple marks 1 px lightness residuals above 10 L*. The ratio compares fine and coarse detail across the whole sprite. The last panel enlarges the 16 px/tile preview.
+
+![Sprite and diagnostic overlays](where.png)
+
+## Comparison group
+
+assembling-machine-1, assembling-machine-2, assembling-machine-3, chemical-plant, centrifuge, oil-refinery, stone-furnace, steel-furnace, electric-furnace, steam-engine, steam-turbine, boiler, heat-exchanger, lab, radar, roboport, beacon, electric-mining-drill, burner-mining-drill, pumpjack, nuclear-reactor, storage-tank, gun-turret, laser-turret, flamethrower-turret, artillery-turret.
 
 ## Structure (kit build report)
 

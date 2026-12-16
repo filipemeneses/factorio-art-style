@@ -16,19 +16,37 @@ LLM agent ([AGENTS.md](AGENTS.md)) as much as by a person.
 
 | Entity | Kind | In game, beside its vanilla peer | Scorecard |
 |---|---|---|---|
-| [Stamp mill](examples/stamp-mill/stamp_mill.yaml) | 5×5 building: crank press, gear train, flywheel, roof fan, ore belt | ![](examples/stamp-mill/ingame/day.png) | [14 / 17 in band](examples/stamp-mill/score/scorecard.md) |
-| [Autocannon turret](examples/autocannon-turret/autocannon_turret.yaml) | 2×2 turret, 64 directions over a still pedestal | ![](examples/autocannon-turret/ingame/day.png) | [14 / 17 in band](examples/autocannon-turret/score/scorecard.md) |
-| [Ore hauler](examples/ore-hauler/ore_hauler.yaml) | 2×3 vehicle, 64 directions | ![](examples/ore-hauler/ingame/day.png) | [14 / 17 in band](examples/ore-hauler/score/scorecard.md) |
+| [Stamp mill](examples/stamp-mill/stamp_mill.yaml) | 5×5 building: crank press, gear train, flywheel, roof fan, ore belt | ![](examples/stamp-mill/ingame/day.png) | [15 / 17 in band](examples/stamp-mill/score/scorecard.md) |
+| [Autocannon turret](examples/autocannon-turret/autocannon_turret.yaml) | 2×2 turret, 64 directions over a still pedestal | ![](examples/autocannon-turret/ingame/day.png) | [17 / 17 in band](examples/autocannon-turret/score/scorecard.md) |
+| [Ore hauler](examples/ore-hauler/ore_hauler.yaml) | 2×3 vehicle, 64 directions | ![](examples/ore-hauler/ingame/day.png) | [16 / 17 in band](examples/ore-hauler/score/scorecard.md) |
 
-Vanilla peers stand on the left in each shot (oil refinery, gun turret, car). "In band" counts
-the brightness, highlight, colour, detail, readability, palette, pixel-feel and form metrics that
-fall inside vanilla's range ([how it's scored](docs/WORKFLOW.md#score-and-iterate)). Light and
-colour match: like vanilla, each pairs a warm majority with a second hue family (blue paint, an
-olive ammo drum) and brass accents (gears, an ammo belt, tailgate rams). Form is the open gap:
-the bodies are now rounded, chamfered and leaning, pipes bend and the turret stands on legs, but
-the mill and hauler still have 35–50 % more long straight lines than the boxiest vanilla peer. The
-shots above predate the form pass. The last Gemini blind test (before the pixel-feel, colour and
-form passes) told ours from vanilla every time.
+All three pass seven checks for lighting, shadows, scale and placement. The
+[stamp mill overlays](examples/stamp-mill/score/where.png) show long straight edges on the
+press, conveyor and base. The [hauler](examples/ore-hauler/score/where.png) has slightly
+too many bright pixels. Its 2×3 design uses the game's 2×2 car collision footprint.
+The shots predate the form pass. The last Gemini blind test predates the pixel-feel,
+colour and form passes and identified the fan-made sprites every time.
+
+## Audit a sprite
+
+With the Python dependencies in [requirements.txt](requirements.txt), try a single transparent
+64 px/tile frame against the [bundled measurements](docs/peers.json). This works without
+Blender, Factorio or an API key.
+
+```powershell
+.venv\Scripts\python tools/score.py --image examples/stamp-mill/score/fa-stamp-mill-scored.png --tiles 5x5
+```
+
+For a mod folder or zip, use `tools/score.py --mod PATH --entity NAME` with Factorio installed.
+Open `score/NAME/scorecard.md` for the measurements, suggested changes and `where.png`.
+[How to run and interpret the audit](docs/WORKFLOW.md#score-and-iterate) covers custom peers,
+kit specs and unavailable checks. The [calibration report](docs/CALIBRATION.md) shows how
+32 vanilla sprites, 384 deliberate edits and 48 additional mild vehicle edits scored.
+Five of six north-facing vehicles pass every metric when held out. In a separate
+[validation on new views and unseen sprites](docs/VEHICLE_VALIDATION.md), just 2 of 34
+other headings passed with their design held out. Use `--heading NE` or another compass direction
+for vehicles. [Direction-aware scoring](docs/INTERIOR_VALIDATION.md) reduced diagonal interior
+straightness flags from 19 to 9 without losing edit detections. Compare matching headings.
 
 ## What's here
 
@@ -38,6 +56,8 @@ form passes) told ours from vanilla every time.
 | [docs/SPEC.md](docs/SPEC.md) | Spec reference: placement, palette roles, every part, motions and validation. |
 | [tools/kit.py](tools/kit.py) | Spec → model ([blender/fakit/](blender/fakit/) part library) → checks → quick look → render → pack → mod. |
 | [tools/score.py](tools/score.py) | Scorecard against vanilla peers (brightness, highlights, colour, detail, readability, palette), optional Gemini critique and blind test. |
+| [tools/gamedata.py](tools/gamedata.py) | Read entity layers from a local Factorio data dump and composite the first frame. |
+| [tools/calibrate.py](tools/calibrate.py) | Test the audit on held-out vanilla entities and synthetic edits, then export numeric references. |
 | [tools/paintover.py](tools/paintover.py) | Optional Gemini image-model paint-over of the still layer, put back pixel-exact with silhouette checks. |
 | [docs/STYLE_GUIDE.md](docs/STYLE_GUIDE.md) | The art bible: projection, lighting, layers, palette, materials, animation and limits, each with how it was measured and the FFF sources. |
 | [docs/FFF_NOTES.md](docs/FFF_NOTES.md) | Notes on every Friday Facts post about the art: Wube's pipeline, how they brainstorm and redesign entities, and what the engine does to sprites. |

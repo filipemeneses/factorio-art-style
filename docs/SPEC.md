@@ -237,6 +237,6 @@ override it.
 2. `kit.py look SPEC --blockout`: read the PNG. Fix errors and composition.
 3. `kit.py look SPEC`: the same with materials.
 4. `kit.py all SPEC --mod mods/NAME`, then `tools/ingame_shot.py mods/NAME --compare PEER`.
-5. `tools/score.py SPEC --mod mods/NAME --critique`: fix the metrics that are off (levers in
-   [WORKFLOW.md](WORKFLOW.md#score-and-iterate)), rebuild, score again.
+5. Run `tools/score.py SPEC --mod mods/NAME`. Inspect the [audit](WORKFLOW.md#score-and-iterate)
+   and `where.png`, address visible differences, rebuild and compare again. Gemini critique is optional.
 6. Optional: `tools/paintover.py` on the base render (see WORKFLOW.md).

@@ -1,19 +1,17 @@
 # Agent guide
 
-This repo makes Factorio entities (buildings, turrets, vehicles) in the vanilla art style from a
-declarative spec. If you are an LLM agent asked to make or improve one, follow
-[`.claude/skills/factorio-art/SKILL.md`](.claude/skills/factorio-art/SKILL.md). It is a plain
-Markdown workflow and works in any harness that can run Python, run Blender in the background
-and look at PNG files.
+This repo makes vanilla-style Factorio entities from YAML specs. For entity or pipeline work,
+start with the [Factorio art skill](.claude/skills/factorio-art/SKILL.md). Load only the workflow
+for the requested outcome. Use Create for art changes, Audit for evaluating sprites and Develop
+for tooling, tests or calibration. Skip the art workflow for general repo questions.
 
-* Spec reference: [docs/SPEC.md](docs/SPEC.md)
-* Style facts (measured from vanilla): [docs/STYLE_GUIDE.md](docs/STYLE_GUIDE.md)
-* How Wube makes and redesigns the art (Friday Facts notes): [docs/FFF_NOTES.md](docs/FFF_NOTES.md)
-* Pipeline, options, troubleshooting: [docs/WORKFLOW.md](docs/WORKFLOW.md)
+## Keep context small
 
-Tools: `tools/kit.py` (spec → model → render → sheets → mod), `tools/ingame_shot.py` (real
-game screenshots beside a vanilla peer), `tools/score.py` (scorecard, optional Gemini critique
-and blind test), `tools/paintover.py` (optional Gemini paint-over).
-
-Environment: Python venv from `requirements.txt`; Blender 5.x (`BLENDER_EXE` if not on PATH);
-Factorio 2.x for the in-game check; `GEMINI_API_KEY` only for the optional Gemini steps.
+- Search for relevant symbols and headings first. Read the necessary sections and reuse
+  unchanged context. Exclude generated files and nested worktrees from broad searches.
+- Batch independent checks. Aim for 1,500 tokens of output per command. Keep complete logs
+  available and expand around failures, warnings or evidence needed for a decision.
+- Summarize passing tests and metric changes. Include failures, skipped checks and uncertainty.
+  Use contact sheets for initial comparisons. Preserve required full-size inspections,
+  in-game checks and regression tests.
+- At a handoff, record the changed paths, decisions, verification and remaining work briefly.

@@ -182,8 +182,8 @@ Rules that fall out of this:
 ### Colour composition (measured)
 
 Share of lit pixels (L* > 15) that are clearly coloured (C* ≥ 12), strongly coloured (C* ≥ 25),
-and cool (coloured, Lab hue 90–330°: olive, green, teal or blue). `score.py` measures the last two
-as "% strong colour" and "% cool colour":
+and cool (coloured, Lab hue 90–330°: olive, green, teal or blue). For the audit, `score.py`
+counts a strong cool pixel in the cool group only, so the orange and cyan overlays never overlap.
 
 | Sprites | coloured | strong | cool |
 |---|---|---|---|
@@ -333,6 +333,28 @@ unchanged; the whole vocabulary was axis-aligned boxes. What vanilla does instea
   YCoCg-DXT by default, so expect slight chroma blur on 1 px coloured details.
 
 ---
+
+## Automated checks
+
+The [audit](WORKFLOW.md#score-and-iterate) tests seven properties of the first frame.
+The cutoffs below are practical estimates for industrial entities. All 32
+[reference sprites](CALIBRATION.md) pass. A failure calls for inspection, especially
+with asymmetric layouts, thin structures, moving vehicles or unusually coloured materials.
+
+| Check | How the audit estimates it |
+|---|---|
+| West light | Positive average of three brightness differences on pixels above 90% opacity. Compare the left and right 40% of the silhouette's width, pixels two steps apart horizontally, and the first and last four pixels of each horizontal span at least 12 pixels long. Divide those differences by 0.1, 0.005 and 0.15 respectively before averaging. |
+| Separate shadow | A visible shadow layer with `draw_as_shadow`, or the separate PNG you supplied. Missing PNG input is untested. A separate layer cannot rule out a second shadow baked into the body. |
+| East cast | Both the shadow's pixel centroid and its right edge are at least 0.1 tile east of their body counterparts after aligning origins. |
+| Black shadow | Maximum RGB channel at most 3/255, allowing slight encoding differences. |
+| Solid shadow | 90th percentile alpha at least 0.95. This catches a uniform half-opacity shadow while allowing soft edges. |
+| Scale | Body width 0.75 to 1.35 times footprint width at 64 px/tile. |
+| Placement | Bottom edge from 0.80 tile above to 0.45 tile below the footprint's south edge. Requires the entity origin. |
+
+The body bounds use alpha above 50% and the shadow checks use alpha above 8%.
+Footprints use prototype tile dimensions when available, otherwise the collision box rounded
+up to whole tiles. The checks cannot determine camera angle, loop quality, mask tint, lamp
+visibility or how well the silhouette reads among other entities. Use the full checklist too.
 
 ## 8. Checklist before you ship a sprite
 

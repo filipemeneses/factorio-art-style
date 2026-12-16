@@ -1,0 +1,236 @@
+{
+  "game_version": "2.1.25",
+  "metrics_version": 2,
+  "vehicles": {
+    "car": {
+      "period": 64,
+      "samples": {
+        "7": {
+          "sha256": "e4969bde8483f4c18d0efecaf49313978207c5ee5278e94989ed739f6f6e839b",
+          "straight_pct": 8.267001815388912,
+          "outline_straight_pct": 5.526992287917738
+        },
+        "9": {
+          "sha256": "a0500ee094c5e9879595c0b4605650700d4fbb47de15be8144bb8f2137fcaccb",
+          "straight_pct": 8.761981909004996,
+          "outline_straight_pct": 5.6000000000000005
+        },
+        "23": {
+          "sha256": "1ab6678633b42c7e1c530ee577b5991150dbe981f99429a2a7e36154faf0b867",
+          "straight_pct": 11.761022044088175,
+          "outline_straight_pct": 7.01219512195122
+        },
+        "25": {
+          "sha256": "f59714ee10cf336446228144e447695b416aa052d836ba73980f8371aa410d0b",
+          "straight_pct": 7.6988360814742975,
+          "outline_straight_pct": 3.6775106082036775
+        },
+        "39": {
+          "sha256": "43c330d2ee55a61674660dcb0144903c397e64049a66b21852ad0382b2b818bf",
+          "straight_pct": 16.098462960822836,
+          "outline_straight_pct": 2.4242424242424243
+        },
+        "41": {
+          "sha256": "99d0298ed043307aa0f2e7afde5518a1d455f3da7dec77ce7915672d1b7e69c9",
+          "straight_pct": 17.369524697110904,
+          "outline_straight_pct": 4.0
+        },
+        "55": {
+          "sha256": "2991707d677eb82472ba03e97e9943c21bec8dc4d99be8ff7073d9677e838416",
+          "straight_pct": 10.586198367548851,
+          "outline_straight_pct": 10.055096418732782
+        },
+        "57": {
+          "sha256": "6a6d92adfc5a823d721f17f6da080548d1639f9c57784571c63c1b3dbafc0089",
+          "straight_pct": 8.548009367681498,
+          "outline_straight_pct": 6.727037516170762
+        }
+      }
+    },
+    "tank": {
+      "period": 64,
+      "samples": {
+        "7": {
+          "sha256": "c9303c57b9eeb8a69521b3d52a277a292383e51ec44fb63994fb4a626f5b6670",
+          "straight_pct": 6.486011792748714,
+          "outline_straight_pct": 3.076923076923077
+        },
+        "9": {
+          "sha256": "bb5820ee29b7d5597f5c7502bc201a7c99e24fa4383e68259fea613c861fc862",
+          "straight_pct": 7.852659007461803,
+          "outline_straight_pct": 4.50070323488045
+        },
+        "23": {
+          "sha256": "4adf5f7c8e2240a1255ff609c2091a1a5c783d63fdd54a7ce8df9aca5aa1b716",
+          "straight_pct": 8.31084225221033,
+          "outline_straight_pct": 9.15593705293276
+        },
+        "25": {
+          "sha256": "841629a1e349183b126c5653747a6262046fbde9261293034ab9c5abc1136589",
+          "straight_pct": 7.765511990864103,
+          "outline_straight_pct": 8.48
+        },
+        "39": {
+          "sha256": "11e288855494d7f9312317723e2cf3f84d733e72c9c5c564567885d810d6d7e0",
+          "straight_pct": 6.755566737954459,
+          "outline_straight_pct": 8.103975535168196
+        },
+        "41": {
+          "sha256": "bcdc0a86f4c2f955150fd9cf9b024821d2d4a267d918d1ba6b3aa5648fadbcca",
+          "straight_pct": 7.310108509423187,
+          "outline_straight_pct": 8.011869436201781
+        },
+        "55": {
+          "sha256": "0d70a63b9334f2b12232b82a2beedbb1822f8fc95c8b9d0d69bb386e96c658e2",
+          "straight_pct": 9.593023255813954,
+          "outline_straight_pct": 4.409672830725462
+        },
+        "57": {
+          "sha256": "f5cc2acedeeaaad22bfeeac1a58d10df80703002172f16edb60881b3e7e50ce3",
+          "straight_pct": 9.156939040207522,
+          "outline_straight_pct": 4.685212298682284
+        }
+      }
+    },
+    "locomotive": {
+      "period": 64,
+      "samples": {
+        "7": {
+          "sha256": "6da725d64c6a3c334ba2667079fd52f952a7ac3855157a226588ea1bcddf933a",
+          "straight_pct": 4.661396789177736,
+          "outline_straight_pct": 3.6101083032490973
+        },
+        "9": {
+          "sha256": "4fc033f9d9b3a6da9cb707a69b43c197055ebcc31b147c3033c311eb7dbf5f9c",
+          "straight_pct": 4.498896942956193,
+          "outline_straight_pct": 2.312925170068027
+        },
+        "23": {
+          "sha256": "edfd4013358a8e5a6132cf3094e31744243b44f4b1e23685351ea171f4420947",
+          "straight_pct": 5.68858845096242,
+          "outline_straight_pct": 3.7151702786377707
+        },
+        "25": {
+          "sha256": "a8310023022358d8cf80fbfed2046990b0c6b05be31a0bb658815c97c8d0da28",
+          "straight_pct": 6.517939755320243,
+          "outline_straight_pct": 8.299430431244915
+        },
+        "39": {
+          "sha256": "2893c1284f1e82aa4384fea9da4f4636e39ab60c813800a50415b3ffaeab7f0e",
+          "straight_pct": 8.966504892990692,
+          "outline_straight_pct": 4.77326968973747
+        },
+        "41": {
+          "sha256": "61e52777532c5cdb4252e546d59c08c8cecb5ba2d4f391cb447b547f87a933a3",
+          "straight_pct": 8.552684862719689,
+          "outline_straight_pct": 5.291828793774319
+        },
+        "55": {
+          "sha256": "82ecd97bc514b6cef96e552a865617680daabf77ab4c30cd92baddf7d3c64cc7",
+          "straight_pct": 4.8904669391036375,
+          "outline_straight_pct": 4.518072289156627
+        },
+        "57": {
+          "sha256": "062eccaf89c29f7634da2f10416b8959bdeb5f2c669a4c2c5d214a58d5e035d5",
+          "straight_pct": 6.4264508993538625,
+          "outline_straight_pct": 5.102817974105102
+        }
+      }
+    },
+    "cargo-wagon": {
+      "period": 32,
+      "samples": {
+        "7": {
+          "sha256": "52d3627a6a93fef21e427e5749c19dd7db71624d566546923c9e96de38975fdf",
+          "straight_pct": 6.264696002687269,
+          "outline_straight_pct": 4.820627802690583
+        },
+        "9": {
+          "sha256": "7e613365caae115a558b0598ddcdde508d44e251d912dcf23d3d2a22839a046a",
+          "straight_pct": 8.340067196869818,
+          "outline_straight_pct": 2.2175290390707496
+        },
+        "23": {
+          "sha256": "3d86c908dcfffcd8ebd5b5350deec4f043091bbffc54c2fe273e7e5820ca4093",
+          "straight_pct": 7.2049389528868035,
+          "outline_straight_pct": 1.0660980810234542
+        },
+        "25": {
+          "sha256": "fd7beb36751a80c8fe82ad2ab85676debd59e991fdf937333034ab99754f3b2c",
+          "straight_pct": 4.682982585893901,
+          "outline_straight_pct": 4.778156996587031
+        }
+      }
+    },
+    "fluid-wagon": {
+      "period": 32,
+      "samples": {
+        "7": {
+          "sha256": "31b29cb2e192adcefe01ea25bd3c477500b624d45e8c98841ef1a6ed3217780b",
+          "straight_pct": 10.454799776196946,
+          "outline_straight_pct": 12.970969734403953
+        },
+        "9": {
+          "sha256": "ad945b3123d899c55126465d49309d125298dbb9bbc6a61c8a8b1a45772a8e3b",
+          "straight_pct": 8.288582769087089,
+          "outline_straight_pct": 8.171663727219283
+        },
+        "23": {
+          "sha256": "f5a7d313c6833ba84b994a718b4936a92753aacd091f878ccbf46497238c0762",
+          "straight_pct": 7.189832261878372,
+          "outline_straight_pct": 8.828722778104767
+        },
+        "25": {
+          "sha256": "19f7f87a29243cdb7c3f6c55e6d323ece48ee59c07fbf0ae7cab018daa288a89",
+          "straight_pct": 7.778142435182146,
+          "outline_straight_pct": 12.523248605083696
+        }
+      }
+    },
+    "artillery-wagon": {
+      "period": 64,
+      "samples": {
+        "7": {
+          "sha256": "84252d5495c8872b68daf1b897b9aa797cf198fda5cebc5631b579bffd6dc629",
+          "straight_pct": 7.280761386811693,
+          "outline_straight_pct": 7.038123167155426
+        },
+        "9": {
+          "sha256": "47dc7d546a144d525a3b962a750d97ef42d1ca70a10f5110d947bd4bd1d10ba5",
+          "straight_pct": 6.452453887766409,
+          "outline_straight_pct": 14.425770308123248
+        },
+        "23": {
+          "sha256": "7beb8dc7808af5e1b0b8bafc33853e54c58a3292e820c0f214170e4282980620",
+          "straight_pct": 13.55854378484749,
+          "outline_straight_pct": 10.63664596273292
+        },
+        "25": {
+          "sha256": "2f0f7fdd3ca34bc7829f9339d7cc11f9d46c5bfd5ffc138f8a351a40d3b1602e",
+          "straight_pct": 8.643416174653302,
+          "outline_straight_pct": 13.050993949870355
+        },
+        "39": {
+          "sha256": "753f9bb13d4f552671146a301369bc94bd27a81579ffa0af901619f010f77ff2",
+          "straight_pct": 5.645482816362332,
+          "outline_straight_pct": 11.759729272419628
+        },
+        "41": {
+          "sha256": "08ea6ef04bd3c47bd18735aff5a4af4fe087d6a4e79fe9905026b8fcb5960882",
+          "straight_pct": 7.757917377438256,
+          "outline_straight_pct": 5.742725880551302
+        },
+        "55": {
+          "sha256": "e948635637db48ed7f9c078c29e0db2e2cd9de790afa990af5743b8549b520de",
+          "straight_pct": 7.957202579182314,
+          "outline_straight_pct": 15.056818181818182
+        },
+        "57": {
+          "sha256": "e5d78d0a670d8771cc5c352cccd76e211350463e5554e9d63a61c819fb1c649c",
+          "straight_pct": 6.580933009645036,
+          "outline_straight_pct": 9.32009167303285
+        }
+      }
+    }
+  }
+}
