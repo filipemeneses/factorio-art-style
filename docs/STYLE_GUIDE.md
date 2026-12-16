@@ -139,23 +139,58 @@ occlusion far across the ground, which made sprites fill their whole canvas.
 
 ### Measured colour statistics (opaque pixels of main sprites)
 
-| Sprite | mean saturation | value p05 / mean / p95 |
-|---|---|---|
-| assembling-machine-2 | 0.36 | 0.05 / 0.31 / 0.75 |
-| centrifuge | 0.24 | 0.06 / 0.32 / 0.69 |
-| steel-furnace | 0.36 | 0.02 / 0.26 / 0.72 |
-| storage-tank | 0.37 | 0.09 / 0.38 / 0.75 |
-| foundry (Space Age) | 0.50 | 0.02 / 0.27 / 0.68 |
-| electromagnetic-plant | 0.25 | 0.00 / 0.16 / 0.44 |
+| Sprite | mean chroma (C*) | (HSV saturation) | value p05 / mean / p95 |
+|---|---|---|---|
+| assembling-machine-2 | 11.6 | 0.36 | 0.05 / 0.31 / 0.75 |
+| centrifuge | 8.8 | 0.23 | 0.05 / 0.32 / 0.69 |
+| chemical-plant | 13.6 | 0.45 | 0.05 / 0.28 / 0.76 |
+| oil-refinery | 11.9 | 0.40 | 0.03 / 0.31 / 0.73 |
+| steam-engine | 9.1 | 0.30 | 0.06 / 0.30 / 0.68 |
+| electric-furnace | 5.5 | 0.20 | 0.04 / 0.32 / 0.75 |
+| lab | 7.1 | 0.16 | 0.13 / 0.37 / 0.86 |
+| steel-furnace | 10.7 | 0.35 | 0.02 / 0.26 / 0.72 |
+| storage-tank | 13.4 | 0.37 | 0.09 / 0.38 / 0.75 |
+| foundry (Space Age) | 13.3 | 0.50 | 0.02 / 0.27 / 0.68 |
+| electromagnetic-plant (Space Age) | 6.7 | 0.25 | 0.00 / 0.15 / 0.44 |
+| gun-turret | 7.3 | 0.26 | 0.02 / 0.31 / 0.82 |
+| laser-turret | 6.8 | 0.21 | 0.04 / 0.39 / 0.97 |
+| car | 4.2 | 0.17 | 0.01 / 0.30 / 0.81 |
+| tank | 4.7 | 0.18 | 0.02 / 0.28 / 0.76 |
+
+Chroma is CIELAB C*, the mean over opaque pixels: how colourful a pixel looks. HSV saturation is
+shown only for comparison with older notes. It is the wrong measure for these dark sprites: HSV
+calls a near-black pixel saturated when its channels differ by 1/255 (value 0.02 with one channel
+at 0.01 is 50 % saturation). On our renders half of the HSV saturation came from pixels darker
+than 0.15, so crushed crevices read as "too colourful" and the fix it suggested (greyer
+materials) made sprites less like vanilla. `score.py`, the packer's style check and the in-game
+report all use chroma.
 
 Rules that fall out of this:
 
 * **Dark overall.** Mean brightness is about 0.25–0.35, and pure white is reserved for tiny
   specular glints.
 * **Warm bias.** In almost every sprite R > G > B. Even "grey" steel leans brown.
-* **Moderate saturation** (0.25–0.5). Colour comes from tier or planet accents, not from the bulk
-  of the metal.
+* **Moderate colour.** Mean chroma is 5.5–13.6 on buildings, about 7 on turrets and 4–5 on
+  vehicles. Colour comes from tier or planet accents, not from the bulk of the metal.
+* **Two hue families and a few accents.** Every vanilla sprite pairs a warm majority (rust,
+  brass, cream, brown steel) with some cool colour (blue-grey or teal paint, glass, cyan lights),
+  and turrets carry patches of strong colour (brass ammo, orange rust). See the table below.
 * **Deep blacks in crevices** (p05 ≈ 0.02–0.05) give the strong local contrast.
+
+### Colour composition (measured)
+
+Share of lit pixels (L* > 15) that are clearly coloured (C* ≥ 12), strongly coloured (C* ≥ 25),
+and cool (coloured, hue 90–330°, i.e. green, teal or blue):
+
+| Sprites | coloured | strong | cool |
+|---|---|---|---|
+| Buildings (assembling machine 2, chemical plant, centrifuge, refinery, steam engine, electric furnace, lab) | 12–67 % | 2–24 % | 2–17 % |
+| Turrets (gun, laser) | 25–35 % | 8–9 % | 2–4 % |
+| Vehicles (car, tank) | 10–19 % | 2 % | 1–3 % |
+
+Plan this in the brief: which parts carry the warm majority, which carry the cool family, and
+which small parts get the strong accents. Texture and weathering vary colour within a surface;
+they cannot supply these areas.
 
 ### Typical palette clusters (k-means on vanilla sprites)
 * **Rusty steel / iron:** `#181616 #2d2520 #392b22 #4f4138 #654b39 #906b4d`
@@ -264,7 +299,7 @@ Measured by `tools/score.py` on the main sprites, inside the silhouette:
 - [ ] Shadow is pure black, falls east, and is drawn with `draw_as_shadow = true`.
 - [ ] Lamps are *off* in the main sprite and *on* in the glow sheet (`draw_as_glow`, additive).
 - [ ] Mask area is desaturated in the main sprite. Mask uses `apply_runtime_tint` with tint alpha 0.5.
-- [ ] Brightness and saturation fall in the ranges above (the packer prints these stats).
+- [ ] Brightness and chroma fall in the ranges above (the packer prints these stats).
 - [ ] The loop is seamless: no duplicated first/last frame.
 - [ ] Every file is ≤ 8192 px and every frame ≤ 4096 px.
 - [ ] Squint test at 32 px/tile: does the silhouette read?

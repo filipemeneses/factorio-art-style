@@ -437,7 +437,7 @@ WEATHERING = {
     "chips": 1.0,          # chipped paint (x the material's wear): rust-brown rim, bare metal inside,
                            # mostly along edges, a few on faces
     "chip_scale": 11.0,    # noise scale of the chip shapes (higher = smaller chips)
-    "rust_tones": 0.35,    # rust varies between dark brown and orange (0 = one colour)
+    "rust_tones": 0.7,     # rust varies between dark brown and orange (0 = one colour)
     "streaks": 0.45,       # rust run-off: vertical streaks tinted toward rust
     "stains": 0.45,        # oil and soot stains, mostly on top faces
     "dust": 0.55,          # pale, desaturated dust on top faces (varies colour, lowers saturation)

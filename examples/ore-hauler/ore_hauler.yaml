@@ -6,8 +6,10 @@
 #   python tools/kit.py all  ore_hauler.yaml --mod mods/fa-ore-hauler
 #
 # Design notes (from scoring against the peers): dark steel body under a bare-steel roof gives the
-# light/dark split vanilla vehicles have; no hazard trim (too saturated and busy). A steel frame,
-# not rusty iron: the brown bed pushed saturation above the car and tank. The ore load keeps the
+# light/dark split vanilla vehicles have; no hazard trim (too saturated and busy). A rusty-iron
+# frame: it puts the hauler's colour (chroma) in the car and tank's range; a steel frame left it
+# greyer than both. (HSV saturation once said the opposite; it counts near-black pixels as
+# colourful, see STYLE_GUIDE section 5.) The ore load keeps the
 # fine-detail metrics above the car and tank, which carry nothing: accepted, it is what makes
 # this an ore hauler.
 name: fa-ore-hauler
@@ -16,7 +18,7 @@ kind: vehicle
 tiles: [2, 3]
 directions: 64
 loop: 1
-palette: {paint: steel, light: cream, accent: red, frame: steel, metal: steel}
+palette: {paint: steel, light: cream, accent: red, frame: iron, metal: steel}
 prototype: {copy: car/car}
 render: {samples: 64}
 pack: {highlights: 1.2}        # its only bright parts are a small bare-steel roof and bumper

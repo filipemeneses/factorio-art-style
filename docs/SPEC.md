@@ -82,7 +82,7 @@ Quote roles in YAML flow maps: `paint: "@frame"`.
 `steel` is dark steel for fittings. `bare_steel` is light, worn, unpainted steel. On turrets and
 vehicles it carries the brightest pixels, as on vanilla's gun turret and car; it suits barrels,
 roofs and bumpers. Hazard stripes (`@trim`) are high-contrast and saturated, so use them sparingly
-on small entities: one band on a turret pedestal was enough to push saturation and fine detail
+on small entities: one band on a turret pedestal was enough to push colour and fine detail
 past vanilla's.
 
 ### Weathering
@@ -98,14 +98,14 @@ render: {weathering: {chips: 1.4, rust_tones: 0.2, dust: 0.6}}
 |---|---|---|
 | `chips` | 1.0 | chipped paint (times the material's wear): a rust-brown rim, bare metal inside, mostly on edges |
 | `chip_scale` | 11 | size of the chips (higher = smaller) |
-| `rust_tones` | 0.35 | rust varies from dark brown to orange (0 = one colour) |
+| `rust_tones` | 0.7 | rust varies from dark brown to orange (0 = one colour) |
 | `streaks` | 0.45 | vertical rust run-off |
 | `stains` | 0.45 | oil and soot stains, mostly on top faces |
 | `dust` | 0.55 | pale, desaturated dust on top faces |
 | `grain` | 0.08 | 2 cm grain: dark specks cooler, light specks warmer |
 | `hue` | 0.12 | warm/cool drift of the whole surface at about 5 cm |
 
-Orange rust raises saturation and dust lowers it: if `score.py` says saturation is too high, lower
+Orange rust raises chroma and dust lowers it: if `score.py` says chroma is too high, lower
 `rust_tones` or raise `dust` before changing the palette.
 
 ## Part library

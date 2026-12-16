@@ -56,7 +56,8 @@ Set `BLENDER_EXE` if Blender is not on PATH.
 | mean brightness high | A big light roof dominates: darker `roof_paint`, or break it up with `greebles`. |
 | highlights (p99) / bright pixels low | Light bare metal facing up (`bare_steel` barrels, roofs, bumpers) and rounded forms: `cylinder` with `bands`, `rims`, `top: dome`. Then `pack: {highlights: ...}` (default 0.4 buildings, 0.9 turrets and vehicles). Thin bevels alone add edge lines, not bright areas. |
 | warmth low (too blue or grey) | `frame: iron`, cream or rust accents, copper/brass fittings, less blue area. |
-| warmth or saturation high | Drop hazard trim first (`trim: null`, no `@trim` boxes): it is the most saturated, busiest material. Then big rusty-iron areas (`frame: steel`), `render: {weathering: {rust_tones: 0.2, dust: 0.7}}`, fewer accent parts. |
+| chroma low (too grey) | Add the colour areas vanilla always has (STYLE_GUIDE §5, colour composition): a warm majority (`frame: iron`, cream, rust), a cool family (blue-grey paint, a teal panel, glass) and a few strong accents (brass, copper, red paint, lamps). Weathering cannot supply them. |
+| warmth or chroma high | Drop hazard trim first (`trim: null`, no `@trim` boxes): it is the most saturated, busiest material. Then big rusty-iron areas (`frame: steel`), `render: {weathering: {rust_tones: 0.2, dust: 0.7}}`, fewer accent parts. |
 | fine detail low | `greebles: N` on roofs, `panels: riveted`, louvres, more small parts. |
 | fine detail high, noisy | Hazard stripes, then ore loads (`chunks` lower), tiny parts, `greebles` down. A loaded vehicle can stay above an empty peer: say so in the report. |
 | mid detail (2–4 px) low | More parts 4–8 cm across: bolts, brackets, small pipes, hatches, chips (`weathering: {chips: 1.5}`). Then `pack: {cavity, edges}` up. |

@@ -2,11 +2,11 @@
 
 Factorio 2.1.25, day shot at zoom 2 (64 px per tile, 1:1 with HR sprites). Building and shadow pixels are found by comparing with a bare-ground shot, so ground texture is not in the numbers. Shadow darkness is how much it darkens the ground (lower = darker); reach is how far it extends east of the footprint, in tiles.
 
-| Entity | Role | Facing | Status | Brightness mean / p95 / p99 | Saturation | Fine detail | Shadow darkness | Shadow reach |
+| Entity | Role | Facing | Status | Brightness mean / p95 / p99 | Chroma | Fine detail | Shadow darkness | Shadow reach |
 |---|---|---|---|---|---|---|---|---|
-| gun-turret | compare | north | no_ammo | 0.33 / 0.87 / 1.00 | 0.40 | 0.165 | 0.50 | +0.86 |
-| fa-autocannon-turret | subject | north | no_ammo | 0.30 / 0.88 / 0.97 | 0.31 | 0.149 | 0.50 | +0.55 |
+| gun-turret | compare | north | no_ammo | 0.34 / 0.88 / 1.00 | 12.4 | 0.166 | 0.50 | +0.86 |
+| fa-autocannon-turret | subject | north | no_ammo | 0.30 / 0.88 / 0.97 | 7.3 | 0.148 | 0.50 | +0.55 |
 
 Compared with gun-turret:
 
-* **fa-autocannon-turret (north)**: fine detail 0.90x, highlights (p99) -0.03, mean brightness -0.03, saturation -0.09, shadow darkness +0.00.
+* **fa-autocannon-turret (north)**: fine detail 0.89x, highlights (p99) -0.03, mean brightness -0.03, chroma -5.1, shadow darkness +0.00.

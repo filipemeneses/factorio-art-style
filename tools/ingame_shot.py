@@ -11,7 +11,7 @@ What it does:
      comparison buildings on flat ground, bottoms aligned, then powers and feeds everything so
      working animations and glows show.
   3. Saves day.png, night.png, anim.gif (and layout.json), then closes the game.
-  4. Writes report.md: brightness, saturation, fine detail, shadow darkness and shadow reach of
+  4. Writes report.md: brightness, chroma, fine detail, shadow darkness and shadow reach of
      each entity, measured on the in-game day shot against a bare-ground shot, next to the
      vanilla building's numbers.
 
@@ -37,7 +37,7 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from spritesheet import save_gif  # noqa: E402
+from spritesheet import chroma, save_gif  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 HARNESS = HERE / "ingame_harness"
@@ -324,8 +324,8 @@ def measure(day_png, ground_png, layout, masks_png=None):
         return int(np.clip(round((y - cy) * ppt + H / 2), 0, H))
 
     body, shadow, k = classify(day, ground)
-    V, mn = day.max(2), day.min(2)
-    S = np.where(V > 1e-6, (V - mn) / np.maximum(V, 1e-6), 0)
+    V = day.max(2)
+    C = chroma(day)
     L = day @ np.array([0.299, 0.587, 0.114], dtype=np.float32)
     lap = np.zeros_like(L)
     lap[1:-1, 1:-1] = np.abs(4 * L[1:-1, 1:-1] - L[:-2, 1:-1] - L[2:, 1:-1] - L[1:-1, :-2] - L[1:-1, 2:])
@@ -346,7 +346,7 @@ def measure(day_png, ground_png, layout, masks_png=None):
             if b.sum() > 50:
                 v = V[b]
                 r.update(v_mean=float(v.mean()), v_p95=float(np.percentile(v, 95)),
-                         v_p99=float(np.percentile(v, 99)), sat=float(S[b].mean()),
+                         v_p99=float(np.percentile(v, 99)), chroma=float(C[b].mean()),
                          detail=float(lap[bi].mean()) if bi.any() else float("nan"))
             if sh.sum() > 50:
                 xs = np.nonzero(sh)[1]
@@ -372,11 +372,11 @@ def write_report(path, rows, layout, mod_name):
              "comparing with a bare-ground shot, so ground texture is not in the numbers. Shadow darkness is "
              "how much it darkens the ground (lower = darker); reach is how far it extends east of the "
              "footprint, in tiles.", "",
-             "| Entity | Role | Facing | Status | Brightness mean / p95 / p99 | Saturation | Fine detail | Shadow darkness | Shadow reach |",
+             "| Entity | Role | Facing | Status | Brightness mean / p95 / p99 | Chroma | Fine detail | Shadow darkness | Shadow reach |",
              "|---|---|---|---|---|---|---|---|---|"]
     for r in rows:
         lines.append(f"| {r['name']} | {r['role']} | {r['direction']} | {r['status']} | "
-                     f"{f(r, 'v_mean')} / {f(r, 'v_p95')} / {f(r, 'v_p99')} | {f(r, 'sat')} | "
+                     f"{f(r, 'v_mean')} / {f(r, 'v_p95')} / {f(r, 'v_p99')} | {f(r, 'chroma', '{:.1f}')} | "
                      f"{f(r, 'detail', '{:.3f}')} | {f(r, 'shadow')} | {f(r, 'reach', '{:+.2f}')} |")
     ref = next((r for r in rows if r["role"] == "compare" and "detail" in r), None)
     subjects = [r for r in rows if r["role"] == "subject" and "detail" in r]
@@ -386,7 +386,7 @@ def write_report(path, rows, layout, mod_name):
             lines.append(
                 f"* **{r['name']} ({r['direction']})**: fine detail {r['detail'] / ref['detail']:.2f}x, "
                 f"highlights (p99) {r['v_p99'] - ref['v_p99']:+.2f}, mean brightness {r['v_mean'] - ref['v_mean']:+.2f}, "
-                f"saturation {r['sat'] - ref['sat']:+.2f}, shadow darkness "
+                f"chroma {r['chroma'] - ref['chroma']:+.1f}, shadow darkness "
                 f"{r.get('shadow', float('nan')) - ref.get('shadow', float('nan')):+.2f}.")
     bad = [r for r in rows if r["status"] in ("not placed", "no_power", "low_power", "no_recipe",
                                                  "no_ingredients", "no_fuel", "disabled", "no_input_fluid")]

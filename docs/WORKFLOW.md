@@ -290,7 +290,7 @@ It also writes:
   For 4-way entities it writes `Animation4Way` tables, and for rotated ones `RotatedAnimation` with
   `direction_count`.
 * **`my-entity-icon.png`** (64×64).
-* A **style check**: value and saturation stats of your main layers against vanilla's measured
+* A **style check**: value and chroma stats of your main layers against vanilla's measured
   ranges, plus the warm-bias check.
 * **`preview/<name>-preview.gif`** (day and night) and **`preview/<name>-preview.html`**: a
   self-contained player that composites like the game. It shows merged shadows, tinted masks and
@@ -339,7 +339,7 @@ A game window opens for about 45 s and closes by itself. You get:
 |---|---|
 | `day.png`, `night.png` | Your entity beside vanilla (default `assembling-machine-2`), bottoms aligned, at 64 px per tile (1:1 with the sprites). Both are powered and working, so working visualisations and glows show. |
 | `anim.gif` | The animation as the engine plays it. |
-| `report.md` | Brightness, saturation, fine detail, shadow darkness and shadow reach of each entity, next to the vanilla building's. |
+| `report.md` | Brightness, chroma, fine detail, shadow darkness and shadow reach of each entity, next to the vanilla building's. |
 | `layout.json` | Where everything was placed, and each entity's status (`working`, `no_power`, `no_recipe`, …). |
 | `measured.png` | Only with `--masks`: what the report counted as building (bright) and as shadow (magenta). |
 
@@ -388,7 +388,7 @@ the game will draw and measures them against vanilla peers read from your instal
 | Metric | What it catches |
 |---|---|
 | mean brightness, p95, p99, % above 0.85 | too dark or too flat, missing edge highlights |
-| saturation, warmth (R−B) | wrong palette temperature |
+| chroma (CIELAB C*), warmth (R−B) | too grey or too colourful, wrong palette temperature |
 | fine detail (mean Laplacian) | too plain, or noisy |
 | shape contrast at 16 px/tile | muddy when zoomed out |
 | mid detail (2–4 px) | too few parts, chips and bolts at the scale vanilla's detail lives |
@@ -422,6 +422,7 @@ now has 13, and the version before that pass scores 10 / 13 on it.
 | concrete deck, cream roof | **9 / 9** | −0.02 / +0.01 | 6 / 10: too clean, boxy | 0 / 6 picked as vanilla |
 | same, with the bare-steel library and highlight pass 0.4 | **9 / 9** | −0.02 / +0.07 | 4 / 10: too clean, blocky, tan roof | 0 / 5 |
 | same, pixel-feel pass (weathering with hue, contrast masks, no 1 px sharpen) | **12 / 13** (colour grain) | −0.02 / +0.04 | | |
+| same, scored with chroma instead of HSV saturation; rust tones 0.7 | **11 / 13** (chroma 8.16, just under 8.19; colour grain) | −0.02 / +0.04 | | |
 
 The turret and the vehicle. Rows marked * were scored against one peer, drawn head only (the gun
 turret, the car), so their bands were narrower; the rest use gun turret + laser turret and
@@ -437,6 +438,8 @@ car + tank.
 | hauler, steel body, bare-steel roof, no hazard trim | **8 / 9** (detail: the ore load) | +0.00 / +0.00 | 5 / 10: roof reads as concrete, ore as loose cubes | 0 / 5 |
 | turret, pixel-feel pass | **12 / 13** (colour grain) | −0.04 / −0.03 | | |
 | hauler, pixel-feel pass, steel frame, rounded ore, `highlights: 1.2` | **10 / 13** (fine / coarse, colour grain, hard edges) | +0.00 / −0.03 | | |
+| turret, chroma scoring, rust tones 0.7 | **12 / 13** (colour grain) | −0.04 / −0.03 | | |
+| hauler, chroma scoring, rusty-iron frame again, rust tones 0.7 | **10 / 13** (fine / coarse, colour grain, hard edges) | +0.01 / −0.02 | | |
 
 On the 13-metric card the versions before the pixel-feel pass score 10 / 13 (turret) and 9 / 13
 (hauler).
@@ -471,9 +474,40 @@ The pixel-feel pass (2026-12-16) moved the remaining "looks different up close" 
    turret's 3.3), but the averages barely move: half of vanilla's colour grain comes from small
    parts in contrasting materials (brass ammo, a rusty gear ring, rust against grey steel). That is
    composition work for the parts library. The hauler lost some by trading its rusty-iron bed for
-   steel, which fixed its saturation.
+   steel, to fix a saturation reading that turned out to be wrong (item 9).
 8. **Lanczos downsampling stays.** A bilinear (triangle) downsample softened the hauler toward the
    car but made the turret softer than the gun turret.
+
+The chroma pass (2026-12-16) looked for changes that help every entity, not one benchmark:
+
+9. **Chroma replaces HSV saturation** in `score.py`, the in-game report and the packer's style
+   check. HSV saturation counts near-black pixels as colourful, and half of ours came from pixels
+   darker than 0.15. Measured as perceptual chroma, all three benchmarks sit at or below vanilla,
+   which agrees with colour grain; HSV had called the hauler too saturated, and the steel frame
+   chosen to fix that made it greyer than the car and tank. The stamp mill now shows one more miss
+   (chroma 8.16 against a band from 8.19): the sprite did not change, the measurement did. In game,
+   the stamp mill is 3.3 chroma below the oil refinery and the turret 5.1 below the gun turret;
+   the hauler matches the car.
+10. **The hauler's rusty-iron frame is back**: chroma 3.55 → 4.07 (car 4.1, tank 4.7), colour
+    grain 1.94 → 2.25.
+11. **Rust tones 0.35 → 0.7** (more brown-to-orange variation in rust): colour grain +0.1 on all
+    three, nothing else moved.
+
+Tried on all three benchmarks and dropped, because none helped all of them:
+
+| Change | Result |
+|---|---|
+| more sky light (0.8) or a fill light from the camera | brighter p95/p99 and more hard edges on all three |
+| keep the contrast passes from crushing blacks to 0 | brought the stamp mill's pure-black share into vanilla's range but pushed the turret and hauler below theirs (vanilla turrets and cars have more pure black than buildings) |
+| a per-object tint or per-object rust amount | colour grain unchanged |
+| brass or rusty bolts and rivets (a separate role) | they cover 0.4 % of the stamp mill's pixels: no change |
+| less dust and fewer stains | chroma +0.1, colour grain unchanged |
+| no denoiser (512 samples), or another downsample filter | no change: the render keeps what the scene has |
+
+So the render, denoise, downsample and post steps keep the scene's colour. The remaining gap is
+in the scene itself: vanilla pairs a warm majority with a cool hue family and strong accents
+([STYLE_GUIDE.md](STYLE_GUIDE.md#colour-composition-measured)), and our sprites are almost one
+warm hue (the turret has no strongly coloured pixels; the gun turret has 9 %).
 
 Light and colour have matched vanilla for all three since the bare-steel pass. Before the
 pixel-feel pass, Gemini picked the base-game sprite every time, and its critiques agreed on what
@@ -496,7 +530,7 @@ compare trends, not single scores.
 | Shimmering in game | Raise `samples`, keep `denoise`, and keep `use_animated_seed` off (the rig does). Block compression amplifies frame-to-frame noise. |
 | Mask looks wrong when tinted | Desaturate the paint under the mask, and keep tint alpha at 0.5. |
 | Lamps visible in the base sprite | Their emission strength is driven by nodes. Use a plain value so the rig can switch it off. |
-| Style check says too bright or too saturated | Lower `exposure`, darken the paints, add grime. Vanilla means are 0.26–0.38 value and 0.24–0.50 saturation. |
+| Style check says too bright or too colourful | Lower `exposure`, darken the paints, add grime. Vanilla building means are 0.26–0.38 value and 5–14 chroma. |
 | In-game check: "Factorio exited before the screenshots were taken" | Close any Factorio that's already running. Steam may refuse a second copy. |
 | In-game report shows `no_power`, `no_recipe` or `no_ingredients` | Pass a `--recipe` your machine can make, or a `--setup` Lua function that prepares it. |
 | In-game shadow darkness lighter than vanilla's 0.50 | The shadow sprite has partial alpha. Keep it solid black and let `draw_as_shadow` set the opacity. |

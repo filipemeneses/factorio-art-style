@@ -9,7 +9,7 @@ It composites the packed sprites the game will draw (first frame, direction 0) a
 against vanilla peers read from your own game install (never sent anywhere):
 
   value mean / p95 / p99, bright pixels    light and highlight distribution (STYLE_GUIDE section 5)
-  saturation, warmth                         colour
+  chroma, warmth                             colour (CIELAB C*, not HSV saturation: see STYLE_GUIDE)
   fine detail                                mean |Laplacian| of value: rivets, edges, grime
   shape contrast                             value spread at 16 px/tile: does it read zoomed out?
   mid detail                                 lightness detail 2-4 px across: parts, bolts, chips
@@ -79,7 +79,7 @@ TOL = {
     "value_p95": (0.04, "bright end (p95)"),
     "value_p99": (0.04, "highlights (p99)"),
     "bright_pct": (1.0, "% pixels above 0.85"),
-    "sat_mean": (0.04, "saturation"),
+    "chroma": (0.5, "colour (chroma C*)"),
     "warmth": (0.03, "warmth (R-B)"),
     "detail": (0.02, "fine detail"),
     "shape_contrast": (0.02, "shape contrast @16px/tile"),
@@ -244,12 +244,11 @@ def pixel_feel(rgb, op):
 
 
 def metrics(im):
+    from spritesheet import chroma
     a = np.asarray(im.convert("RGBA"), dtype=np.float32) / 255.0
     op = a[..., 3] > 0.5
     rgb = a[..., :3]
     v = rgb.max(axis=2)
-    mn = rgb.min(axis=2)
-    sat = np.where(v > 1e-4, (v - mn) / np.maximum(v, 1e-4), 0)
     vo = v[op]
     lap = np.abs(4 * v[1:-1, 1:-1] - v[:-2, 1:-1] - v[2:, 1:-1] - v[1:-1, :-2] - v[1:-1, 2:])
     inner = op[1:-1, 1:-1] & op[:-2, 1:-1] & op[2:, 1:-1] & op[1:-1, :-2] & op[1:-1, 2:]
@@ -262,7 +261,7 @@ def metrics(im):
         "value_p95": float(np.percentile(vo, 95)),
         "value_p99": float(np.percentile(vo, 99)),
         "bright_pct": float((vo > 0.85).mean() * 100),
-        "sat_mean": float(sat[op].mean()),
+        "chroma": float(chroma(rgb[op]).mean()),
         "warmth": float((rgb[..., 0] - rgb[..., 2])[op].mean()),
         "detail": float(lap[inner].mean()) if inner.any() else 0.0,
         "shape_contrast": float(sv.std()) if sv.size else 0.0,

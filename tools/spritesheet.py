@@ -47,7 +47,7 @@ VANILLA_RANGES = {
     "value p05": (0.00, 0.09),
     "value mean": (0.15, 0.40),
     "value p95": (0.44, 0.85),
-    "saturation mean": (0.22, 0.52),
+    "chroma mean": (5.0, 14.0),
 }
 
 
@@ -339,18 +339,33 @@ def validate_sheet(out_dir, meta, frames):
 # ---------------------------------------------------------------------------------------------
 # style report
 # ---------------------------------------------------------------------------------------------
+def lab(rgb):
+    """sRGB in 0..1, shape (..., 3) -> CIELAB (D65), same shape."""
+    c = np.where(rgb > 0.04045, ((rgb + 0.055) / 1.055) ** 2.4, rgb / 12.92)
+    xyz = c @ np.array([[0.4124, 0.2126, 0.0193], [0.3576, 0.7152, 0.1192], [0.1805, 0.0722, 0.9505]])
+    xyz = xyz / np.array([0.9505, 1.0, 1.089])
+    f = np.where(xyz > 0.008856, np.cbrt(xyz), 7.787 * xyz + 16 / 116)
+    return np.stack([116 * f[..., 1] - 16, 500 * (f[..., 0] - f[..., 1]), 200 * (f[..., 1] - f[..., 2])], axis=-1)
+
+
+def chroma(rgb):
+    """Perceptual colourfulness (CIELAB C*) of sRGB in 0..1. Unlike HSV saturation it stays near 0
+    for near-black pixels, where a 1/255 difference between channels reads as 'saturated'."""
+    c = lab(np.asarray(rgb, dtype=np.float64))
+    return np.hypot(c[..., 1], c[..., 2])
+
+
 def style_report(arr):
     vis = arr[..., 3] > 0.98
     if vis.sum() < 50:
         return {}
     rgb = arr[vis][:, :3]
     v = rgb.max(1)
-    s = np.where(v > 0, (v - rgb.min(1)) / np.maximum(v, 1e-6), 0)
     return {
         "value p05": float(np.percentile(v, 5)),
         "value mean": float(v.mean()),
         "value p95": float(np.percentile(v, 95)),
-        "saturation mean": float(s.mean()),
+        "chroma mean": float(chroma(rgb).mean()),
         "rgb mean": [round(float(c), 3) for c in rgb.mean(0)],
     }
 
