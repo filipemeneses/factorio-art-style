@@ -428,6 +428,21 @@ EDGE_HIGHLIGHTS = {
     "specular": 1.0,       # Specular IOR Level on the edge (faces use 0.35)
     "metallic": 0.3,       # added on the edge
 }
+# Weathering, measured against vanilla at the pixel level (score.py "pixel feel"): vanilla's texture
+# varies in hue, not just brightness (blue paint chipped to brown rust and grey metal, orange-to-brown
+# rust, warm and cool grime), and its detail has shapes 2-8 px across, not 1 px speckle.
+# Override per entity with a "weathering" object in the spec's render block.
+WEATHERING = {
+    "hue": 0.12,           # warm/cool drift of the whole surface, features ~5 cm (3-4 px)
+    "chips": 1.0,          # chipped paint (x the material's wear): rust-brown rim, bare metal inside,
+                           # mostly along edges, a few on faces
+    "chip_scale": 11.0,    # noise scale of the chip shapes (higher = smaller chips)
+    "rust_tones": 0.35,    # rust varies between dark brown and orange (0 = one colour)
+    "streaks": 0.45,       # rust run-off: vertical streaks tinted toward rust
+    "stains": 0.45,        # oil and soot stains, mostly on top faces
+    "dust": 0.55,          # pale, desaturated dust on top faces (varies colour, lowers saturation)
+    "grain": 0.08,         # grain ~2 cm (1-2 px): dark specks cooler, light specks warmer
+}
 LAMPS = {
     "FA_Lamp_Green":  ("#2bff4a", 8.0),
     "FA_Lamp_Orange": ("#ff8a1c", 10.0),
@@ -436,8 +451,9 @@ LAMPS = {
 }
 
 
-def _weathered_material(name, paint, bare, rust, wear_amt, rust_amt, rough, metal, edge=None):
+def _weathered_material(name, paint, bare, rust, wear_amt, rust_amt, rough, metal, edge=None, weathering=None):
     eh = {**EDGE_HIGHLIGHTS, **(edge or {})}
+    wt = {**WEATHERING, **(weathering or {})}
     mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
     nt = node_tree_of(mat)
     nt.nodes.clear()
@@ -483,22 +499,50 @@ def _weathered_material(name, paint, bare, rust, wear_amt, rust_amt, rough, meta
                 L.new(val, s)
         return sock(m.outputs, "Result")
 
-    coord = node("ShaderNodeTexCoord", -1400, 0)
-    noise_rust = node("ShaderNodeTexNoise", -1150, 250)
-    noise_rust.inputs["Scale"].default_value = 3.5
-    noise_rust.inputs["Detail"].default_value = 8.0
-    noise_rust.inputs["Roughness"].default_value = 0.65
-    L.new(coord.outputs["Object"], noise_rust.inputs["Vector"])
-    noise_wear = node("ShaderNodeTexNoise", -1150, -50)
-    noise_wear.inputs["Scale"].default_value = 14.0
-    noise_wear.inputs["Detail"].default_value = 6.0
-    L.new(coord.outputs["Object"], noise_wear.inputs["Vector"])
+    def noise(scale, x, y, detail=4.0, rough_=0.6, offset=None, stretch=None):
+        n = node("ShaderNodeTexNoise", x, y)
+        n.inputs["Scale"].default_value = scale
+        n.inputs["Detail"].default_value = detail
+        n.inputs["Roughness"].default_value = rough_
+        if offset or stretch:
+            mp = node("ShaderNodeMapping", x - 180, y)
+            if offset:
+                mp.inputs["Location"].default_value = offset
+            if stretch:
+                mp.inputs["Scale"].default_value = stretch
+            L.new(coord.outputs["Object"], mp.inputs["Vector"])
+            L.new(mp.outputs["Vector"], n.inputs["Vector"])
+        else:
+            L.new(coord.outputs["Object"], n.inputs["Vector"])
+        return n.outputs["Fac"]
+
+    def ramp(fac, stops, x, y):
+        r = node("ShaderNodeValToRGB", x, y)
+        L.new(fac, r.inputs["Fac"])
+        els = r.color_ramp.elements
+        while len(els) < len(stops):
+            els.new(0.5)
+        for el, (pos, col) in zip(els, stops):
+            el.position = pos
+            el.color = (*col, 1.0)
+        return r.outputs["Color"]
+
+    def scaled(rgb, k):
+        return tuple(min(1.0, c * k) for c in rgb)
+
+    def toward(rgb, other, t):
+        return tuple(a + (b - a) * t for a, b in zip(rgb, other))
+
+    coord = node("ShaderNodeTexCoord", -1600, 0)
+    geo = node("ShaderNodeNewGeometry", -1150, -800)
+    paint_rgb = node("ShaderNodeRGB", -600, 900)          # the hazard material relinks this one
+    paint_rgb.name = "FA_Paint"
+    paint_rgb.outputs[0].default_value = (*hex_lin(paint), 1.0)
 
     ao = node("ShaderNodeAmbientOcclusion", -1150, -350, samples=16)
     ao.inputs["Distance"].default_value = 0.5
     bevel = node("ShaderNodeBevel", -1150, -600, samples=16)   # also the rounded shading normal
     bevel.inputs["Radius"].default_value = eh["radius"]
-    geo = node("ShaderNodeNewGeometry", -1150, -800)
     dot = node("ShaderNodeVectorMath", -950, -650, operation="DOT_PRODUCT")
     L.new(bevel.outputs["Normal"], dot.inputs[0])
     L.new(geo.outputs["Normal"], dot.inputs[1])
@@ -510,31 +554,63 @@ def _weathered_material(name, paint, bare, rust, wear_amt, rust_amt, rough, meta
             L.new(factor, comb.inputs[i])
         return mix_rgb(1.0, color, comb.outputs["Color"], x + 150, y, blend="MULTIPLY")
 
-    # paint wear on convex edges, broken up by noise
-    wear = math_node("MULTIPLY", edge, map_range(noise_wear.outputs["Fac"], 0.35, 0.6, -800, -100), -500, -400)
-    wear = math_node("MULTIPLY", wear, wear_amt, -350, -400, clamp=True)
-    # rust: cavities (AO) + large blotches
+    # chipped paint: a wide edge zone plus shaped noise, thresholded twice. The outer band is the
+    # rusty primer under the paint, the core is bare metal (vanilla: blue paint chipped to brown
+    # and grey). Mostly on edges; worn materials chip on faces too.
+    bevel_w = node("ShaderNodeBevel", -1150, -1450, samples=8)
+    bevel_w.inputs["Radius"].default_value = 0.045
+    dot_w = node("ShaderNodeVectorMath", -950, -1450, operation="DOT_PRODUCT")
+    L.new(bevel_w.outputs["Normal"], dot_w.inputs[0])
+    L.new(geo.outputs["Normal"], dot_w.inputs[1])
+    edge_w = map_range(math_node("SUBTRACT", 1.0, dot_w.outputs["Value"], -800, -1450), 0.01, 0.12, -650, -1450)
+    chip_n = map_range(noise(wt["chip_scale"], -1000, -1700, detail=10.0, rough_=0.75), 0.3, 0.7, -800, -1700)
+    chip_src = math_node("ADD", chip_n, math_node("MULTIPLY", edge_w, 0.5, -500, -1500), -350, -1600)
+    t = 1.25 - 0.5 * wear_amt * wt["chips"]
+    chip_rim = map_range(chip_src, t, t + 0.03, -200, -1550)
+    wear = map_range(chip_src, t + 0.05, t + 0.08, -200, -1700)          # bare metal
+
+    # rust: cavities (AO) + large blotches, in tones from dark brown to orange
+    noise_rust = noise(3.5, -1150, 250, detail=8.0, rough_=0.65)
     cavity = map_range(ao.outputs["AO"], 0.85, 0.25, -800, -350)
-    blotch = map_range(noise_rust.outputs["Fac"], 0.52, 0.72, -800, 250)
+    blotch = map_range(noise_rust, 0.52, 0.72, -800, 250)
     rust_mask = math_node("MULTIPLY", math_node("ADD", math_node("MULTIPLY", cavity, 0.7, -650, -250), blotch, -500, 0),
                           rust_amt, -350, 0, clamp=True)
-    # dirt creeping up from the ground (world Z) + vertical rust streaks + fine speckle grain
+    rust_lin = hex_lin(rust)
+    rt = wt["rust_tones"]
+    rust_dark = scaled(rust_lin, 1.0 - 0.45 * rt)
+    rust_lit = toward(rust_lin, hex_lin("#b0561e"), 0.5 * rt)
+    rust_col = ramp(noise(9.0, -1000, 1100, offset=(3.1, 7.7, 1.9)), [(0.38, rust_dark), (0.62, rust_lit)], -800, 1100)
+
+    # dirt creeping up from the ground (world Z)
     sep = node("ShaderNodeSeparateXYZ", -1000, -1000)
     L.new(geo.outputs["Position"], sep.inputs[0])
     ground_dirt = map_range(sep.outputs["Z"], 0.0, 0.55, -800, -1000, to_min=0.75, to_max=0.0)
-    mapping = node("ShaderNodeMapping", -1150, 500)
-    mapping.inputs["Scale"].default_value = (9.0, 9.0, 0.9)
-    L.new(coord.outputs["Object"], mapping.inputs["Vector"])
-    noise_streak = node("ShaderNodeTexNoise", -1000, 500)
-    noise_streak.inputs["Scale"].default_value = 2.0
-    noise_streak.inputs["Detail"].default_value = 3.0
-    L.new(mapping.outputs["Vector"], noise_streak.inputs["Vector"])
-    streak = map_range(noise_streak.outputs["Fac"], 0.48, 0.70, -800, 500, to_min=1.0, to_max=0.62)
-    noise_fine = node("ShaderNodeTexNoise", -1000, 750)
-    noise_fine.inputs["Scale"].default_value = 55.0
-    noise_fine.inputs["Detail"].default_value = 2.0
-    L.new(coord.outputs["Object"], noise_fine.inputs["Vector"])
-    speckle = map_range(noise_fine.outputs["Fac"], 0.3, 0.7, -800, 750, to_min=0.90, to_max=1.06)
+    # rust run-off: noise stretched vertically, tinted toward dark rust
+    streak = map_range(noise(2.0, -1000, 500, detail=3.0, stretch=(9.0, 9.0, 0.9)), 0.48, 0.72, -800, 500,
+                       to_min=0.0, to_max=wt["streaks"])
+    # oil and soot stains, strongest on top faces
+    sepn = node("ShaderNodeSeparateXYZ", -1000, -1250)
+    L.new(geo.outputs["Normal"], sepn.inputs[0])
+    up = map_range(sepn.outputs["Z"], 0.3, 0.9, -800, -1250, to_min=0.35, to_max=1.0)
+    stain = math_node("MULTIPLY", map_range(noise(4.5, -1000, 1350, detail=5.0, offset=(11.3, 4.1, 6.7)),
+                                            0.58, 0.68, -800, 1350, to_min=0.0, to_max=wt["stains"]),
+                      up, -600, 1300)
+    # dust settled on top faces
+    up_dust = map_range(sepn.outputs["Z"], 0.5, 0.95, -800, 1850)
+    dust = math_node("MULTIPLY", map_range(noise(6.0, -1000, 1850, detail=4.0, offset=(2.2, 9.4, 4.4)),
+                                           0.45, 0.68, -800, 1950, to_min=0.0, to_max=wt["dust"]),
+                     up_dust, -600, 1900)
+    # grain (~2 cm): dark specks cooler, light specks warmer, like rust and grime grain
+    gn = noise(28.0, -1000, 750, detail=2.0)
+    g = wt["grain"]
+    grain = node("ShaderNodeCombineColor", 0, 750)
+    for i, (lo_, hi_) in enumerate(((1 - g, 1 + 0.6 * g), (1 - g, 1 + 0.4 * g), (1 - 0.5 * g, 1.0))):
+        L.new(map_range(gn, 0.3, 0.7, -800, 750 - 60 * i, to_min=lo_, to_max=hi_), grain.inputs[i])
+    # and a warm/cool drift (~5 cm) over everything
+    h = wt["hue"]
+    hue = ramp(noise(18.0, -1000, 1600, detail=3.0, offset=(5.3, 2.9, 8.1)),
+               [(0.35, (1.0 - h, 1.0 - 0.4 * h, 1.0)), (0.5, (1.0, 1.0, 1.0)), (0.65, (1.0, 1.0 - 0.35 * h, 1.0 - 1.1 * h))],
+               -800, 1600)
     # grime multiplier: darken occluded areas (the deep Factorio crevices)
     grime = map_range(ao.outputs["AO"], 0.0, 1.0, -800, -500, to_min=0.12, to_max=1.0)
     # edge highlight mask: rounded edges that are convex (short-range AO stays high there, while
@@ -545,11 +621,15 @@ def _weathered_material(name, paint, bare, rust, wear_amt, rust_amt, rough, meta
     edge_hi = math_node("MULTIPLY", math_node("MULTIPLY", edge, convex, -650, -1100), eh["amount"],
                         -500, -1100, clamp=True)
 
-    c1 = mix_rgb(wear, hex_lin(paint), hex_lin(bare), -150, -200)
-    c2 = mix_rgb(rust_mask, c1, hex_lin(rust), 50, -100)
+    c1 = mix_rgb(chip_rim, paint_rgb.outputs[0], scaled(rust_lin, 0.75), -150, -100)
+    c1 = mix_rgb(wear, c1, hex_lin(bare), -50, -200)
+    c2 = mix_rgb(rust_mask, c1, rust_col, 50, -100)
+    c2 = mix_rgb(streak, c2, rust_col, 100, 500)
     c2 = mix_rgb(ground_dirt, c2, hex_lin("#3b2e22"), 150, -300)
-    c2 = mul_rgb(c2, speckle, 300, 300)
-    c2 = mul_rgb(c2, streak, 300, 600)
+    c2 = mix_rgb(stain, c2, hex_lin("#201e1d"), 200, 1300)
+    c2 = mix_rgb(dust, c2, hex_lin("#8a8070"), 250, 1900)
+    c2 = mix_rgb(1.0, c2, grain.outputs["Color"], 300, 300, blend="MULTIPLY")
+    c2 = mix_rgb(1.0, c2, hue, 300, 1600, blend="MULTIPLY")
     c3 = mul_rgb(c2, grime, 300, -500)
     c4 = mix_rgb(edge_hi, c3, hex_lin(eh["color"]), 420, -500)
 
@@ -589,13 +669,15 @@ def _lamp_material(name, color, strength):
     return mat
 
 
-def create_material_library(edge_highlights=None):
-    """(Re)build the FA_* materials. edge_highlights overrides keys of EDGE_HIGHLIGHTS."""
+def create_material_library(edge_highlights=None, weathering=None):
+    """(Re)build the FA_* materials. edge_highlights overrides keys of EDGE_HIGHLIGHTS,
+    weathering keys of WEATHERING."""
     made = []
     for name, (paint, bare, rust, wear, rust_amt, rough, metal) in MATERIALS.items():
-        made.append(_weathered_material(name, paint, bare, rust, wear, rust_amt, rough, metal, edge_highlights))
+        made.append(_weathered_material(name, paint, bare, rust, wear, rust_amt, rough, metal, edge_highlights,
+                                        weathering))
     bpy.data.materials["FA_Mask"]["fa_mask"] = True
-    made.append(_hazard_material(edge_highlights))
+    made.append(_hazard_material(edge_highlights, weathering))
     for name, (color, strength) in LAMPS.items():
         made.append(_lamp_material(name, color, strength))
     for m in made:
@@ -604,13 +686,14 @@ def create_material_library(edge_highlights=None):
     return made
 
 
-def _hazard_material(edge_highlights=None):
+def _hazard_material(edge_highlights=None, weathering=None):
     """Yellow/black diagonal hazard stripes, grimed like the rest."""
-    base = _weathered_material("FA_Hazard", "#d9a520", "#8f8a80", "#5a3a24", 0.6, 0.3, 0.6, 0.0, edge_highlights)
+    base = _weathered_material("FA_Hazard", "#d9a520", "#8f8a80", "#5a3a24", 0.6, 0.3, 0.6, 0.0, edge_highlights,
+                               weathering)
     nt = base.node_tree
     N, L = nt.nodes, nt.links
     coord = next(n for n in N if n.bl_idname == "ShaderNodeTexCoord")
-    first_mix = min((n for n in N if n.bl_idname == "ShaderNodeMix"), key=lambda n: n.location.x)
+    paint = N["FA_Paint"]
     wave = N.new("ShaderNodeTexWave")
     wave.location = (-650, 120)
     wave.wave_type = "BANDS"
@@ -629,7 +712,8 @@ def _hazard_material(edge_highlights=None):
     L.new(step.outputs[0], stripes.inputs[0])
     sock(stripes.inputs, "A").default_value = (*hex_lin("#d9a520"), 1.0)
     sock(stripes.inputs, "B").default_value = (*hex_lin("#1a1714"), 1.0)
-    L.new(sock(stripes.outputs, "Result"), sock(first_mix.inputs, "A"))
+    for link in list(paint.outputs[0].links):
+        L.new(sock(stripes.outputs, "Result"), link.to_socket)
     return base
 
 
@@ -1081,7 +1165,7 @@ def _cli(argv):
             cfg["samples"], cfg["supersample"] = 16, 1
 
     if a.cmd == "materials":
-        create_material_library(cfg.get("edge_highlights"))
+        create_material_library(cfg.get("edge_highlights"), cfg.get("weathering"))
     elif a.cmd == "setup":
         setup_rig(bpy.context.scene, cfg)
     elif a.cmd == "render":

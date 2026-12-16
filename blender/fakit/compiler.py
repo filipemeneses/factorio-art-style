@@ -114,7 +114,8 @@ class Compiler:
         scene.frame_start, scene.frame_end = 1, self.loop
         scene.render.fps = 60
         bpy.context.preferences.edit.keyframe_new_interpolation_type = "LINEAR"
-        fr.create_material_library((self.spec.get("render") or {}).get("edge_highlights"))
+        rs = self.spec.get("render") or {}
+        fr.create_material_library(rs.get("edge_highlights"), rs.get("weathering"))
         self.static = fr.ensure_collection("Static", scene.collection)
         self.moving = fr.ensure_collection("Moving", scene.collection)
         fr.setup_rig(scene, {"tiles": self.tiles, "anchor": "center" if self.kind != "building" else "footprint"})

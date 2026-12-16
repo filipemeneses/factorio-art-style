@@ -100,6 +100,22 @@ def mesh_frustum(name, top, bottom, h, open_top=False):
     return _mesh(name, bm)
 
 
+def mesh_lump(name, size, seed, rough=0.28):
+    """Irregular rock (ore, coal, stone): an icosphere with every vertex pushed in or out and the
+    underside flattened, so it sits in a pile. Faceted enough to catch light like vanilla ore,
+    without the straight edges (and 1 px edge lines) of a box."""
+    import random
+    rng = random.Random(seed)
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.5)
+    for v in bm.verts:
+        v.co *= 1.0 + rng.uniform(-rough, rough)
+        if v.co.z < -0.15:
+            v.co.z = -0.15 + (v.co.z + 0.15) * 0.4
+    bmesh.ops.scale(bm, vec=size, verts=bm.verts)
+    return _mesh(name, bm)
+
+
 def mesh_torus(name, major, minor, seg=32, ring=10):
     verts, faces = [], []
     for i in range(seg):
@@ -232,6 +248,11 @@ class Builder:
         o = self.add(name, me, mat, loc, AXIS_ROT[axis], parent, 0.0)
         add_solidify(o, thickness)
         return o
+
+    def lump(self, name, size, loc=(0, 0, 0), mat="@ore", rot=(0, 0, 0), seed=0, parent=None):
+        me = mesh_lump(name, size, seed)
+        set_smooth(me, 55)
+        return self.add(name, me, mat, loc, rot, parent, 0.0)
 
     def torus(self, name, major, minor, loc=(0, 0, 0), mat="@accent", axis="z", parent=None):
         me = mesh_torus(name, major, minor)

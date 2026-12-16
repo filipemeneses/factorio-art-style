@@ -12,6 +12,11 @@ against vanilla peers read from your own game install (never sent anywhere):
   saturation, warmth                         colour
   fine detail                                mean |Laplacian| of value: rivets, edges, grime
   shape contrast                             value spread at 16 px/tile: does it read zoomed out?
+  mid detail                                 lightness detail 2-4 px across: parts, bolts, chips
+  fine / coarse                              1 px detail over 8 px detail: noise or structure?
+  colour grain                               local spread of hue/chroma: one-hue noise or paint,
+                                             rust and grime of different colours
+  hard edges                                 % of 1 px steps over 25 L*: over-sharpened outlines
   palette distance                           mean CIELAB distance from our 8 main colours to
                                              the peers' (lower = same palette)
 
@@ -78,6 +83,10 @@ TOL = {
     "warmth": (0.03, "warmth (R-B)"),
     "detail": (0.02, "fine detail"),
     "shape_contrast": (0.02, "shape contrast @16px/tile"),
+    "mid_detail": (0.004, "mid detail (2-4 px)"),
+    "fine_coarse": (0.10, "fine / coarse detail"),
+    "colour_grain": (0.5, "colour grain"),
+    "hard_edges": (1.0, "% hard 1-px edges"),
 }
 GEMINI = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 BG = (98, 82, 62)          # dirt-like backdrop for model-facing images
@@ -188,6 +197,52 @@ def palette(rgb, k=8, iters=12, seed=0):
     return cen, w
 
 
+def _erode(mask, n=1):
+    m = mask
+    for _ in range(n):
+        p = np.pad(m, 1, constant_values=False)
+        m = p[1:-1, 1:-1] & p[:-2, 1:-1] & p[2:, 1:-1] & p[1:-1, :-2] & p[1:-1, 2:]
+    return m
+
+
+def pixel_feel(rgb, op):
+    """How the pixels are made, measured in CIELAB inside the silhouette (3 px in from the edge).
+    Blurs are normalised by the opaque mask, so the transparent outside doesn't count as detail.
+
+    mid_detail    mean |G(0.7) - G(2.8)| of L*/100: detail 2-4 px across (parts, bolts, chips)
+    fine_coarse   mean |L - G(0.7)| over mean |G(2.8) - G(5.6)|: 1 px detail against 8 px
+                  detail. Vanilla is below 1: its detail is structure, not pixel noise.
+    colour_grain  mean local std (sigma 1 px) of a* plus b*: rust, primer, grime and paint of
+                  different hues next to each other. One-hue speckle scores low.
+    hard_edges    % of pixels with a 1 px step of more than 25 L*: crisp outlines and sharpening
+    """
+    from spritesheet import gaussian
+    inner = _erode(op, 3)
+    if not inner.any():
+        return {"mid_detail": 0.0, "fine_coarse": 0.0, "colour_grain": 0.0, "hard_edges": 0.0}
+    lab = _lab(rgb.reshape(-1, 3).astype(np.float64) * 255.0).reshape(rgb.shape).astype(np.float32)
+    w = op.astype(np.float32)
+
+    def blur(x, s):
+        return gaussian(x * w, s) / np.maximum(gaussian(w, s), 1e-4)
+
+    L = lab[..., 0] / 100.0
+    g07, g28, g56 = blur(L, 0.7), blur(L, 2.8), blur(L, 5.6)
+    fine = np.abs(L - g07)[inner].mean()
+    coarse = np.abs(g28 - g56)[inner].mean()
+
+    def local_std(x):
+        m = blur(x, 1.0)
+        return np.sqrt(np.maximum(blur(x * x, 1.0) - m * m, 0))
+
+    grain = (local_std(lab[..., 1]) + local_std(lab[..., 2]))[inner].mean()
+    step = np.maximum(np.abs(L[:-1, 1:] - L[:-1, :-1]), np.abs(L[1:, :-1] - L[:-1, :-1]))
+    return {"mid_detail": float(np.abs(g07 - g28)[inner].mean()),
+            "fine_coarse": float(fine / max(coarse, 1e-6)),
+            "colour_grain": float(grain),
+            "hard_edges": float((step[inner[:-1, :-1]] > 0.25).mean() * 100)}
+
+
 def metrics(im):
     a = np.asarray(im.convert("RGBA"), dtype=np.float32) / 255.0
     op = a[..., 3] > 0.5
@@ -211,6 +266,7 @@ def metrics(im):
         "warmth": float((rgb[..., 0] - rgb[..., 2])[op].mean()),
         "detail": float(lap[inner].mean()) if inner.any() else 0.0,
         "shape_contrast": float(sv.std()) if sv.size else 0.0,
+        **pixel_feel(rgb, op),
         "pixels": int(op.sum()),
         "_palette": palette((rgb[op] * 255).astype(np.float64)),
     }

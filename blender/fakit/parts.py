@@ -15,6 +15,7 @@ anything thinner than about 4 cm disappears, so trims and rivets are at least th
 """
 import math
 import random
+import zlib
 
 from mathutils import Vector
 
@@ -79,7 +80,8 @@ MOVING_TYPES = {"fan", "flywheel", "gears", "crank_press", "piston", "conveyor",
 
 
 def _rng(p):
-    return random.Random(hash((p["id"], p.get("seed", 0))) & 0xFFFFFFFF)
+    # crc32, not hash(): Python salts str hashes per process, which made every build different
+    return random.Random(zlib.crc32(f"{p['id']}:{p.get('seed', 0)}".encode()))
 
 
 # ---------------------------------------------------------------------------------------------
@@ -115,13 +117,13 @@ def flange(b, name, center, axis, r, mat="@metal", bolts=6):
 
 
 def ore_chunks(b, name, lo, hi, n, rng, mat="@ore", parent=None):
-    """Small irregular lumps (ore, coal) scattered in a box."""
+    """Irregular rounded lumps (ore, coal) scattered in a box."""
     for i in range(n):
-        s = rng.uniform(0.06, 0.11)
+        s = rng.uniform(0.07, 0.13)
         c = (rng.uniform(lo[0], hi[0]), rng.uniform(lo[1], hi[1]), rng.uniform(lo[2], hi[2]))
-        rot = (rng.uniform(0, 3), rng.uniform(0, 3), rng.uniform(0, 3))
-        b.box(f"{name}{i}", (s, s * rng.uniform(0.7, 1.1), s * rng.uniform(0.6, 0.9)), c, mat, rot=rot,
-              bevel=0.012, parent=parent)
+        rot = (rng.uniform(-0.4, 0.4), rng.uniform(-0.4, 0.4), rng.uniform(0, 6.3))
+        b.lump(f"{name}{i}", (s, s * rng.uniform(0.75, 1.1), s * rng.uniform(0.55, 0.8)), c, mat, rot=rot,
+               seed=rng.randrange(1 << 30), parent=parent)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -378,10 +380,11 @@ def hopper(b, p):
                 u, v = rng.uniform(-0.92, 0.92), rng.uniform(-0.92, 0.92)
                 # surface height: flat top inside the plateau, linear slope down to the rim
                 t = max((abs(u) - 0.45) / 0.55, (abs(v) - 0.55) / 0.45, 0.0)
-                sz = rng.uniform(0.06, 0.11)
-                b.box(f"ore{i}", (sz, sz * rng.uniform(0.7, 1.1), sz * rng.uniform(0.6, 0.9)),
-                      (u * fw / 2, v * fd / 2, zf + hp * (1 - t)), p["load"],
-                      rot=(rng.uniform(0, 3), rng.uniform(0, 3), rng.uniform(0, 3)), bevel=0.012)
+                sz = rng.uniform(0.07, 0.13)
+                b.lump(f"ore{i}", (sz, sz * rng.uniform(0.75, 1.1), sz * rng.uniform(0.55, 0.8)),
+                       (u * fw / 2, v * fd / 2, zf + hp * (1 - t)), p["load"],
+                       rot=(rng.uniform(-0.4, 0.4), rng.uniform(-0.4, 0.4), rng.uniform(0, 6.3)),
+                       seed=rng.randrange(1 << 30))
         else:
             ore_chunks(b, "ore", (-fw / 2 + 0.06, -fd / 2 + 0.06, zf), (fw / 2 - 0.06, fd / 2 - 0.06, zf + 0.04),
                        int(fw * fd * p["chunks"]), rng, mat=p["load"])
@@ -756,7 +759,7 @@ def conveyor(b, p):
         seg = b.empty(f"seg{i}", (0, 0, h - 0.035))
         b.box(f"cleat{i}", (0.035, wd - 0.04, 0.035), (0, 0, 0.0), "@metal", bevel=0.0, parent=seg)
         if p["load"]:
-            rng = random.Random(7 if same else hash((p["id"], i)) & 0xFFFF)
+            rng = random.Random(7 if same else zlib.crc32(f"{p['id']}:{i}".encode()))
             ore_chunks(b, f"ore{i}_", (sp * 0.2, -wd * 0.32, 0.02), (sp * 0.8, wd * 0.32, 0.05), 4, rng,
                        mat=p["load"], parent=seg)
         x0 = i * sp

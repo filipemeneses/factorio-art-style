@@ -9,7 +9,8 @@ described inline so you can re-check anything against a newer game version.
 
 ## 1. How Wube actually makes the sprites
 
-Their pipeline (FFF-146, FFF-218), in order:
+Their pipeline (FFF-146, FFF-218), in order. [FFF_NOTES.md](FFF_NOTES.md) collects every Friday Facts
+post on the art, with notes on how Wube brainstorms and redesigns entities.
 
 1. **Concept & requirements.** A designer prototypes the entity with placeholder art. The art team
    then fixes the visual requirements: colours, animations, layers, and mood. A sketch comes next.
@@ -172,10 +173,35 @@ Rules that fall out of this:
   turns convex edges into polished light metal (`EDGE_HIGHLIGHTS` in `factorio_rig.py`). Without
   it, the demo's p99 was 0.80 and only 0.5 % of its pixels were above 0.85.
 * **Cavity grime.** AO-driven darkening plus brown dirt in concave areas.
+* **Colour, not just brightness.** Wear shows a different hue underneath: blue or cream paint
+  chips to brown primer and grey metal, rust runs from dark brown to orange, dust is pale and grey,
+  oil and soot are near-black. The rig's `WEATHERING` (chips, rust tones, streaks, stains, dust,
+  grain, hue drift) does this procedurally.
 * **Greebles.** Rivets, bolts, cables, small pipes, hatches and vents. Vanilla is *dense* with
   detail, but every detail reads as a clear light/dark shape at 64 px/tile.
 * **Hazard stripes** (yellow/black) and small coloured cables are used sparingly as accents.
 * **No outlines.** Edges are defined by lighting contrast and the paint-over, not by drawn lines.
+
+### Pixel feel (measured)
+Why a render that matches vanilla's brightness and palette can still look "off" up close.
+Measured by `tools/score.py` on the main sprites, inside the silhouette:
+
+| | Buildings (AM2, chemical plant, centrifuge, oil refinery, steam engine) | Turrets (gun, laser) | Vehicles (car, tank) |
+|---|---|---|---|
+| mid detail, 2–4 px (L*/100) | 0.050–0.074 | 0.080–0.100 | 0.067–0.077 |
+| 1 px detail ÷ 8 px detail | 0.40–0.93 | 0.57–0.69 | 0.68–0.84 |
+| colour grain (local a*+b* spread) | 4.3–8.3 | 4.5–4.8 | 3.3–3.7 |
+| hard 1 px edges (steps over 25 L*) | 2–11 % | 11–13 % | 7–14 % |
+
+* **Detail lives at the scale of parts.** Every vanilla sprite has less energy at 1 px than at
+  8 px. A 1 px unsharp mask, 1 px speckle or thin bright outlines push that ratio above 1: the
+  render reads as noisy and over-sharpened, not detailed. The paint-over adds contrast at the scale
+  of parts (crevices darker, rims lighter), which is what the packer's contrast masks imitate.
+* **Colour varies at every scale from 1 to 8 px**, about equally. Brightness-only noise leaves
+  each surface one hue. Half of the gun turret's colour grain sits in a fifth of its pixels: brass
+  ammo, a rusty gear ring, orange rust against grey steel. Colour variety is composition (small
+  parts in contrasting materials) as much as texture.
+* **Hard steps where parts meet, no halos around them.**
 
 ### Readability
 * Strong silhouette at **zoom 0.5** (32 px/tile): squint-test your render.
@@ -247,6 +273,7 @@ Rules that fall out of this:
 ---
 
 ## Sources
+* [FFF_NOTES.md](FFF_NOTES.md): notes on all the Friday Facts posts about the art
 * [FFF-146 – The GFX workflow](https://factorio.com/blog/post/fff-146): Blender, Photoshop contrast masks, After Effects, spritesheeter.py
 * [FFF-218 – Import bpy, Export player](https://factorio.com/blog/post/fff-218): bpy-generated render layers, colour masks, tint alpha 0.5
 * [FFF-227 – Rendering, Trees](https://factorio.com/blog/post/fff-227): separate shadow sprites, merged shadows

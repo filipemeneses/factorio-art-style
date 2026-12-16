@@ -11,8 +11,9 @@ RENDER_DIR is the folder written by `blender/factorio_rig.py render` (it holds m
 For every layer in the manifest this:
   * downsamples supersampled frames (premultiplied-alpha Lanczos)
   * processes it by pass type:
-      main        edge-clarity sharpen, local contrast and a Screen highlight pass (stand-ins for
-                  Wube's Photoshop paint-over)
+      main        local contrast, contrast masks (Multiply into crevices, Screen onto rims, at
+                  2-4 px) and a Screen highlight pass: stand-ins for Wube's Photoshop paint-over
+                  (FFF-146). An optional 1 px unsharp mask is off by default.
       shadow      pure black, alpha levelled to ~1 inside (engine applies shadow opacity)
       glow        RGB on black, no alpha (drawn additively)
       mask        greyscale + alpha (apply_runtime_tint)
@@ -125,6 +126,25 @@ def sharpen(arr, amount, clarity):
     return np.concatenate([np.clip(rgb, 0, 1), arr[..., 3:4]], axis=2)
 
 
+def contrast(arr, cavity, edges, sigma=3.0, gain=8.0):
+    """The paint-over's contrast masks (FFF-146): a Multiply copy and a Screen copy of the image,
+    each revealed through a mask. Wube's artists paint those masks by hand to deepen crevices and
+    pick out rims; here they come from the image at 2-4 px scale. Pixels darker than their
+    surroundings (gaps, undersides, the dark side of a part) get the Multiply copy, pixels lighter
+    than their surroundings (rims, ridges, lit edges) get the Screen copy. Unlike a small-radius
+    unsharp mask this adds structure at the scale of parts, not 1 px outlines."""
+    if cavity <= 0 and edges <= 0:
+        return arr
+    arr = bleed(arr)
+    rgb = arr[..., :3]
+    lum = (rgb * [0.2126, 0.7152, 0.0722]).sum(2)
+    d = gaussian(lum, 1.0) - gaussian(lum, sigma)      # band-pass: parts, not pixels
+    dark = (np.clip(-d * gain, 0, 1) * cavity)[..., None]
+    lit = (np.clip(d * gain, 0, 1) * edges)[..., None]
+    rgb = rgb + dark * (rgb * rgb - rgb) + lit * ((1 - (1 - rgb) ** 2) - rgb)
+    return np.concatenate([np.clip(rgb, 0, 1), arr[..., 3:4]], axis=2)
+
+
 def highlights(arr, amount, lo=0.45, hi=0.85, sigma=2.0):
     """Screen pass through a highlight mask, like the paint-over's Screen layer (FFF-146): pixels
     that are bright AND brighter than their surroundings (edges, rims, sunlit tops) are screened
@@ -148,6 +168,8 @@ def process(arr, kind, args):
         arr[..., 3] = np.where(arr[..., 3] < 2 / 255, 0, arr[..., 3])
     if kind == "main":
         arr = sharpen(arr, args.sharpen, args.clarity)
+        arr = contrast(arr, getattr(args, "cavity", 0.0), getattr(args, "edges", 0.0),
+                       getattr(args, "contrast_radius", 3.0))
         return highlights(arr, getattr(args, "highlights", 0.0))
     if kind == "shadow":
         lo, hi = args.shadow_levels
@@ -660,8 +682,16 @@ def main(argv=None):
     ap.add_argument("--name", help="file prefix (default: entity name from the manifest)")
     ap.add_argument("--mod-path", help='Lua path of --out, e.g. "__my-mod__/graphics/entity/my-entity"')
     ap.add_argument("--preview-dir", help="where preview.gif / preview.html go (default: RENDER_DIR/../preview)")
-    ap.add_argument("--sharpen", type=float, default=0.45, help="edge-clarity unsharp amount (main/mask)")
-    ap.add_argument("--clarity", type=float, default=0.30, help="local contrast boost (main)")
+    ap.add_argument("--sharpen", type=float, default=0.0,
+                    help="1 px unsharp amount (main/mask). Off by default: it draws the 1 px outlines and "
+                         "pixel noise vanilla doesn't have (score.py fine/coarse, hard edges)")
+    ap.add_argument("--clarity", type=float, default=0.30, help="local contrast boost at ~6 px (main)")
+    ap.add_argument("--cavity", type=float, default=1.0,
+                    help="contrast mask: Multiply into pixels darker than their surroundings, 0-1 (main)")
+    ap.add_argument("--edges", type=float, default=0.25,
+                    help="contrast mask: Screen onto pixels lighter than their surroundings, 0-1 (main)")
+    ap.add_argument("--contrast-radius", type=float, default=3.0,
+                    help="scale of the contrast masks in px; they act between 1 px and this")
     ap.add_argument("--highlights", type=float, default=0.0,
                     help="Screen highlight pass on bright local peaks (main), 0-1.5")
     ap.add_argument("--shadow-levels", type=float, nargs=2, default=[0.06, 0.80], metavar=("LO", "HI"))

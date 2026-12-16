@@ -10,7 +10,8 @@ animation loop seamless, renders it exactly like vanilla (45° ortho camera, 64 
 the west), packs the sheets and Lua, and writes a mod. You judge the result from images and
 numbers, then edit the spec. Never hand-model in Blender or hand-write sprite Lua.
 
-Read first: `docs/SPEC.md` (every part and key). Background: `docs/STYLE_GUIDE.md`.
+Read first: `docs/SPEC.md` (every part and key). Background: `docs/STYLE_GUIDE.md`, and
+`docs/FFF_NOTES.md` for how Wube's artists design and redesign entities.
 Examples to copy from: `examples/stamp-mill/stamp_mill.yaml` (5×5 building with press, gears,
 flywheel, belt), `examples/autocannon-turret/autocannon_turret.yaml`,
 `examples/ore-hauler/ore_hauler.yaml`.
@@ -22,7 +23,9 @@ Set `BLENDER_EXE` if Blender is not on PATH.
 
 1. **Brief.** Get the entity's kind, footprint, function and three mood keywords (vanilla's
    foundry brief was "heavy, industrial, powerful"). Pick 1–3 vanilla peers of similar size and
-   role (`tools/score.py --help` lists the known ones).
+   role (`tools/score.py --help` lists the known ones). Wube's design checks (FFF_NOTES.md): the
+   function reads at a glance, it still reads in rows of itself, it doesn't hide its neighbours,
+   connection points are obvious, and only important things are bright, tall or moving.
 2. **Spec, big masses first.** The footprint must look full: vanilla buildings cover it with
    machine mass and show little bare base. Then add moving parts where the camera sees them
    (wheels and gears on south faces, fans on top). Then detail: pipes, ladders, lamps, louvres,
@@ -53,9 +56,14 @@ Set `BLENDER_EXE` if Blender is not on PATH.
 | mean brightness high | A big light roof dominates: darker `roof_paint`, or break it up with `greebles`. |
 | highlights (p99) / bright pixels low | Light bare metal facing up (`bare_steel` barrels, roofs, bumpers) and rounded forms: `cylinder` with `bands`, `rims`, `top: dome`. Then `pack: {highlights: ...}` (default 0.4 buildings, 0.9 turrets and vehicles). Thin bevels alone add edge lines, not bright areas. |
 | warmth low (too blue or grey) | `frame: iron`, cream or rust accents, copper/brass fittings, less blue area. |
-| warmth or saturation high | Drop hazard trim first (`trim: null`, no `@trim` boxes): it is the most saturated, busiest material. Then fewer accent parts, more steel. |
+| warmth or saturation high | Drop hazard trim first (`trim: null`, no `@trim` boxes): it is the most saturated, busiest material. Then big rusty-iron areas (`frame: steel`), `render: {weathering: {rust_tones: 0.2, dust: 0.7}}`, fewer accent parts. |
 | fine detail low | `greebles: N` on roofs, `panels: riveted`, louvres, more small parts. |
 | fine detail high, noisy | Hazard stripes, then ore loads (`chunks` lower), tiny parts, `greebles` down. A loaded vehicle can stay above an empty peer: say so in the report. |
+| mid detail (2–4 px) low | More parts 4–8 cm across: bolts, brackets, small pipes, hatches, chips (`weathering: {chips: 1.5}`). Then `pack: {cavity, edges}` up. |
+| mid detail high | `pack: {edges, cavity}` down; fewer thin parallel rims and frames. |
+| fine / coarse high | Keep `sharpen` 0. Then ore loads (`chunks` lower), tiny parts, thin bright rims side by side. Bigger, fewer parts beat many tiny ones. |
+| colour grain low | Small parts in contrasting materials next to each other: brass or copper fittings, a red accent on steel, ammo belts, cables, rust on bare metal. Texture alone (`weathering`) reaches about 3; vanilla's extra comes from composition. |
+| hard edges high | Thin parallel rims and frames with bright edges, light roofs against dark walls; `pack: {edges}` down, `sharpen` 0. |
 | shape contrast low (muddy when zoomed out) | Light tops against darker walls, strong value steps between big masses, a tall element (chimney, tank). |
 | palette distance high | Stick to the library's paint colours and `ore_*` loads. |
 | critique: "too clean" or "boxy" | Replace housings with banded `cylinder` drums, wrap pipes around the body, stack forms. Vanilla avoids big plain planes; turrets and vehicles are round, bare, rusty metal rather than painted boxes. |

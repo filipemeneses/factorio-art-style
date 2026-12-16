@@ -9,15 +9,19 @@
     "steam-engine"
   ],
   "metrics": {
-    "value_mean": 0.28295794129371643,
-    "value_p95": 0.7960784435272217,
-    "value_p99": 0.8974877595901489,
-    "bright_pct": 2.1855370399210923,
-    "sat_mean": 0.3247833549976349,
-    "warmth": 0.07123321294784546,
-    "detail": 0.17227888107299805,
-    "shape_contrast": 0.21469153463840485,
-    "pixels": 96315
+    "value_mean": 0.2796436548233032,
+    "value_p95": 0.772549033164978,
+    "value_p99": 0.8745098114013672,
+    "bright_pct": 1.6301695584005647,
+    "sat_mean": 0.3333524465560913,
+    "warmth": 0.07235823571681976,
+    "detail": 0.1399461328983307,
+    "shape_contrast": 0.20821835100650787,
+    "mid_detail": 0.06643915921449661,
+    "fine_coarse": 0.8348752856254578,
+    "colour_grain": 3.1083028316497803,
+    "hard_edges": 10.318914556202692,
+    "pixels": 96309
   },
   "bands": {
     "mean brightness": [
@@ -59,42 +63,32 @@
       0.14483628749847413,
       0.21888167083263396,
       true
+    ],
+    "mid detail (2-4 px)": [
+      0.04644479295611381,
+      0.07785198026895523,
+      true
+    ],
+    "fine / coarse detail": [
+      0.29485162496566775,
+      1.0283128380775453,
+      true
+    ],
+    "colour grain": [
+      3.8125219345092773,
+      8.764838218688965,
+      false
+    ],
+    "% hard 1-px edges": [
+      1.1236949551968873,
+      11.913165266106443,
+      true
     ]
   },
-  "palette_distance": 3.9133589744084682,
+  "palette_distance": 3.423631203156323,
   "palette_ok": true,
-  "in_band": 9,
-  "of": 9,
+  "in_band": 12,
+  "of": 13,
   "loops_close": true,
-  "errors": 0,
-  "critique": {
-    "style_score": 4,
-    "strengths": [
-      "Correct orthographic camera angle and west-to-east directional shadow alignment.",
-      "Clear visual readability of core components (flywheel, gears, hopper, chimney).",
-      "Good industrial concept that fits the thematic tech tree."
-    ],
-    "differences": [
-      "Textures are overly clean and procedural, missing Factorio's signature oil grime, heavy rust patches, edge wear, and soot deposition.",
-      "The silhouette is blocky and geometric, lacking intricate visual noise like loose cables, external piping, and asymmetrical mechanical details.",
-      "The bright tan roof material feels out of place with the rest of the dark industrial palette and lacks surface detail density.",
-      "Gears, flywheels, and structural beams lack strong ambient occlusion and sharp metal specular edge highlights.",
-      "The conveyor belt and mini-hopper items look loosely placed rather than integrated into the machine's functional geometry."
-    ],
-    "fixes": [
-      "Replace the flat tan roof texture with corrugated steel plates, vents, and accumulated soot/dirt.",
-      "Add detailed dirt masks, grease stains around the gears/flywheel, and edge rust to all metal surfaces.",
-      "Break up the boxy building outline by adding external pipes, electrical conduit, hanging cables, and exposed structural framework.",
-      "Bake high-resolution ambient occlusion passes to deepen shadows underneath overhangs, gears, and railings.",
-      "Sharpen specular edge highlights on dark metal frames and gears to improve contrast when zoomed out."
-    ]
-  },
-  "blind": {
-    "rounds": 5,
-    "picked_ours_as_vanilla": 0,
-    "rate": 0.0,
-    "against": [
-      "oil-refinery (in-game, north)"
-    ]
-  }
+  "errors": 0
 }

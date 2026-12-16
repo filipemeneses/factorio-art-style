@@ -8,6 +8,7 @@ and look at PNG files.
 
 * Spec reference: [docs/SPEC.md](docs/SPEC.md)
 * Style facts (measured from vanilla): [docs/STYLE_GUIDE.md](docs/STYLE_GUIDE.md)
+* How Wube makes and redesigns the art (Friday Facts notes): [docs/FFF_NOTES.md](docs/FFF_NOTES.md)
 * Pipeline, options, troubleshooting: [docs/WORKFLOW.md](docs/WORKFLOW.md)
 
 Tools: `tools/kit.py` (spec → model → render → sheets → mod), `tools/ingame_shot.py` (real

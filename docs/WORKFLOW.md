@@ -96,11 +96,15 @@ clusters are combined with:
 * AO-driven cavity grime,
 * **edge highlights**: every edge is rounded in shading by a 1.5 cm Bevel normal, and convex
   edges become polished light metal that glints in the sun (concave corners keep their grime),
-* edge wear,
-* rust blotches,
+* chipped paint: a rust-brown rim with bare metal inside, mostly along edges,
+* rust blotches in tones from dark brown to orange,
 * dirt creeping up from the ground,
-* vertical rust streaks,
-* fine speckle grain.
+* vertical rust run-off streaks,
+* oil and soot stains and pale dust on top faces,
+* a 2 cm grain and a 5 cm warm/cool drift, so surfaces vary in hue and not only in brightness.
+
+The weathering strengths are `WEATHERING` in `factorio_rig.py`; a spec overrides them with
+`render: {weathering: {...}}` ([SPEC.md](SPEC.md#weathering)).
 
 `FA_Paint_Cream/Blue/Green/RustRed`, `FA_Steel_Dark`, `FA_Iron_Rusty`, `FA_Copper`, `FA_Brass`,
 `FA_Concrete`, `FA_Rubber`, `FA_Hazard` (stripes), `FA_Mask`, `FA_Lamp_Green/Orange/Blue/Red`.
@@ -213,9 +217,12 @@ render is duplicated with *Multiply* and *Screen*, then painted through black ma
 * For static layers, open `renders/<entity>/base/0/0000.png` in Krita or Photoshop and paint. Keep
   the canvas size, and keep the file at 2× if you supersampled. Then run the packer.
 * For animated layers, do the same with a batch action or AE-style comp per frame. Or rely on the
-  packer's automatic stand-in: `--sharpen` (edge clarity), `--clarity` (local contrast) and
-  `--highlights` (a Screen pass on bright local peaks, the paint-over's highlight strokes).
-  `kit.py` sets `--highlights` by kind: 0.4 for buildings, 0.9 for turrets and vehicles.
+  packer's automatic stand-in for those masks: `--cavity` and `--edges` (Multiply into pixels
+  darker than their surroundings, Screen onto pixels lighter, at 1 to `--contrast-radius` px),
+  `--clarity` (local contrast) and `--highlights` (a Screen pass on bright local peaks, the
+  paint-over's highlight strokes). `kit.py` sets them by kind ([SPEC.md](SPEC.md#kinds-and-what-gets-rendered)).
+  `--sharpen` (a 1 px unsharp mask) is off by default: it adds the 1 px outlines and pixel noise
+  that vanilla doesn't have.
 
 ### Automated paint-over with Gemini
 
@@ -268,8 +275,8 @@ return
 
 The packer also:
 * downsamples with premultiplied-alpha Lanczos;
-* sharpens, adds local contrast and, with `--highlights N`, screens bright local peaks toward
-  white (main layers);
+* adds local contrast and contrast masks (`--clarity`, `--cavity`, `--edges`) and, with
+  `--highlights N`, screens bright local peaks toward white (main layers);
 * makes shadows pure black with levelled alpha (`--shadow-levels`);
 * merges and levels contact AO (`--ao-levels`, `--ao-strength`);
 * trims every frame to one even-sized box;
@@ -384,7 +391,14 @@ the game will draw and measures them against vanilla peers read from your instal
 | saturation, warmth (R−B) | wrong palette temperature |
 | fine detail (mean Laplacian) | too plain, or noisy |
 | shape contrast at 16 px/tile | muddy when zoomed out |
+| mid detail (2–4 px) | too few parts, chips and bolts at the scale vanilla's detail lives |
+| fine / coarse detail (1 px over 8 px) | pixel noise or sharpening instead of structure |
+| colour grain (local spread of a*, b*) | surfaces that vary only in brightness, one hue each |
+| hard 1 px edges | outlines and over-sharpening |
 | palette distance (CIELAB) | colours vanilla doesn't use |
+
+The last four are the "pixel feel" metrics ([STYLE_GUIDE.md](STYLE_GUIDE.md#pixel-feel-measured)):
+they catch a render that matches vanilla's light and palette but still looks different up close.
 
 Each metric passes when it is inside the peers' range plus a tolerance. Default peers:
 assembling machine 2, chemical plant, centrifuge, oil refinery and steam engine for buildings;
@@ -399,13 +413,15 @@ metric are in the skill
   in-game screenshot and asks, sides shuffled, which one is from the base game. About 50 % means
   indistinguishable. This sends a screenshot that includes the vanilla sprite, so it is opt-in.
 
-Benchmark history for the 5×5 stamp mill:
+Benchmark history for the 5×5 stamp mill. Until the pixel-feel pass the card had 9 metrics; it
+now has 13, and the version before that pass scores 10 / 13 on it.
 
 | Version | Metrics in band | In-game vs oil refinery (mean / p99) | Critique | Blind test |
 |---|---|---|---|---|
 | steel deck, blue roof | 4 / 9 (too dark, too cool) | −0.09 / −0.08 | | |
 | concrete deck, cream roof | **9 / 9** | −0.02 / +0.01 | 6 / 10: too clean, boxy | 0 / 6 picked as vanilla |
 | same, with the bare-steel library and highlight pass 0.4 | **9 / 9** | −0.02 / +0.07 | 4 / 10: too clean, blocky, tan roof | 0 / 5 |
+| same, pixel-feel pass (weathering with hue, contrast masks, no 1 px sharpen) | **12 / 13** (colour grain) | −0.02 / +0.04 | | |
 
 The turret and the vehicle. Rows marked * were scored against one peer, drawn head only (the gun
 turret, the car), so their bands were narrower; the rest use gun turret + laser turret and
@@ -419,6 +435,11 @@ car + tank.
 | hauler, blue paint * | 1 / 9 | −0.03 / −0.15 | | |
 | hauler, warm grey paint, cream roof * | 5 / 9 | +0.02 / −0.12 | | |
 | hauler, steel body, bare-steel roof, no hazard trim | **8 / 9** (detail: the ore load) | +0.00 / +0.00 | 5 / 10: roof reads as concrete, ore as loose cubes | 0 / 5 |
+| turret, pixel-feel pass | **12 / 13** (colour grain) | −0.04 / −0.03 | | |
+| hauler, pixel-feel pass, steel frame, rounded ore, `highlights: 1.2` | **10 / 13** (fine / coarse, colour grain, hard edges) | +0.00 / −0.03 | | |
+
+On the 13-metric card the versions before the pixel-feel pass score 10 / 13 (turret) and 9 / 13
+(hauler).
 
 What moved the numbers, in order of effect:
 
@@ -430,12 +451,37 @@ What moved the numbers, in order of effect:
    largest source of saturation and fine detail.
 4. **Round forms** (banded, domed `cylinder`) instead of a box head.
 
-The numbers now match vanilla for all three. Gemini still picks the base-game sprite every time,
-and its critiques agree on what is left: surfaces too clean (no oil, soot, grime streaks), no
-loose cables, hoses or feeds, loads that read as loose cubes rather than a pile, and big flat
-light roofs that read as concrete. Those are part-library and material work, not metrics.
-Critique scores also move by ±2 between runs of the same sprite, so compare trends, not
-single scores.
+The pixel-feel pass (2026-12-16) moved the remaining "looks different up close" metrics:
+
+| | stamp mill before → after | turret | hauler |
+|---|---|---|---|
+| fine / coarse detail | 1.14 → 0.84 | 1.03 → 0.74 | 1.49 → 0.99 |
+| mid detail (2–4 px) | 0.056 → 0.066 | 0.060 → 0.079 | 0.080 → 0.079 |
+| colour grain | 3.10 → 3.11 | 2.44 → 2.50 | 2.17 → 1.94 |
+| hard 1 px edges | 12.7 → 10.3 % | 12.5 → 12.3 % | 22.2 → 15.6 % |
+
+5. **No 1 px sharpening; contrast at the scale of parts.** With no post at all, the raw render
+   already has vanilla's fine/coarse ratio but too little mid detail. The old 1 px unsharp mask
+   added energy only at 1 px: outlines and noise. The contrast masks (`--cavity`, `--edges`) use a
+   band-pass (1 px blur minus 3 px blur) as their mask, so they deepen gaps and lift rims at
+   2–4 px without touching single pixels. A plain high-pass mask still sharpened at 1 px.
+6. **Rounded ore lumps** instead of boxes: every box edge drew a 1 px highlight line.
+7. **Weathering with hue** (chips to rust-brown and bare metal, rust tones, stains, dust, coloured
+   grain). It brings surfaces close to vanilla's baseline colour grain (median 2.7 against the gun
+   turret's 3.3), but the averages barely move: half of vanilla's colour grain comes from small
+   parts in contrasting materials (brass ammo, a rusty gear ring, rust against grey steel). That is
+   composition work for the parts library. The hauler lost some by trading its rusty-iron bed for
+   steel, which fixed its saturation.
+8. **Lanczos downsampling stays.** A bilinear (triangle) downsample softened the hauler toward the
+   car but made the turret softer than the gun turret.
+
+Light and colour have matched vanilla for all three since the bare-steel pass. Before the
+pixel-feel pass, Gemini picked the base-game sprite every time, and its critiques agreed on what
+was left: surfaces too clean (no oil, soot, grime streaks), no loose cables, hoses or feeds, loads
+that read as loose cubes rather than a pile, and big flat light roofs that read as concrete. The
+pixel-feel pass answers the grime and the cubes; cables, feeds and denser, mixed-material parts
+are part-library work. Critique scores also move by ±2 between runs of the same sprite, so
+compare trends, not single scores.
 
 
 ---

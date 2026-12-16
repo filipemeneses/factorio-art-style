@@ -26,7 +26,8 @@ prototype:                     # what the generated mod copies from vanilla
   crafting_categories: [crafting, advanced-crafting]
   crafting_speed: 1
 render: {samples: 96}          # any factorio_rig config key (see WORKFLOW.md)
-pack: {highlights: 0.4}        # packer options: highlights, sharpen, clarity (see below)
+pack: {highlights: 0.4}        # packer options: highlights, cavity, edges, contrast_radius,
+                               # clarity, sharpen (see below)
 parts:
   - {id: base, type: plinth}
   - {id: hall, type: housing, on: base.top, at: [0, 0.5], size: [3, 2, 1.5], mask: true}
@@ -84,6 +85,29 @@ roofs and bumpers. Hazard stripes (`@trim`) are high-contrast and saturated, so 
 on small entities: one band on a turret pedestal was enough to push saturation and fine detail
 past vanilla's.
 
+### Weathering
+
+Every library material is painted, chipped, rusted and dirtied procedurally. The defaults are
+`WEATHERING` in `blender/factorio_rig.py`; override them for one entity in its `render:` block:
+
+```yaml
+render: {weathering: {chips: 1.4, rust_tones: 0.2, dust: 0.6}}
+```
+
+| Key | Default | Effect |
+|---|---|---|
+| `chips` | 1.0 | chipped paint (times the material's wear): a rust-brown rim, bare metal inside, mostly on edges |
+| `chip_scale` | 11 | size of the chips (higher = smaller) |
+| `rust_tones` | 0.35 | rust varies from dark brown to orange (0 = one colour) |
+| `streaks` | 0.45 | vertical rust run-off |
+| `stains` | 0.45 | oil and soot stains, mostly on top faces |
+| `dust` | 0.55 | pale, desaturated dust on top faces |
+| `grain` | 0.08 | 2 cm grain: dark specks cooler, light specks warmer |
+| `hue` | 0.12 | warm/cool drift of the whole surface at about 5 cm |
+
+Orange rust raises saturation and dust lowers it: if `score.py` says saturation is too high, lower
+`rust_tones` or raise `dust` before changing the palette.
+
 ## Part library
 
 Sizes are metres. Defaults are tuned to read at 64 px per tile; anything thinner than about 4 cm
@@ -96,7 +120,7 @@ disappears.
 | `plinth` | `size` (footprint − 0.2), `height` 0.16, `paint` @deck, `trim` @trim, `bolts` true, `plates` 0 | Base slab. `plates: 0.8` lays a tread-plate deck of 0.8 m plates. |
 | `housing` | `size` [2, 2, 1.2], `paint` @paint, `frame` @frame, `roof_paint` @paint, `panels` riveted, `roof` lip, `louvres` [], `hatch`, `mask` false, `greebles` 0 | Machine body: corner posts, skirt, seams, rivets, roof plates. `panels`: riveted / true / false. `roof`: lip / flat / none. `louvres: [{face, at: [u, h], size: [w, h]}]`. `mask: true` adds runtime-tint panels. `greebles: N` scatters N roof details. |
 | `tank` | `radius` 0.7, `height` 1.6, `paint` @light, `bands` 3, `top` dome, `ladder` false | Vertical tank. `top`: dome / flat. |
-| `hopper` | `top` [1.4, 1.4], `bottom` [0.5, 0.5], `height` 0.9, `legs` 0.5, `paint` @frame, `load` @ore, `fill` 0.8, `chunks` 70, `heap` 0 | Open bin on legs. `legs: 0` gives a truck bed; `load: null` leaves it empty. `chunks`: lumps per m² on the load. `heap: h` piles the load into a mound h m high. |
+| `hopper` | `top` [1.4, 1.4], `bottom` [0.5, 0.5], `height` 0.9, `legs` 0.5, `paint` @frame, `load` @ore, `fill` 0.8, `chunks` 70, `heap` 0 | Open bin on legs. `legs: 0` gives a truck bed; `load: null` leaves it empty. `chunks`: rounded lumps per m² on the load. `heap: h` piles the load into a mound h m high. |
 | `chimney` | `radius` 0.22, `height` 2, `paint` @frame, `bands` 3, `cap` true, `glow` false | Its top is reported as a smoke point. |
 | `pipe` | `path`, `radius` 0.11, `paint` @frame, `flanges` true | Flanges at the ends, elbows at the corners. |
 | `port` | `side` south, `offset` 0, `length` 0.6, `height` 0.35, `radius` 0.13 | Pipe stub ending on the footprint edge, like vanilla pipe connections. Placed by `side`/`offset`, not `on`. |
@@ -186,10 +210,21 @@ the compiler checks the result:
 | turret | head: `main`, `shadow`, `mask` in N directions. `-pedestal`: still `base`, `shadow` from the `base: true` parts | copy of gun-turret: pedestal in `base_visualisation`, head in every turret state |
 | vehicle | `main`, `shadow`, `glow`, `mask` in N directions | copy of car with `animation` |
 
-`kit.py pack` runs the packer with a Screen highlight pass that stands in for the bright strokes of
-Wube's paint-over: `highlights` 0.4 for buildings and 0.9 for turrets and vehicles. These match
-vanilla, where buildings reach p99 value 0.84–0.98 while the gun turret, laser turret, car and tank
-all reach 1.0. Override it, or `sharpen` and `clarity`, in the spec's `pack:` block.
+`kit.py pack` runs the packer with stand-ins for Wube's paint-over (FFF-146), set by kind:
+
+| Option | What it does | building | turret | vehicle |
+|---|---|---|---|---|
+| `cavity` | Multiply into pixels darker than their surroundings (gaps, undersides) | 1.0 | 1.0 | 0.6 |
+| `edges` | Screen onto pixels lighter than their surroundings (rims, lit edges) | 0.25 | 0.5 | 0.3 |
+| `contrast_radius` | scale of those two masks, in px | 3 | 3 | 3 |
+| `clarity` | local contrast at about 6 px | 0.3 | 0.3 | 0.15 |
+| `highlights` | Screen pass on bright local peaks (the paint-over's highlight strokes) | 0.4 | 0.9 | 0.9 |
+| `sharpen` | 1 px unsharp mask | 0 | 0 | 0 |
+
+They match vanilla's measured pixel feel ([STYLE_GUIDE.md](STYLE_GUIDE.md#pixel-feel-measured)):
+buildings reach p99 value 0.84–0.98 while the gun turret, laser turret, car and tank all reach 1.0;
+turrets carry the most structure at 2–4 px and vehicles the least; nothing in vanilla has a 1 px
+sharpening halo. Override any of them in the spec's `pack:` block.
 
 The canvas is sized automatically from the model, its rotation and its shadow. The mod's
 `factorio_version` comes from your installed game; set `factorio_version:` in the spec to

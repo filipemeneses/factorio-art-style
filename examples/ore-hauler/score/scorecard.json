@@ -6,15 +6,19 @@
     "tank"
   ],
   "metrics": {
-    "value_mean": 0.2691616117954254,
-    "value_p95": 0.8313725590705872,
+    "value_mean": 0.27974560856819153,
+    "value_p95": 0.8235294222831726,
     "value_p99": 0.9490196108818054,
-    "bright_pct": 4.155711364300322,
-    "sat_mean": 0.19479171931743622,
-    "warmth": 0.009230808354914188,
-    "detail": 0.23993094265460968,
-    "shape_contrast": 0.20604541897773743,
-    "pixels": 13692
+    "bright_pct": 3.9281542056074765,
+    "sat_mean": 0.1865256130695343,
+    "warmth": 0.01319606602191925,
+    "detail": 0.16840898990631104,
+    "shape_contrast": 0.2134048044681549,
+    "mid_detail": 0.07901684194803238,
+    "fine_coarse": 0.9914069771766663,
+    "colour_grain": 1.9429059028625488,
+    "hard_edges": 15.55573663624511,
+    "pixels": 13696
   },
   "bands": {
     "mean brightness": [
@@ -50,48 +54,38 @@
     "fine detail": [
       0.11423745334148407,
       0.21655171036720275,
-      false
+      true
     ],
     "shape contrast @16px/tile": [
       0.1821627575159073,
       0.22725254714488982,
       true
+    ],
+    "mid detail (2-4 px)": [
+      0.06270176982879638,
+      0.08102635228633881,
+      true
+    ],
+    "fine / coarse detail": [
+      0.5844612956047058,
+      0.9376058936119079,
+      false
+    ],
+    "colour grain": [
+      2.834644079208374,
+      4.2396674156188965,
+      false
+    ],
+    "% hard 1-px edges": [
+      5.7940312005426176,
+      15.006783389861582,
+      false
     ]
   },
-  "palette_distance": 3.4304739977792953,
+  "palette_distance": 2.9342399356252264,
   "palette_ok": true,
-  "in_band": 8,
-  "of": 9,
+  "in_band": 10,
+  "of": 13,
   "loops_close": true,
-  "errors": 0,
-  "critique": {
-    "style_score": 5,
-    "strengths": [
-      "Clear industrial vehicle silhouette and tracked movement footprint",
-      "Effective ground ambient occlusion shadow anchoring the sprite",
-      "Good contrast between chassis structure and internal hopper cargo"
-    ],
-    "differences": [
-      "Camera angle is too steep (almost 90\u00b0 top-down) rather than standard 45-degree orthographic projection",
-      "Top engine cover material uses an uncharacteristic high-frequency noise texture resembling concrete rather than dirty cast/painted metal",
-      "Edge highlights on tracks and frame are over-sharpened pure white outlines rather than natural specular bevel reflections",
-      "Ore payload consists of loose floating geometric cubes rather than a cohesive textured ore pile",
-      "Palette lacks classic Factorio industrial accents (rusty grime, engine wiring, hazard stripes, or warm metal hues)"
-    ],
-    "fixes": [
-      "Tilt camera to 45\u00b0 orthographic angle from the south to expose more front and side depth",
-      "Replace noisy top plate material with weathered sheet metal featuring subtle rust, oil stains, and edge wear",
-      "Tone down the post-processed edge highlights and rely on standard light-source bevel speculars",
-      "Model the ore load as a contiguous, shaded pile with realistic lighting and ambient occlusion between chunks",
-      "Add functional mechanical detail such as visible engine grilles, exhaust pipes, cables, and minor accent colors"
-    ]
-  },
-  "blind": {
-    "rounds": 5,
-    "picked_ours_as_vanilla": 0,
-    "rate": 0.0,
-    "against": [
-      "car (in-game, north)"
-    ]
-  }
+  "errors": 0
 }

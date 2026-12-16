@@ -245,19 +245,26 @@ def mod_paths(a, spec):
     return mod, mod_name, gfx
 
 
-# Screen highlight pass by kind (tools/spritesheet.py --highlights). Measured on the base game:
-# buildings reach p99 value 0.84-0.98, while the gun turret, laser turret, car and tank all reach
-# 1.0, with 2.6-11 % of their pixels above 0.85.
-HIGHLIGHTS = {"building": 0.4, "turret": 0.9, "vehicle": 0.9}
+# Packer options by kind (tools/spritesheet.py), measured on the base game with score.py:
+# * highlights: buildings reach p99 value 0.84-0.98, while the gun turret, laser turret, car and
+#   tank all reach 1.0, with 2.6-11 % of their pixels above 0.85.
+# * cavity / edges (contrast masks at 2-4 px): turrets carry the most structure at that scale
+#   (mid detail 0.08-0.10), vehicles the least (0.067-0.077).
+# * sharpen stays off (packer default): vanilla has no 1 px halo.
+PACK_DEFAULTS = {
+    "building": {"highlights": 0.4, "cavity": 1.0, "edges": 0.25},
+    "turret": {"highlights": 0.9, "cavity": 1.0, "edges": 0.5},
+    "vehicle": {"highlights": 0.9, "cavity": 0.6, "edges": 0.3, "clarity": 0.15},
+}
+PACK_KEYS = ("highlights", "sharpen", "clarity", "cavity", "edges", "contrast_radius")
 
 
 def pack_options(spec):
-    """Packer options from the spec's `pack:` block (highlights, sharpen, clarity), with the
-    highlight pass defaulting by kind."""
-    opts = {"highlights": HIGHLIGHTS.get(spec.get("kind", "building"), 0.5)}
+    """Packer options: the kind's defaults, then the spec's `pack:` block."""
+    opts = dict(PACK_DEFAULTS.get(spec.get("kind", "building"), PACK_DEFAULTS["building"]))
     for key, val in (spec.get("pack") or {}).items():
-        if key not in ("highlights", "sharpen", "clarity"):
-            sys.exit(f"pack: unknown option '{key}' (highlights, sharpen, clarity)")
+        if key not in PACK_KEYS:
+            sys.exit(f"pack: unknown option '{key}' ({', '.join(PACK_KEYS)})")
         opts[key] = val
     return opts
 
@@ -272,7 +279,7 @@ def cmd_pack(a, spec, P):
                "--name", spec["name"] + suffix,
                "--mod-path", f"__{mod_name}__/graphics/entity/{spec['name']}", "--preview-dir", str(P.preview)]
         for key, val in pack_options(spec).items():
-            cmd += [f"--{key}", str(val)]
+            cmd += [f"--{key.replace('_', '-')}", str(val)]
         for r in a.reference or []:
             cmd += ["--reference", r]
         code = run(cmd)

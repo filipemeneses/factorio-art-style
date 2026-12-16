@@ -6,14 +6,18 @@
     "laser-turret"
   ],
   "metrics": {
-    "value_mean": 0.32730305194854736,
-    "value_p95": 0.8666666746139526,
+    "value_mean": 0.34048694372177124,
+    "value_p95": 0.8941176533699036,
     "value_p99": 0.9764705896377563,
-    "bright_pct": 5.701604643222943,
-    "sat_mean": 0.27172577381134033,
-    "warmth": 0.063737653195858,
-    "detail": 0.19446687400341034,
-    "shape_contrast": 0.19068513810634613,
+    "bright_pct": 6.816888585410265,
+    "sat_mean": 0.28340014815330505,
+    "warmth": 0.06496361643075943,
+    "detail": 0.16512839496135712,
+    "shape_contrast": 0.20427145063877106,
+    "mid_detail": 0.07935389131307602,
+    "fine_coarse": 0.74028480052948,
+    "colour_grain": 2.49472713470459,
+    "hard_edges": 12.294396431558404,
     "pixels": 8787
   },
   "bands": {
@@ -56,39 +60,32 @@
       0.18487213134765626,
       0.2819837522506714,
       true
+    ],
+    "mid detail (2-4 px)": [
+      0.0755343741774559,
+      0.10355204278230667,
+      true
+    ],
+    "fine / coarse detail": [
+      0.46946325302124026,
+      0.7870715618133545,
+      true
+    ],
+    "colour grain": [
+      4.022488117218018,
+      5.291799545288086,
+      false
+    ],
+    "% hard 1-px edges": [
+      9.919881305637983,
+      13.582461786001609,
+      true
     ]
   },
-  "palette_distance": 2.9946633542636074,
+  "palette_distance": 3.1199985322333355,
   "palette_ok": true,
-  "in_band": 9,
-  "of": 9,
+  "in_band": 12,
+  "of": 13,
   "loops_close": true,
-  "errors": 0,
-  "critique": {
-    "style_score": 7,
-    "strengths": [
-      "Correct orthographic camera projection (45-degree tilt) and sun lighting from the west.",
-      "Strong, clear silhouette that is easily readable at Factorio zoom levels.",
-      "Solid base design incorporating industrial bolts and rim highlights matching game assets."
-    ],
-    "differences": [
-      "Materials look slightly too clean and synthetic, lacking heavy industrial wear, micro-scratches, and grease stains.",
-      "Mechanical detail density is somewhat low on the central cylinder and barrels (missing wires, hydraulics, or ammo feed belts).",
-      "Ambient occlusion and contact shadows between intersecting geometry (e.g., barrel mounts and side feed) are too soft."
-    ],
-    "fixes": [
-      "Apply a dirt/grunge mask with localized rust patches, oil drips near joints, and worn-metal edge scratches.",
-      "Add functional greebles such as flexible ammo chutes, hydraulic hoses, or exposed wiring harnesses along the sides.",
-      "Increase ambient occlusion shadow intensity in internal crevices and under overhangs.",
-      "Slightly roughen the specular response on chrome/silver trim so it resembles brushed steel rather than polished metal."
-    ]
-  },
-  "blind": {
-    "rounds": 5,
-    "picked_ours_as_vanilla": 0,
-    "rate": 0.0,
-    "against": [
-      "gun-turret (in-game, north)"
-    ]
-  }
+  "errors": 0
 }
