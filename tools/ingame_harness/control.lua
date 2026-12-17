@@ -58,10 +58,17 @@ local function plan()
   return list
 end
 
+-- Machines that cannot take --recipe (a different crafting category) get one that works with a
+-- single fluid input, so a vanilla comparison building is working too.
+local FALLBACK_RECIPE = { ["oil-refinery"] = "basic-oil-processing" }
+
 local function feed(e)
   -- Recipe, ingredients, fuel. Everything is pcall'd: entity types differ in what they accept.
   if e.type == "assembling-machine" and cfg.recipe ~= "" then
     pcall(function() e.set_recipe(cfg.recipe) end)
+  end
+  if e.type == "assembling-machine" and FALLBACK_RECIPE[e.name] and not e.get_recipe() then
+    pcall(function() e.set_recipe(FALLBACK_RECIPE[e.name]) end)
   end
   local ok, recipe = pcall(function() return e.get_recipe() end)
   if ok and recipe then
@@ -71,6 +78,17 @@ local function feed(e)
       else
         pcall(function() e.insert_fluid { name = ing.name, amount = 1000 } end)
       end
+    end
+    -- Keep it running through the animation: one insert runs dry in seconds and an assembling
+    -- machine's loop stops while it waits. Take the products away so a full output cannot stop it.
+    if e.type == "assembling-machine" then
+      pcall(function()
+        for i = 1, #e.fluidbox do
+          local proto = e.fluidbox.get_prototype(i)
+          if proto.production_type == "output" then e.fluidbox[i] = nil end
+        end
+        e.get_output_inventory().clear()
+      end)
     end
   end
   if e.type == "furnace" then pcall(function() e.insert { name = cfg.furnace_input, count = 100 } end) end
@@ -127,6 +145,7 @@ script.on_init(function()
   prepare_ground(s, fx0 - 12, fy0 - 12, fx1 + 12, power_y + 12)
 
   local f = game.forces.player
+  pcall(function() f.research_all_technologies() end)     -- every recipe is available to every machine
   for _, it in ipairs(list) do
     local pos = { (it.left + it.right) / 2, (it.top + BOTTOM) / 2 }
     local e = s.create_entity { name = it.name, position = pos, direction = defines.direction[it.direction],
@@ -199,6 +218,11 @@ local function write_layout()
 end
 
 script.on_event(defines.events.on_tick, function(e)
+  if e.tick % 15 == 0 and storage.list then
+    for _, it in ipairs(storage.list) do
+      if it.entity and it.entity.valid then feed(it.entity) end
+    end
+  end
   local t = e.tick - cfg.warmup
   if t < 0 then return end
   if t == 0 then

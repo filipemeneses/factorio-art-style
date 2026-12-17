@@ -6,8 +6,6 @@ lighting and layer formats were **measured from the vanilla 2.1 sprites**, not g
 
 ![The oil refinery on the left and the chemical works on the right, captured in Factorio](examples/chemical-works/ingame/vs-oil-refinery.gif)
 
-![chemical works benchmark](examples/chemical-works/preview/fa-chemical-works-preview.gif)
-
 Entities are **described, not hand-modelled**: a YAML spec lists parts (housings, tanks, gears, a
 crank press, conveyors, barrels, wheels, imported meshes) and where they sit. The kit builds the
 model, keeps every animation loop seamless, renders it like vanilla, packs the sprites, writes a
