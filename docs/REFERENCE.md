@@ -20,6 +20,52 @@ python tools/ingame_shot.py mods/fa-reedworks --compare oil-refinery --recipe ba
 python tools/score.py examples/reedworks/reedworks.yaml --mod mods/fa-reedworks
 ```
 
+## Broad overhangs and reflective metal
+
+[Reedworks V](../examples/reedworks-v5/README.md) uses a tapered slab to retain a wide
+front edge after turning the assembly. The two rear setbacks are measured in metres
+from the west and east edges. The example below leaves a 2.4 m rear edge before
+chamfering. Mount the deck over a narrower support and leave the underside visible.
+
+```yaml
+parts:
+  - {id: pier, type: terrace, size: [1.9, 1.4, 1.6]}
+  - id: deck
+    type: terrace
+    on: pier
+    size: [3.4, 2.5, .65]
+    rear_inset: [.8, .2]
+    finish: limestone
+  - id: vessel
+    type: pressure_vessel
+    on: deck
+    at: [.5, 0]
+    height: 1.6
+    radius: .56
+    burnish: {shell: .85, bead: .7, clamp: .4}
+    wear:
+      - {target: shell, kind: oxide, at: [-.24,-.48,.65], radii: [.23,.2,.46]}
+```
+
+The origin stays at the centre of the full rectangle. At a fraction `t` from front
+to back, the usable width before chamfering is `w - t * (west + east)`. Set attachments
+on the actual slab. The mounting box remains rectangular, so check the rear and sides
+for unsupported parts. Keep the spillway on the full-width front edge. Recheck its
+landing point and foam clearance after changing deck height or depth.
+
+`burnish` maps named surfaces to strengths in (0, 1]. It modifies the base colour,
+roughness, metallic response and coat on a local material copy. Existing wear zones
+run afterwards so oxides and deposits interrupt the reflections. Keep control over
+contrast by leaving the joints darker. Inspect the result at 32 and 64 px per tile.
+Use the same lighting, exposure and framing in comparisons.
+
+Use `tools/compare_highlights.py` with a daylight capture and its layout. Each
+`--region LABEL LEFT TOP RIGHT BOTTOM` is measured from the entity centre at 64 px/tile.
+The tool rescales the box for the capture zoom and reports the strongest RGB channel
+per pixel. Compare the median, bright tail and fraction with a channel at 255. A single
+clipped glint can be appropriate. Inspect the full-size image for lost texture. Regions
+include everything inside the box, so check for other objects and compare matching states.
+
 ## Placing wear and vegetation from a reference
 
 [Reedworks IV](../examples/reedworks-v4/reedworks.yaml) uses the same camera, water path and

@@ -54,18 +54,48 @@ def mottled(name, colors, scale, roughness, moving=False):
     return name
 
 
+def tapered_casting(b, size, inset, corner, paint):
+    """Chamfer a slab with independently recessed rear corners."""
+    w, d, h = size
+    west, east = inset
+    ring = [(-w/2,-d/2),(w/2,-d/2),(w/2-east,d/2),(-w/2+west,d/2)]
+    outline = []
+    for i,(x,y) in enumerate(ring):
+        for neighbor in (i-1,(i+1)%4):
+            a,c = ring[neighbor]
+            t = corner / math.hypot(a-x,c-y)
+            outline.append((x+(a-x)*t,y+(c-y)*t))
+    verts = [(x,y,z) for z in (0,h) for x,y in outline]
+    n = len(outline)
+    faces = [(i,(i+1)%n,n+(i+1)%n,n+i) for i in range(n)]
+    faces += [tuple(reversed(range(n))),tuple(range(n,2*n))]
+    data = bpy.data.meshes.new("casting")
+    data.from_pydata(verts, [], faces)
+    data.update()
+    slab = b.add("casting", data, paint, bevel=.032)
+    slab["fa_vertex_bounds"] = True
+
+
 def terrace(b, p):
     """Cast-in-place concrete with formwork joints, tie holes and seepage."""
     w, d, h = p["size"]
+    west, east = p.get("rear_inset", (0,0))
+    corner = min(w/4, d/4, p.get("corner", .16))
+    if min(west,east) < 0 or west+east >= w-2*corner or ((west or east) and corner <= 0):
+        raise ValueError("rear_inset needs nonnegative setbacks and room for both chamfers")
     rng = random.Random(p.get("seed", 14))
     paint = p.get("paint", "concrete")
     if p.get("finish") == "limestone" and paint == "concrete":
         paint = mottled("FA_Limestone", [(.118,.107,.072),(.331,.303,.236),(.48,.455,.371)], 6, .83)
         for i in range(1, max(1,round(d/.74))):
             y = d*(i/round(d/.74)-.5)
-            b.box("bed joint",(w-.19,.012,.008),(0,y,h),"steel",bevel=0)
-    corner = min(w/4, d/4, p.get("corner", .16))
-    b.rbox("casting", (w, d, h), (0, 0, h/2), paint, corner, bevel=.032, seg=1)
+            t = (y+d/2)/d
+            b.box("bed joint",(w-.19-t*(west+east),.012,.008),
+                  ((west-east)*t/2,y,h),"steel",bevel=0)
+    if west or east:
+        tapered_casting(b, (w,d,h), (west,east), corner, paint)
+    else:
+        b.rbox("casting", (w, d, h), (0, 0, h/2), paint, corner, bevel=.032, seg=1)
     stain = mottled("FA_Seep", [(.026,.032,.014), (.078,.082,.044), (.20,.175,.115)], 8, .82)
     count = max(1, round(w/.81))
     for i in range(count):
@@ -73,7 +103,9 @@ def terrace(b, p):
         if i:
             b.box("joint", (.016, .013, h-.05), (x-w/count/2,-d/2,h/2), "iron", bevel=0)
             if p.get("finish") == "limestone":
-                b.box("form seam",(.014,d-.15,.008),(x-w/count/2,0,h),"steel",bevel=0)
+                dx = west-(west+east)*i/count
+                b.box("form seam",(.014,math.hypot(d,dx)-.15,.008),
+                      (x-w/count/2+dx/2,0,h),"steel",rot=(0,0,-math.atan2(dx,d)),bevel=0)
         for z in ([.13, h-.13] if h > .5 else [h*.52]):
             for dx in (-.17,.17):
                 if abs(x+dx) < w/2-corner:

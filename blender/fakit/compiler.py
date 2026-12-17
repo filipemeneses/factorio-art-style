@@ -306,9 +306,9 @@ class Compiler:
         root["fa_part"] = ptype
         b = geo.Builder(pid, root, coll, self.blockout, self.spec.get("palette"))
         out = parts.BUILDERS[ptype](b, p) or {}
-        if p.get("wear") and not self.blockout:
+        if (p.get("wear") or p.get("burnish")) and not self.blockout:
             from .exposure import apply_wear
-            apply_wear(b, p["wear"])
+            apply_wear(b, p.get("wear", []), p.get("burnish", {}))
         bpy.context.view_layer.update()
         if "body" in out:
             lo, hi = Vector(out["body"][0]), Vector(out["body"][1])

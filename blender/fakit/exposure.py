@@ -12,26 +12,71 @@ FINISH = {
 }
 
 
-def apply_wear(builder, zones):
+def burnish_metal(mat, amount):
+    """Keep the metal's texture under a tighter specular lobe and a clear coat."""
+    if not 0 < amount <= 1:
+        raise ValueError("burnish strength must be in (0,1]")
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    shader = next(n for n in nodes if n.type == 'BSDF_PRINCIPLED')
+    # Abrasion exposes lighter metal. Keep the underlying colour variation, and
+    # apply the local oxide masks afterwards so grime interrupts the highlights.
+    color = shader.inputs["Base Color"]
+    bare = nodes.new("ShaderNodeMixRGB")
+    bare.label = "Exposed alloy"
+    bare.blend_type = 'SCREEN'
+    bare.location = (245, -890)
+    bare.inputs[0].default_value = .34*amount
+    bare.inputs[2].default_value = (.65,.59,.49,1)
+    if color.is_linked:
+        links.new(color.links[0].from_socket, bare.inputs[1])
+    else:
+        bare.inputs[1].default_value = color.default_value
+    links.new(bare.outputs[0], color)
+    for i, (name, target) in enumerate([("Roughness", .26), ("Metallic", .69)]):
+        socket = shader.inputs[name]
+        mix = nodes.new("ShaderNodeMath")
+        mix.operation = "MULTIPLY_ADD"
+        mix.label = "Burnished " + name
+        mix.location = (490, -900-210*i)
+        if socket.is_linked:
+            links.new(socket.links[0].from_socket, mix.inputs[0])
+        else:
+            mix.inputs[0].default_value = socket.default_value
+        mix.inputs[1].default_value = 1-amount
+        mix.inputs[2].default_value = amount*target
+        links.new(mix.outputs[0], socket)
+    shader.inputs["Coat Weight"].default_value = .82*amount
+    shader.inputs["Coat Roughness"].default_value = .23
+    shader.inputs["Coat IOR"].default_value = 1.7
+    if shader.inputs["Normal"].is_linked:
+        links.new(shader.inputs["Normal"].links[0].from_socket, shader.inputs["Coat Normal"])
+
+
+def apply_wear(builder, zones, burnish=None):
     """Clone only targeted finishes. Equal zones on repeated pieces share one shader."""
     cache = {}
+    burnish = burnish or {}
+    surfaces = set()
     matched = set()
     for obj in builder.objects:
         if obj.type not in {"MESH", "CURVE"}:
             continue
         label = obj.name.split("/", 1)[-1].split(".")[0]
         indices = tuple(i for i,z in enumerate(zones) if label == z["target"])
-        if not indices:
+        if not indices and label not in burnish:
             continue
+        surfaces.add(label)
         matched.update(indices)
         for slot in obj.material_slots:
             base = slot.material
-            key = (base, indices)
+            key = (base, indices, label)
             if key not in cache:
                 if base.name.startswith(("FA_Lamp", "FA_Mask")):
                     raise ValueError("wear requires a non-emissive surface without a tint mask")
                 mat = base.copy()
                 mat.name = f"Wear/{builder.part_id}/{label}/{base.name}"
+                if label in burnish:
+                    burnish_metal(mat, burnish[label])
                 for i in indices:
                     add_zone(mat, builder.root, zones[i], i)
                 cache[key] = mat
@@ -40,6 +85,8 @@ def apply_wear(builder, zones):
     for i, zone in enumerate(zones):
         if i not in matched:
             raise ValueError(f"no surface named {zone['target']!r} for wear")
+    if burnish.keys() - surfaces:
+        raise ValueError(f"unknown burnish targets: {sorted(burnish.keys() - surfaces)}")
 
 
 def add_zone(mat, root, zone, index):
@@ -101,8 +148,11 @@ def add_zone(mat, root, zone, index):
     connect(noise.outputs["Fac"], ramp.inputs[0])
     for stop, pos, rgb in zip(ramp.color_ramp.elements, (.36,.67), (edge,core)):
         stop.position, stop.color = pos, (*rgb,1)
-    for j,(name,value) in enumerate([("Base Color", ramp.outputs[0]), ("Roughness", roughness),
-                                      ("Metallic", metallic)]):
+    channels = [("Base Color", ramp.outputs[0]), ("Roughness", roughness), ("Metallic", metallic)]
+    coat = bsdf.inputs["Coat Weight"]
+    if kind != "polish" and (coat.is_linked or coat.default_value > 0):
+        channels.append(("Coat Weight", 0.0))
+    for j,(name,value) in enumerate(channels):
         socket = bsdf.inputs[name]
         mix = node("MixRGB", 1440, -225*j)
         connect(fade.outputs[0], mix.inputs[0])

@@ -27,6 +27,11 @@ to map visual regions to parts, correct the projection and plan functional motio
   at specific joints, grips, wet rims and drain paths. Protect broad clean planes so the forms
   survive downsampling. Place roots at the actual rim height. Mix low moss, hanging ivy and
   arching fronds. Check for plants hiding controls or filling the water silhouette.
+- For a projecting slab, try [rear setbacks and recessed piers](../../../../docs/REFERENCE.md#broad-overhangs-and-reflective-metal).
+  Inspect the visible front fascia, dark underside and attachments on the tapered sides.
+  For reflective equipment, burnish selected surfaces before applying localized wear.
+  Compare matching highlight regions and watch for clipping. A brighter roof can distort
+  whole-building brightness measurements.
 - Preserve the baseline when iterating. Document what still falls short even when scores pass.
 
 ### Modeling

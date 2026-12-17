@@ -16,7 +16,7 @@ materials and layers.
 
 ## From a concept image to a working purifier
 
-![Reedworks I through IV from left to right, captured in Factorio](examples/reedworks-v4/ingame/v1-v2-v3-v4.gif)
+![Reedworks I through V from left to right, captured in Factorio](examples/reedworks-v5/ingame/v1-v2-v3-v4-v5.gif)
 
 [Reedworks I](examples/reedworks/reedworks.yaml) and [Reedworks II](examples/reedworks-v2/reedworks.yaml)
 both filter 50 water per second on a 5×5 footprint. In the first design the foam moves but the pool
@@ -34,6 +34,12 @@ Compare [III and IV at full size](examples/reedworks-v4/ingame/v3-v4.gif) to see
 the vessel straps, mineral deposits on the pool rims and ferns rooted along the water.
 The [material and planting guide](docs/REFERENCE.md#placing-wear-and-vegetation-from-a-reference)
 shows how to place the same effects on another building.
+
+[Reedworks V](examples/reedworks-v5/README.md) widens the deck by 26% at the front and
+sets the piers farther back. [Compare IV and V](examples/reedworks-v5/ingame/v4-v5.gif)
+to see how the overhang frames the waterfall and how the pressure vessel catches the light.
+The [overhang and metal guide](docs/REFERENCE.md#broad-overhangs-and-reflective-metal)
+includes a reusable spec fragment and a way to measure highlights in game.
 
 The [image workflow](docs/REFERENCE.md) shows how to interpret a reference, place an outlet over a
 basin and [check motion in game](examples/reedworks-v2/ingame/motion.txt). The [first](examples/reedworks/score/scorecard.md)

@@ -49,7 +49,11 @@ def world_bounds(objs, depsgraph=None):
                 pts += list(aabb(vs))
             ev.to_mesh_clear()
             continue
-        pts += [mw @ Vector(c) for c in ev.bound_box]
+        if o.get("fa_vertex_bounds"):
+            # A turned tapered mesh no longer occupies its rear box corners.
+            pts.extend(mw @ v.co for v in ev.data.vertices)
+        else:
+            pts += [mw @ Vector(c) for c in ev.bound_box]
     return aabb(pts) if pts else None
 
 
