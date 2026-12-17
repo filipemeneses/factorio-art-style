@@ -56,6 +56,14 @@ def _move_to(obj, coll):
 # ---------------------------------------------------------------------------------------------
 # Compiler
 # ---------------------------------------------------------------------------------------------
+def effect_layer(part):
+    """Keep vapor out of the sharp working layer shared by splashes and machinery."""
+    mode = part.get("playback")
+    if mode == "working" and part.get("type") == "mist" and part.get("profile") == "plume":
+        return "vapor"
+    return mode
+
+
 class Compiler:
     def __init__(self, spec, blockout=False):
         self.spec = spec
@@ -102,7 +110,8 @@ class Compiler:
                 continue
             if mode not in ("ambient", "working") or self.kind != "building" or self.spec.get("directions", 1) != 1:
                 raise SpecError("playback requires ambient or working on a single-facing building")
-            self.effects[mode] = fr.ensure_collection(mode.title(), scene.collection)
+            layer = effect_layer(part)
+            self.effects[layer] = fr.ensure_collection(layer.title(), scene.collection)
         if self.effects:
             speed = float(self.spec.get("animation_speed", .5))
             if speed <= 0 or self.loop < 2:
@@ -334,7 +343,7 @@ class Compiler:
         for mo in motions:
             mo["part"] = pid
             for o in _descendants(mo["obj"]):
-                _move_to(o, self.effects.get(p.get("playback"), self.moving))
+                _move_to(o, self.effects.get(effect_layer(p), self.moving))
         if "smoke" in out:
             self.smoke.append((pid, Vector(out["smoke"])))
         if in_base and motions:

@@ -16,7 +16,7 @@ materials and layers.
 
 ## From a concept image to a working purifier
 
-![Reedworks I through VI from left to right, captured in Factorio](examples/reedworks-v6/ingame/v1-v2-v3-v4-v5-v6.gif)
+![Reedworks I through VII from left to right, captured in Factorio](examples/reedworks-v7/ingame/v1-v2-v3-v4-v5-v6-v7.gif)
 
 [Reedworks I](examples/reedworks/reedworks.yaml) and [Reedworks II](examples/reedworks-v2/reedworks.yaml)
 both filter 50 water per second on a 5×5 footprint. In the first design the foam moves but the pool
@@ -45,6 +45,11 @@ includes a reusable spec fragment and a way to measure highlights in game.
 bronze header and lifts the mist clear of the planted roof. Compare [V and VI in motion](examples/reedworks-v6/ingame/v5-v6.gif)
 and [at night with an idle VI](examples/reedworks-v6/ingame/night-detail.png).
 The [lighting guide](docs/REFERENCE.md#service-lights-pipe-routes-and-mist) covers the reusable parts.
+
+[Reedworks VII](examples/reedworks-v7/README.md) gives the mist a continuous rising curl
+and clears space around a polished header. Compare [VI and VII at gameplay zoom](examples/reedworks-v7/ingame/gameplay.gif)
+or [at full resolution](examples/reedworks-v7/ingame/v6-v7.gif). The
+[modeling notes](docs/REFERENCE.md#fine-detail-at-gameplay-zoom) cover the reusable controls.
 
 The [image workflow](docs/REFERENCE.md) shows how to interpret a reference, place an outlet over a
 basin and [check motion in game](examples/reedworks-v2/ingame/motion.txt). The [first](examples/reedworks/score/scorecard.md)

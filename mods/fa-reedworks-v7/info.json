@@ -1,0 +1,11 @@
+{
+  "name": "fa-reedworks-v7",
+  "version": "0.1.0",
+  "title": "Reedworks VII",
+  "author": "factorio-art-style kit",
+  "factorio_version": "2.1",
+  "dependencies": [
+    "base >= 2.1"
+  ],
+  "description": "Reedworks VII: built from a factorio-art-style spec."
+}

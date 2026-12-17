@@ -66,6 +66,46 @@ per pixel. Compare the median, bright tail and fraction with a channel at 255. A
 clipped glint can be appropriate. Inspect the full-size image for lost texture. Regions
 include everything inside the box, so check for other objects and compare matching states.
 
+## Fine detail at gameplay zoom
+
+[Reedworks VII](../examples/reedworks-v7/reedworks.yaml) keeps the large pipe
+readable between a planted deck and a pressure vessel. Try these controls on
+another building with a vent.
+
+```yaml
+  - id: arch
+    type: pipe
+    radius: .18
+    path: [[-1,0,.2],[-1,0,1.6],[1,0,1.6],[1,0,.2]]
+    collars: [0,3]
+    burnish: {pipe: {alloy: bronze, strength: .9}}
+    wear:
+      - {target: pipe, kind: buff, at: [0,0,1.76], radii: [.44,.22,.21]}
+  - {id: breath, type: mist, profile: plume, on: vent, z: -0.11,
+     height: 2.35, width: .57, density: 1.52, wind: [.19,.19], playback: working}
+```
+
+Count both ends of each rounded bend from zero, walking along the pipe.
+Here 0 and 3 keep the outside collars on the two uprights. Use `collars: false`
+for a welded run with its terminal flanges intact. Leave space around one highlight.
+`kind: buff` exposes a pale alloy and tightens the reflective coat inside the wear
+ellipsoid. Locate that patch in the part’s Blender coordinates. With `layout: tiles`,
+the compiler converts path depth before building the mesh, so inspect the converted
+coordinates before placing wear. Compare peak brightness and clipping with
+`tools/compare_highlights.py`.
+
+The plume uses looping shape keys. Opacity falls toward the edges and tip.
+With `playback: working` it gets a separate vapor layer, filtered at 1.35 pixels
+before packing. The filter averages premultiplied colour and alpha together to
+avoid dark borders. Solid hardware and the waterfall keep their sharpness.
+The original puff profile remains the default.
+
+Capture with `ingame_shot.py --zoom 1 --keep-frames` to check actual 32 px/tile
+sampling. To compare two slots in that capture, run
+`python tools/compare_frames.py CAPTURE pair.gif --slots 3 4 --box -188 -288 212 208`.
+Count slots from one, including any vanilla peers. Box offsets use 64 px/tile
+coordinates at every zoom. Use a PNG output with `--night` for the night view.
+
 ## Service lights, pipe routes and mist
 
 [Reedworks VI](../examples/reedworks-v6/reedworks.yaml) uses three warm lights to separate

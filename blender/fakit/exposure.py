@@ -9,6 +9,7 @@ FINISH = {
     "moss": ((.041,.049,.012), (.143,.173,.033), .94, 0),
     "runoff": ((.067,.062,.037), (.023,.031,.016), .43, 0),
     "polish": ((.245,.183,.099), (.53,.467,.349), .25, .81),
+    "buff": ((.42,.31,.19), (.94,.82,.60), .19, .64),
 }
 
 
@@ -165,7 +166,9 @@ def add_zone(mat, root, zone, index):
         stop.position, stop.color = pos, (*rgb,1)
     channels = [("Base Color", ramp.outputs[0]), ("Roughness", roughness), ("Metallic", metallic)]
     coat = bsdf.inputs["Coat Weight"]
-    if kind != "polish" and (coat.is_linked or coat.default_value > 0):
+    if kind == "buff":
+        channels.extend([("Coat Weight", 1.), ("Coat Roughness", .16)])
+    elif kind != "polish" and (coat.is_linked or coat.default_value > 0):
         channels.append(("Coat Weight", 0.0))
     for j,(name,value) in enumerate(channels):
         socket = bsdf.inputs[name]

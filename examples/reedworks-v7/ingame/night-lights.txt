@@ -1,0 +1,13 @@
+Region  Entity  State  p05  median  p95  p99  above-0.85  max-channel-255  bright-R-B
+roof  fa-reedworks-v6  working  0.027  0.137  0.427  0.557  0.00%  0.00%  +0.226
+roof  fa-reedworks-v7  working  0.035  0.137  0.405  0.529  0.00%  0.00%  +0.106
+roof  fa-reedworks-v7  fluid_ingredient_shortage  0.024  0.118  0.314  0.408  0.00%  0.00%  -0.149
+rail  fa-reedworks-v6  working  0.008  0.086  0.278  0.448  0.00%  0.00%  +0.154
+rail  fa-reedworks-v7  working  0.008  0.090  0.278  0.435  0.00%  0.00%  +0.146
+rail  fa-reedworks-v7  fluid_ingredient_shortage  0.008  0.059  0.149  0.241  0.00%  0.00%  -0.051
+deck  fa-reedworks-v6  working  0.020  0.122  0.357  0.784  0.48%  0.00%  +0.083
+deck  fa-reedworks-v7  working  0.020  0.122  0.361  0.811  0.63%  0.00%  +0.089
+deck  fa-reedworks-v7  fluid_ingredient_shortage  0.012  0.086  0.314  0.357  0.00%  0.00%  -0.145
+weir  fa-reedworks-v6  working  0.004  0.078  0.243  0.314  0.00%  0.00%  -0.034
+weir  fa-reedworks-v7  working  0.004  0.078  0.239  0.306  0.00%  0.00%  -0.039
+weir  fa-reedworks-v7  fluid_ingredient_shortage  0.004  0.055  0.140  0.157  0.00%  0.00%  -0.060

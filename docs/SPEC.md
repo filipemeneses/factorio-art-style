@@ -208,13 +208,13 @@ disappears.
 | `garden` | `width`, `drop` .7, `size` 1, `seed` 1 | Rooted fronds, moss, trailing ivy. Use `drop: 0` for roof beds and [ambient playback](REFERENCE.md#reusing-the-reedworks-ii-parts) for wind. Leave room around edges for the leaves. |
 | `cistern` | `size: [w,d]`, `raw` false | Animated surface 0.19 m above bed. Select raw for olive settling water. |
 | `cascade` | `width`, `into`, `offset`, `recess` as for spillway | Animated sheet, aerated impact and travelling wake. Target a cistern or basin with a south-facing drop. |
-| `mist` | `height`, `density` .72 (0 exclusive to 2 inclusive), `width` .73, `wind` [.37,0] | Thin dispersing spray. Wind is local XY drift in metres over the rise. |
+| `mist` | `height`, `density` .72 (0 exclusive to 2 inclusive), `width` .73, `wind` [.37,0], `profile` puffs / plume | Local XY drift in metres over the rise. A working plume gets its own softened layer. |
 | `worklight` | `height` .44 (min .24), `reach` .18 (min .1), `watts` 1.2, `color` amber / warm / cool | Single-facing buildings. Arm extends toward local −Y. Reflected light fades out when production stops. |
 | `steam` | `height` required | Mount on a chimney top. Translucent wisps rise and drift east. |
 | `planter` | `width` 1, `drop` 0.65, `seed` 0 | Place on a south roof edge. Rosettes sway at their stems and ivy hangs below the anchor. |
 | `basin` | `size: [width, depth]` required | Open concrete pool. Water level is 0.19 m above its base. |
 | `spillway` | `width` required, `into` basin ID, `offset` 0, `recess` 0.22 | Mount on a wall block's top. Offset moves the lip east, recess lowers it from the roof. The compiler checks landing in an earlier basin. For manual placement omit `into`, specify `height` and put the origin directly below the lip at water level. |
-| `pipe` | `path`, `radius` 0.25, `paint` pipe, `flanges` true, `bend` 2.5 × radius, `unions` [] | Corners bend with radius `bend` (0 for mitred elbows). Use [bolted unions](REFERENCE.md#service-lights-pipe-routes-and-mist) between bends. See [pipe sizes](STYLE_GUIDE.md#pipes-measured). |
+| `pipe` | `path`, `radius` 0.25, `paint` pipe, `flanges` true, `bend` 2.5 × radius, `unions` [], `collars` true | Set `collars` to false or a list of [bend ends](REFERENCE.md#fine-detail-at-gameplay-zoom) while retaining end flanges. Use [bolted unions](REFERENCE.md#service-lights-pipe-routes-and-mist) between bends. See [pipe sizes](STYLE_GUIDE.md#pipes-measured). |
 | `port` | `side` south, `offset` 0, `length` 0.85, `height` 0.33, `radius` 0.315 | A fluid connection mouth: a short plain pipe in the game's colour, from the edge of the tile square inwards. Stand a body over its inner end. `offset` is the tile position along the side. Placed by `side`/`offset`, not `on`; use with `layout: tiles` ([Pipes](STYLE_GUIDE.md#pipes-measured)). |
 | `beam` | `from`, `to`, `size` 0.12 | Strut between two points. |
 | `cable` | `path`, `radius` 0.025, `paint` rubber | |

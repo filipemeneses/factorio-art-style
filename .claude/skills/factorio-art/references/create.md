@@ -39,6 +39,11 @@ to map visual regions to parts, correct the projection and plan functional motio
   rerender just `--only service` for power-only edits. Inspect the plume at the
   vent mouth and over terrain at 32 px/tile. Use an isolated motion probe above the roof.
   Keep small pipe branches traceable to equipment and leave one quiet area around the main bend.
+- At [gameplay zoom](../../../../docs/REFERENCE.md#fine-detail-at-gameplay-zoom), check whether
+  paired collars merge across bends. Remove redundant branches before adding contrast.
+  Place a small buffed patch on a sun-facing curve in converted Blender coordinates.
+  Use a working plume for diffuse mist. Check both the rendered loop and the packed
+  vapor layer, since the soft filter runs during packing. Compare native zoom 1 crops.
 - Preserve the baseline when iterating. Document what still falls short even when scores pass.
 
 ### Modeling

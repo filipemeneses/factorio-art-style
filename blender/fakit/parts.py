@@ -583,7 +583,14 @@ def pipe(b, p):
         vanilla = p["paint"] == "pipe"
         ring = "pipe_flange" if vanilla else "@metal"
         k_ring = 1.27 if r >= 0.2 else 1.4
+        # A welded elbow keeps its end flanges without two extra bolted rings.
+        collars = p.get("collars", True)
+        if not isinstance(collars, bool) and (not isinstance(collars, list) or
+                any(type(i) is not int or not 0 <= i < len(joints) for i in collars)):
+            raise ValueError("collars needs a boolean or indices of rounded bend ends")
         for k, (v, d) in enumerate(joints):
+            if collars is False or (isinstance(collars, list) and k not in collars):
+                continue
             pipe_joint(b, f"collar{k}", v, d, r, ring, k_ring - 0.05, rust=vanilla)
         for i, v in enumerate(pts):
             if 0 < i < len(pts) - 1:

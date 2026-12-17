@@ -114,6 +114,14 @@ def bleed(arr, sigma=2.0):
     return np.concatenate([np.clip(rgb, 0, 1), a], axis=2)
 
 
+def soften(arr, sigma):
+    """Filter premultiplied colour and coverage together, then restore straight alpha."""
+    a = arr[..., 3:4]
+    blurred = gaussian(np.concatenate([arr[..., :3] * a, a], axis=2), sigma)
+    blurred[..., :3] /= np.maximum(blurred[..., 3:4], 1e-6)
+    return blurred
+
+
 def sharpen(arr, amount, clarity):
     if amount <= 0 and clarity <= 0:
         return arr
@@ -789,7 +797,11 @@ def main(argv=None):
                 per_dir.append([frozen_patch(f, load_frame(c, ss), args, layer.get("cover_srgb", False))
                                 for f, c in zip(frames, cover_files)])
                 continue
-            per_dir.append([process(f, kind, args) for f in frames])
+            sigma = (layer.get("flags") or {}).get("soften_px")
+            if sigma and kind == "main":
+                per_dir.append([soften(f, sigma) for f in frames])
+            else:
+                per_dir.append([process(f, kind, args) for f in frames])
         dir0_frames[lname] = per_dir[0]
         nf = len(per_dir[0])
         metas = []

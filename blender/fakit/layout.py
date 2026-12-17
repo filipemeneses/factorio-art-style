@@ -114,10 +114,12 @@ def building_layers(animated, glow, mask, effects=()):
         layers.append({"name": "anim", "pass": "main", "collections": [MOVING], "holdout": [STATIC]})
     # Independent clocks must not cut holes in one another. Composite process
     # effects last and only use the fixed structure for occlusion.
-    for mode in ("ambient", "working"):
+    for mode in ("ambient", "working", "vapor"):
         if mode in effects:
             flags = {"working_visualisation": True, "constant_speed": True}
             flags["always_draw" if mode == "ambient" else "fadeout"] = True
+            if mode == "vapor":
+                flags["soften_px"] = 1.35
             layers.append({"name": mode, "pass": "main", "collections": [mode.title()],
                            "holdout": [STATIC], "flags": flags})
     solids = [STATIC, MOVING] + (["Ambient"] if "ambient" in effects else [])

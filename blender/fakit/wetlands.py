@@ -205,7 +205,7 @@ def wave_mesh(b, name, nx, ny, point, paint, parent):
              for k in [j*(nx+1)+i]]
     obj = mesh(b,name,sample(0),quads,paint,parent)
     if b.blockout:
-        return
+        return obj
     obj.shape_key_add(name="Rest")
     loop = bpy.context.scene.frame_end
     for f in range(1,loop):
@@ -215,6 +215,7 @@ def wave_mesh(b, name, nx, ny, point, paint, parent):
             key.value = amount
             key.keyframe_insert("value",frame=frame)
     obj.data.shape_keys.name = b.part_id + " waves"
+    return obj
 
 
 def still(t):
@@ -329,6 +330,54 @@ def cascade(b,p):
     return {"motions": motions}
 
 
+def plume(b, height, width, density, wind):
+    """A continuous turbulent column. Waves travel upward and disperse at the tip."""
+    name = pigment(f"FA_Plume_{density}", (.78,.81,.76))
+    tree = bpy.data.materials[name].node_tree
+    nodes, link = tree.nodes, tree.links.new
+    if not nodes.get("Plume fade"):
+        # Feather the silhouette using the angle to the eye, independently of lighting.
+        facing = nodes.new("ShaderNodeLayerWeight")
+        facing.inputs["Blend"].default_value = .5
+        edge = nodes.new("ShaderNodeMath")
+        edge.operation = 'SUBTRACT'
+        edge.inputs[0].default_value = 1
+        link(facing.outputs["Facing"], edge.inputs[1])
+        fade = nodes.new("ShaderNodeAttribute")
+        fade.name = "Plume fade"
+        fade.attribute_name = "opacity"
+        noise = nodes.new("ShaderNodeTexNoise")
+        noise.inputs["Scale"].default_value = 4.5
+        noise.inputs["Detail"].default_value = 3
+        alpha = fade.outputs["Fac"]
+        for source in (edge.outputs[0], edge.outputs[0], noise.outputs["Fac"]):
+            mult = nodes.new("ShaderNodeMath")
+            mult.operation = 'MULTIPLY'
+            link(alpha, mult.inputs[0])
+            link(source, mult.inputs[1])
+            alpha = mult.outputs[0]
+        link(alpha, nodes.get("Principled BSDF").inputs["Alpha"])
+
+    def point(u, v, t):
+        a = tau*u
+        wave = tau*(1.65*v-t)
+        curl = tau*(3.4*v-2*t)
+        r = width*(.19+.54*v)*(1+.13*sin(curl+2*a)+.09*sin(3*a-wave))
+        x = wind[0]*v*v + width*v*(.23*sin(wave)+.11*cos(curl))
+        y = wind[1]*v*v + width*v*.19*cos(wave)
+        return (x+r*cos(a), y+r*sin(a), v*height)
+
+    root = b.empty("updraft")
+    sides, steps = 24, 40
+    obj = wave_mesh(b, "plume", sides, steps, point, name, root)
+    obj.visible_shadow = False
+    opacity = obj.data.attributes.new("opacity", "FLOAT", "POINT")
+    for i, field in enumerate(opacity.data):
+        v = (i // (sides+1))/steps
+        field.value = density*min(1, v*12)*(1-v**1.3)**1.6
+    return {"motions": [motion(root, still)]}
+
+
 def mist(b,p):
     """Noisy density falloff in the interior of each puff, fading at the boundary."""
     wind_x, wind_y = p.get("wind", [.37,0])
@@ -336,6 +385,12 @@ def mist(b,p):
     density = p.get("density", .72)
     if width <= 0 or not 0 < density <= 2:
         raise ValueError("mist needs positive width and density in (0,2]")
+    if p.get("profile", "puffs") == "plume":
+        if p["height"] <= 0:
+            raise ValueError("plume needs positive height")
+        return plume(b, p["height"], width, density, (wind_x,wind_y))
+    if p.get("profile", "puffs") != "puffs":
+        raise ValueError("mist profile must be plume or puffs")
     suffix = "" if density == .72 else "_" + str(density)
     name = pigment("FA_Aerosol"+suffix,(.80,.825,.764))
     tree = bpy.data.materials[name].node_tree
