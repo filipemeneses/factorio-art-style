@@ -51,6 +51,16 @@ occluders. Run `python tools/check_motion.py SPEC CAPTURE` with [motion_checks](
 Inspect the loop seam, cadence and noise visually. Pixel changes alone can be shimmer.
 The still scorer excludes production-only overlays. Label the state being evaluated.
 
+Use `--map motion.png` on the motion check to see changes in red and probes in cyan.
+On Reedworks III the idle copy's roof ivy overlapped the plume probe, and the sloping
+waterline crossed the fall probe. Look at the idle map first. Move contaminated probes to
+the exposed part of the same feature and keep identical offsets in both states. Keep the
+threshold fixed. If there is no exposed area, inspect the isolated layer instead.
+
+Compare with peers of similar construction even if all bands pass. On dense equipment
+check whether the rails and seams compete with the silhouette at 32 px/tile. Try reducing
+`pack.clarity` and `pack.edges` on the same renders, then recheck the actual game sprites.
+
 ## Lint the definitions
 
 `tools/lint.py` checks how a mod defines its sprites, not how they look: missing files, sheets

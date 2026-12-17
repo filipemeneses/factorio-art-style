@@ -59,6 +59,11 @@ def terrace(b, p):
     w, d, h = p["size"]
     rng = random.Random(p.get("seed", 14))
     paint = p.get("paint", "concrete")
+    if p.get("finish") == "limestone" and paint == "concrete":
+        paint = mottled("FA_Limestone", [(.118,.107,.072),(.331,.303,.236),(.48,.455,.371)], 6, .83)
+        for i in range(1, max(1,round(d/.74))):
+            y = d*(i/round(d/.74)-.5)
+            b.box("bed joint",(w-.19,.012,.008),(0,y,h),"steel",bevel=0)
     corner = min(w/4, d/4, p.get("corner", .16))
     b.rbox("casting", (w, d, h), (0, 0, h/2), paint, corner, bevel=.032, seg=1)
     stain = mottled("FA_Seep", [(.026,.032,.014), (.078,.082,.044), (.20,.175,.115)], 8, .82)
@@ -67,6 +72,8 @@ def terrace(b, p):
         x = (i+.5)*w/count-w/2
         if i:
             b.box("joint", (.016, .013, h-.05), (x-w/count/2,-d/2,h/2), "iron", bevel=0)
+            if p.get("finish") == "limestone":
+                b.box("form seam",(.014,d-.15,.008),(x-w/count/2,0,h),"steel",bevel=0)
         for z in ([.13, h-.13] if h > .5 else [h*.52]):
             for dx in (-.17,.17):
                 if abs(x+dx) < w/2-corner:
@@ -195,6 +202,12 @@ def cistern(b,p):
     colors = ([(.012,.029,.012),(.05,.087,.022),(.126,.143,.047)] if p.get("raw") else
               [(.008,.046,.042),(.016,.09,.069),(.054,.177,.122)])
     paint = mottled("FA_Raw" if p.get("raw") else "FA_Filtered",colors,4.7,.125,True)
+    if p.get("surface") == "glints":
+        # Let wave normals carry the highlights. A tighter value range keeps the
+        # underlying pool quiet, even with moving sun glints on its surface.
+        tones = ([(.028,.048,.011),(.065,.116,.029),(.104,.164,.051)] if p.get("raw") else
+                 [(.011,.052,.047),(.019,.097,.083),(.037,.138,.122)])
+        paint = mottled("FA_RippleRaw" if p.get("raw") else "FA_RippleClear",tones,6,.21,True)
     root = b.empty("water")
 
     def point(u,v,t):
@@ -203,7 +216,23 @@ def cistern(b,p):
         return x,y,SURFACE+z
 
     wave_mesh(b,"wavelets",round(w*22),round(d*22),point,paint,root)
-    return {"body": ((-w/2,-d/2,0),(w/2,d/2,.27)), "motions": [motion(root,still)]}
+    motions = [motion(root,still)]
+    if p.get("surface") == "glints":
+        rng = random.Random(p.get("seed", 17))
+        for i in range(round(w*d*12)):
+            x0 = rng.uniform(-1,1)*(w/2-.24)
+            y0 = rng.uniform(-1,1)*(d/2-.23)
+            phase = rng.random()
+            size = rng.uniform(.041,.137)
+            fleck = b.lump("reflection",(size,.024,.015),seed=i,
+                           mat=pigment("FA_Sky",(.25,.32,.274),.28))
+
+            def glint(t,x=x0,y=y0,phase=phase):
+                a = tau*(t+phase)
+                return (x+.032*sin(a),y+.055*cos(a),SURFACE+.024*sin(2*a)-.009),(0,0,.17*sin(a))
+
+            motions.append(motion(fleck,glint))
+    return {"body": ((-w/2,-d/2,0),(w/2,d/2,.27)), "motions": motions}
 
 def cascade(b,p):
     """Corrugated falling sheet, parabolic profile, aeration and moving impact foam."""
@@ -217,6 +246,8 @@ def cascade(b,p):
         b.box("cheek",(.065,.32,.14),(side*(w+.06)/2,.14,h),"iron")
     water = mottled("FA_Aerated",[(.018,.088,.074),(.102,.256,.202),(.34,.51,.42)],8,.16,True)
     foam = pigment("FA_Bubbles",(.65,.74,.61),.31)
+    if p.get("surface") == "glints":
+        water = mottled("FA_Spill",[(.053,.138,.112),(.109,.245,.204),(.205,.345,.308)],10,.19,True)
     root = b.empty("flow")
 
     def sheet(u,v,t):
@@ -241,6 +272,17 @@ def cascade(b,p):
             return (x+.047*sin(a),-r+.09*cos(a),.025+.045*sin(2*a)), (0,a,0)
 
         motions.append(motion(bead,churn))
+    if p.get("surface") == "glints":
+        for j in range(22):
+            x0 = rng.uniform(-.48,.48)*w
+            phase = rng.random()
+            grain = b.lump("spray",(.027,.029,.062),mat=foam,seed=j)
+
+            def spray(t,x=x0,phase=phase):
+                u = (2*t+phase)%1
+                return (x+.047*u,-r+.04-.17*u,.52*u*(1-u)-.032),(.9-1.8*u,0,0)
+
+            motions.append(motion(grain,spray))
     for j in range(4):
         crest = b.empty("wake")
         for k in range(10):

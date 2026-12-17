@@ -220,7 +220,8 @@ end
 script.on_event(defines.events.on_tick, function(e)
   if e.tick % 15 == 0 and storage.list then
     for _, it in ipairs(storage.list) do
-      if it.entity and it.entity.valid then feed(it.entity) end
+      -- A setup may supply a different recipe or deliberately starve a control.
+      if it.auto_feed ~= false and it.entity and it.entity.valid then feed(it.entity) end
     end
   end
   local t = e.tick - cfg.warmup

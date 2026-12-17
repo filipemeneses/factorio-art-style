@@ -1,6 +1,6 @@
 -- Place v1 and v2 alongside each other. A second v2 is deliberately starved.
 local first = true
-return function(entity)
+return function(entity, info)
   entity.force.recipes["basic-oil-processing"].enabled = true
   local recipe = entity.get_recipe()
   assert(recipe and recipe.name == "fa-reedworks-clean-water", "unexpected recipe")
@@ -10,6 +10,7 @@ return function(entity)
   assert(entity.insert_fluid{name="crude-oil", amount=1} == 0, "unexpected fluid accepted")
   if entity.name == "fa-reedworks-v2" then
     if not first then
+      info.auto_feed = false
       entity.clear_fluids()
       assert(entity.get_fluid_count("water") == 0)
     end

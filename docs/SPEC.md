@@ -131,7 +131,13 @@ disappears.
 | `tank` | `radius` 0.7, `height` 1.6, `paint` @light, `bands` 3, `top` dome, `ladder` false, `axis` z | Upright tank. `top`: dome / flat. `axis: x` or `y` lays it on two saddles (`height` is then its length), domed at both ends: vanilla lays tanks across roofs and beside bodies. |
 | `hopper` | `top` [1.4, 1.4], `bottom` [0.5, 0.5], `height` 0.9, `legs` 0.5, `paint` @frame, `load` @ore, `fill` 0.8, `chunks` 70, `heap` 0, `corner` 0.08 | Open bin on legs with rounded corners and a rolled rim. `legs: 0` gives a truck bed; `load: null` leaves it empty. `chunks`: rounded lumps per m² on the load. `heap: h` piles the load into a mound h m high. |
 | `chimney` | `radius` 0.22, `height` 2, `paint` @frame, `bands` 3, `cap` true, `glow` false | Its top is reported as a smoke point. |
-| `terrace` | `size: [w,d,h]`, `corner` .16, `paint` concrete, `wet` true, `seed` 14 | Chamfered formwork with tie holes, seams and optional leaching. Stack over piers for a cantilever. |
+| `terrace` | `size: [w,d,h]`, `corner` .16, `paint` concrete, `wet` true, `seed` 14 | Chamfered formwork with tie holes and seepage. Use `finish: limestone` with concrete for light aggregate and roof seams. |
+| `pressure_vessel` | `radius`, `height`, `paint` pipe | Dished head, straps, neck and enamel dial facing local south. |
+| `catwalk` | `size: [w,d]` at least .4 per side, `rails: [south,east]` | Grate and toe plates. Mount equipment on the .12 m deck. Pass an empty list for no railing. |
+| `kiosk` | `size: [w,d,h]`, `paint` steel, `vent` false | Corrugated service enclosure. The optional raised grate occupies the right of the roof. |
+| `handwheel` | `radius` .18, `height` .28, `paint` red | Horizontal valve wheel with spindle. |
+| `sight_pipe` | `radius` .21, `length` 1 (minimum .5), `fluid` clear / raw / oil | Local Y tube with two flanges and a fixed colour strip. Keep a separate grid port. Check that the cover leaves the glass visible. |
+| `climber` | `width`, `drop` .83, `seed` 1 | Moss mat and rooted ivy on a south edge. Use `playback: ambient` for a gentle breeze. |
 | `solar` | `size: [w,d]` | Tilted six-by-four cell rack. Rotate on a roof. Decorative only. |
 | `garden` | `width`, `drop` .7, `size` 1, `seed` 1 | Rooted fronds, moss, trailing ivy. Use `drop: 0` for roof beds and [ambient playback](REFERENCE.md#reusing-the-reedworks-ii-parts) for wind. Leave room around edges for the leaves. |
 | `cistern` | `size: [w,d]`, `raw` false | Animated surface 0.19 m above bed. Select raw for olive settling water. |

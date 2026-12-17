@@ -325,6 +325,8 @@ def main(argv=None):
     from kit_mod import four_way                          # noqa: E402
     from rotations import DIRECTIONS, rotate_spec         # noqa: E402
     if not is_handmade(spec) and four_way(spec):
+        if spec.get("assemblies"):
+            sys.exit("angled assemblies need a single-facing building")
         if any(p.get("playback") is not None for p in spec["parts"]):
             sys.exit("independent playback needs a single-facing building")
         facings = DIRECTIONS[:1] if a.command == "look" else DIRECTIONS

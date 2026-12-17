@@ -120,7 +120,24 @@ class Compiler:
             raise SpecError(f"{ctx}: unknown part '{pid}' (parts are placed in order; define it earlier)")
         return self.parts[pid]
 
-    def anchor_point(self, ref, ctx):
+    def assembly_transform(self, name):
+        try:
+            group = self.spec["assemblies"][name]
+            x, north = group["pivot"]
+            pivot = Vector((x, self.depth_y(north), 0))
+            angle = math.radians(group["angle"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise SpecError(f"assembly '{name}' needs a numeric pivot [x, north] and angle") from exc
+        return pivot, angle
+
+    def assembly_matrix(self, name):
+        if name is None:
+            return Matrix.Identity(4)
+        pivot, angle = self.assembly_transform(name)
+        turn = Matrix.Rotation(angle, 4, "Z")
+        return Matrix.Translation(pivot) @ turn @ Matrix.Translation(-pivot)
+
+    def anchor_point(self, ref, ctx, assembly=None):
         """'id.face' -> centre of that face of the part's world box; [x, y, z] -> itself;
         {at: 'id.face', offset: [dx, dy, dz]} -> face centre + offset."""
         if isinstance(ref, (list, tuple)):
@@ -141,7 +158,11 @@ class Compiler:
         }.get(face)
         if pt is None:
             raise SpecError(f"{ctx}: '{ref}': face must be one of top, south, north, east, west, center")
-        return pt + off
+        source = P["spec"].get("assembly")
+        if source == assembly:
+            return pt + off
+        # Named anchors follow their host, even across differently turned groups.
+        return self.assembly_matrix(assembly).inverted() @ self.assembly_matrix(source) @ (pt + off)
 
     def depth_y(self, n):
         """Model y for a north position. `layout: tiles` reads it as the game's tile grid: the
@@ -215,10 +236,10 @@ class Compiler:
         ctx = f"part '{p['id']}'"
         for key in ("path",):
             if p.get(key) is not None:
-                p[key] = [tuple(self.anchor_point(v, ctx)) for v in p[key]]
+                p[key] = [tuple(self.anchor_point(v, ctx, p.get("assembly"))) for v in p[key]]
         for key in ("from", "to"):
             if p.get(key) is not None:
-                p[key] = tuple(self.anchor_point(p[key], ctx))
+                p[key] = tuple(self.anchor_point(p[key], ctx, p.get("assembly")))
 
     def resolve_drive(self, p):
         """driven_by: ID | {part: ID, index: k, ratio: r} -> this part's turns = that part's k-th
@@ -239,12 +260,26 @@ class Compiler:
         if ptype not in parts.BUILDERS:
             raise SpecError(f"part '{pid}': unknown type '{ptype}'. Known: {', '.join(sorted(parts.BUILDERS))}")
         p = {**parts.DEFAULTS.get(ptype, {}), **raw}
+        # Mounts and their local offsets travel as a unit. Route in the common
+        # unrotated frame, then turn the whole assembly before bounds checks.
+        mount_id = str(p.get("on") or "ground").partition(".")[0]
+        if mount_id in self.parts:
+            group = self.parts[mount_id]["spec"].get("assembly")
+            if p.setdefault("assembly", group) != group:
+                raise SpecError(f"part '{pid}': mount and child must share an assembly")
+        if p.get("assembly") is not None:
+            if ptype == "port" or self.kind != "building":
+                raise SpecError("assemblies are for buildings and cannot rotate grid ports")
+            if p["assembly"] not in self.spec.get("assemblies", {}):
+                raise SpecError(f"part '{pid}': unknown assembly '{p['assembly']}'")
         if ptype in ("spillway", "cascade") and "into" in p:
             from .hydraulics import route
             ctx = f"part '{pid}'"
             parent, _, face = p.get("on", "").partition(".")
             wall = self.part(parent, ctx)
             pool = self.part(p["into"], ctx)
+            if pool["spec"].get("assembly") != p.get("assembly"):
+                raise SpecError(f"{ctx}: basin must share the spillway assembly")
             if face not in ("", "top") or pool["spec"]["type"] not in ("basin", "cistern") or p.get("rot"):
                 raise SpecError(f"{ctx}: use a top mount, no rotation and a basin target")
             if any(k in p for k in ("at", "z", "height")):
@@ -291,7 +326,7 @@ class Compiler:
             for o in _descendants(mo["obj"]):
                 _move_to(o, self.effects.get(p.get("playback"), self.moving))
         if "smoke" in out:
-            self.smoke.append(tuple(M @ Vector(out["smoke"])))
+            self.smoke.append((pid, Vector(out["smoke"])))
         if in_base and motions:
             raise SpecError(f"part '{pid}': a turret base cannot move (only the head is animated)")
         self.parts[pid] = {"spec": p, "root": root, "lo": wlo, "hi": whi, "objects": b.objects,
@@ -473,6 +508,22 @@ class Compiler:
         return {s.material.name for pid in pids for o in self.parts[pid]["objects"]
                 if o.type in {"MESH", "CURVE"} for s in o.material_slots if s.material}
 
+    def turn_assemblies(self):
+        for name in self.spec.get("assemblies", {}):
+            if self.kind != "building" or self.spec.get("directions", 1) != 1:
+                raise SpecError("assemblies require a single-facing building")
+            pivot, angle = self.assembly_transform(name)
+            root = bpy.data.objects.new("Assembly/" + name, None)
+            self.static.objects.link(root)
+            root.parent = self.pivot
+            root.location = pivot
+            root.rotation_euler.z = angle
+            for part in self.parts.values():
+                if part["spec"].get("assembly") == name:
+                    obj = part["root"]
+                    obj.parent = root
+                    obj.location -= pivot
+
     # -- main ----------------------------------------------------------------------------------
     def run(self, fr):
         self.setup(fr)
@@ -483,6 +534,7 @@ class Compiler:
                 raise
             except Exception as e:      # builder bug or bad parameter: name the part
                 raise SpecError(f"part '{raw.get('id')}' ({raw.get('type')}): {type(e).__name__}: {e}") from e
+        self.turn_assemblies()
         self.keyframe_motions()
         bpy.context.view_layer.update()
         loops = self.check_loops()
@@ -510,7 +562,8 @@ class Compiler:
             "screen_bounds": bounds,
             "lamps": lamps,
             "mask": has_mask,
-            "smoke": [[round(v, 3) for v in s] for s in self.smoke],
+            "smoke": [[round(v, 3) for v in self.parts[pid]["root"].matrix_world @ point]
+                      for pid, point in self.smoke],
             "loops": loops,
             "issues": [{"level": lv, "part": p, "message": m} for lv, p, m in self.issues],
             "notes": self.notes,

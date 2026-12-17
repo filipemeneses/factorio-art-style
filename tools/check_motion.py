@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from kit import load_spec
 
@@ -23,8 +23,8 @@ def crop_box(layout, entity, box):
     return left, top, right, bottom
 
 
-def measure(frames, boxes):
-    """Per region, fraction whose RGB range exceeds 8 levels in any channel."""
+def changed_pixels(frames, boxes):
+    """Per region, pixels whose RGB range exceeds 8 levels in any channel."""
     if len(frames) < 2:
         raise ValueError("capture at least two frames with --keep-frames")
     extrema = {}
@@ -34,15 +34,37 @@ def measure(frames, boxes):
                 rgb = np.asarray(frame.crop(box).convert("RGB"))
                 low, high = extrema.get(key, (rgb,rgb))
                 extrema[key] = np.minimum(low,rgb), np.maximum(high,rgb)
-    return {k: float(((high-low).max(axis=2) > 8).mean()) for k,(low,high) in extrema.items()}
+    return {k: (high-low).max(axis=2) > 8 for k,(low,high) in extrema.items()}
 
 
-def audit(spec, folder):
+def measure(frames, boxes):
+    return {k: float(mask.mean()) for k, mask in changed_pixels(frames, boxes).items()}
+
+
+def motion_map(frames, boxes):
+    """Show moving pixels in red and sample regions in cyan at capture resolution."""
+    with Image.open(frames[0]) as frame:
+        first = frame.convert("RGB")
+    moving = changed_pixels(frames, {"full": (0, 0, *first.size)})["full"]
+    pixels = np.asarray(first) // 2
+    pixels[moving] = (255, 35, 35)
+    result = Image.fromarray(pixels)
+    draw = ImageDraw.Draw(result)
+    for left, top, right, bottom in boxes.values():
+        draw.rectangle((left, top, right-1, bottom-1), outline="cyan")
+    return result
+
+
+def audit(spec, folder, map_path=None):
     layout = json.loads((folder/"layout.json").read_text())
     frames = sorted((folder/"frames").glob("anim_*.png"))
     if len(frames) != layout["frames"] or layout.get("errors"):
         raise ValueError("incomplete capture or setup errors, see layout.json")
     checks = spec["motion_checks"]
+    statuses = {e["status"] for e in layout["entities"] if e["name"] == spec["name"]}
+    missing = set(spec.get("motion_statuses", [])) - statuses
+    if missing:
+        raise ValueError(f"missing motion controls for {spec['name']}: {sorted(missing)}")
     boxes, expected = {}, {}
     for index, entity in enumerate(layout["entities"]):
         if entity["name"] != spec["name"]:
@@ -57,6 +79,8 @@ def audit(spec, folder):
             expected[key] = check["playback"] == "ambient" or entity["status"] == "working"
     if not boxes:
         raise ValueError("no checks matched this capture")
+    if map_path:
+        motion_map(frames, boxes).save(map_path)
     result = measure(frames,boxes)
     passed = True
     for key, fraction in result.items():
@@ -70,5 +94,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("spec", type=Path)
     parser.add_argument("capture", type=Path)
+    parser.add_argument("--map", type=Path, help="Write a PNG of changed pixels and sample boxes")
     args = parser.parse_args()
-    raise SystemExit(0 if audit(load_spec(args.spec), args.capture) else 1)
+    raise SystemExit(0 if audit(load_spec(args.spec), args.capture, args.map) else 1)

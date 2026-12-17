@@ -1,0 +1,107 @@
+name: fa-reedworks-v3
+title: Reedworks III
+kind: building
+tiles: [5, 5]
+layout: tiles
+loop: 24
+animation_speed: 0.2
+keywords: [cantilevered, overgrown, aerated]
+palette: {paint: green, frame: iron, accent: red}
+mask: false
+pack: {clarity: .05, edges: .14, cavity: .84, highlights: .42}
+prototype:
+  copy: assembling-machine/oil-refinery
+  fluid_boxes: keep
+  crafting_speed: 1
+render: {samples: 16, supersample: 1, device: cpu, exposure: .12, weathering: {chips: 1.5, streaks: .85, grain: .145, hue: .16, dust: .37}, edge_highlights: {radius: .021}}
+
+
+motion_statuses: [working, fluid_ingredient_shortage]
+motion_checks:
+  basin: {box: [-53, 43, -22, 58], playback: ambient}
+  ivy: {box: [-109, -43, -64, 0], playback: ambient}
+  # Sample the fall above the slanted waterline and mist west of the roof ivy.
+  cascade: {box: [-26, -33, 11, -11], playback: working}
+  mist: {box: [-129, -216, -114, -169], playback: working}
+
+assemblies:
+  terraces: {pivot: [-0.7,.2], angle: 19}
+  works: {pivot: [1.47,0], angle: 8}
+
+reference:
+  regions:
+    - {feature: Cast slabs, box: [.349, .159, .42, .21], parts: [head, deck, footing], paints: {concrete: [142,136,119], green: [79,96,49]}, decision: Turn the planted deck above a recessed gallery.}
+    - {feature: Pressure filter, box: [.56,.19,.68,.39], parts: [filter, receiver, manifold, gantry], decision: Step the vessel forward over a round lower tank.}
+    - {feature: Vent plume, box: [.218,.118,.291,.298], parts: [vent, vapor], decision: Release mist from the wet bed during aeration.}
+    - {feature: Roof garden, box: [.34,.418,.425,.524], parts: [fern, ivy, bank, reeds], decision: Root ferns and hanging stems beside water.}
+    - {feature: Settling pool, box: [.39,.318,.514,.397], parts: [bed, spill, pool], decision: Separate settling water from the polished outflow.}
+    - {feature: Pipe mouths, box: [.49,.632,.875,.936], parts: [intake, return], decision: Keep one input and one output.}
+    - {feature: Solar array, box: [.29,.323,.391,.436], parts: [solar, twin], decision: Pair tilted cells on the west corner.}
+
+parts:
+  - {id: intake, type: port, side: south, offset: -1}
+
+  - {id: return, type: port, side: south, offset: 1}
+  - {id: raw, type: sight_pipe, fluid: raw, radius: .31, length: 1.09, at: [-1,-2.07], z: .106}
+  - {id: clean, type: sight_pipe, fluid: clear, radius: .31, length: 1.09, at: [1,-2.07], z: .106}
+
+  # Lay out the hydraulic circuit in a common frame before turning it.
+  - {id: footing, type: terrace, assembly: terraces, at: [-0.96,-1.26], size: [2.38,1.83,.69], paint: concrete, finish: limestone, corner: .12}
+  - {id: pool, type: cistern, on: footing, size: [2.18,1.66], surface: glints, playback: ambient}
+  - {id: toe, type: louvre, on: footing.south, at: [.49,.19], size: [.73,.31], slats: 3}
+  - {id: marker, type: box, on: footing, at: [.63,-0.86], size: [.94,.139,.045], paint: hazard}
+  - {id: ivy, type: climber, on: footing, at: [-0.87,-0.89], width: .54, drop: .63, seed: 8, playback: ambient}
+  - {id: core, type: housing, assembly: terraces, at: [-0.75,.54], size: [2.12,2.64,1.66], corner: .21, paint: steel, panels: riveted}
+  - {id: screen, type: louvre, on: core.south, at: [0,.67], size: [1.48,.81], slats: 7}
+  - {id: west, type: terrace, assembly: terraces, at: [-1.78,.12], size: [.36,1.93,1.67], corner: .07, finish: limestone}
+  - {id: east, type: terrace, assembly: terraces, at: [.24,.06], size: [.34,1.94,1.67], corner: .06, finish: limestone}
+  - {id: deck, type: terrace, assembly: terraces, at: [-0.74,.2], z: 1.62, size: [2.74,2.54,.51], corner: .13, paint: concrete, finish: limestone}
+  - {id: spill, type: cascade, on: deck.top, into: pool, offset: .15, width: .84, recess: .2, surface: glints, playback: working}
+  - {id: bed, type: cistern, on: deck, at: [.53,-0.63], size: [1.44,1.18], raw: true, surface: glints, playback: ambient}
+  - {id: bank, type: climber, on: deck, at: [-0.84,-1.25], width: .91, drop: 1.12, seed: 14, playback: ambient}
+  - {id: reeds, type: garden, on: deck, at: [1.06,-1.23], width: .49, drop: .84, seed: 23, playback: ambient}
+  - {id: solar, type: solar, on: deck, at: [-1.03,-0.85], size: [.46,.65], rot: -7}
+  - {id: twin, type: solar, on: deck, at: [-0.52,-0.91], size: [.46,.65], rot: -7}
+  - {id: vent, type: chimney, on: deck, at: [-1.02,.32], height: .78, radius: .164, bands: 1}
+  - {id: vapor, type: mist, on: vent, height: 1.68, playback: working}
+  - {id: breather, type: chimney, on: deck, at: [-1.18,.04], height: .49, radius: .107, bands: 1}
+  - {id: head, type: terrace, on: deck, at: [.17,.61], size: [1.58,1.21,1.16], corner: .075, paint: concrete, finish: limestone}
+  - {id: slot, type: louvre, on: head.south, at: [.16,.085], size: [.59,.44], slats: 5}
+  - {id: fern, type: climber, on: head, at: [.41,-0.59], width: .65, drop: .92, seed: 4, playback: ambient}
+  - {id: drift, type: climber, on: head, at: [-0.73,.25], rot: -90, width: .67, drop: .82, seed: 17, playback: ambient}
+  - {id: crest, type: garden, on: head, at: [-0.38,.16], width: .32, size: .61, drop: 0, seed: 16, playback: ambient}
+  - {id: grove, type: garden, on: deck, at: [-1.03,-0.32], width: .53, size: 1.5, drop: 0, seed: 6, playback: ambient}
+  - {id: returns, type: pipe, assembly: terraces, radius: .122, paint: iron, path: [[-1.11,.34,2.72],[-1.11,-0.03,2.72],[-1.11,-0.03,2.12]]}
+  - {id: light, type: lamp, on: deck.south, at: [.75,.21], color: green, size: .134}
+
+  # The steel equipment has a shallower angle to clear the port lane.
+  - {id: receiver, type: tank, assembly: works, at: [1.47,0], radius: .814, height: 1.46, paint: green, bands: 3, top: flat}
+  - {id: gantry, type: catwalk, on: receiver, size: [1.84,1.97]}
+  - {id: filter, type: pressure_vessel, on: gantry, radius: .625, height: 1.61}
+  - {id: access, type: ladder, on: gantry.south, at: [.59,-1.44], height: 2.01, width: .31, paint: iron}
+  - {id: release, type: handwheel, on: gantry, at: [-0.55,-0.61], radius: .149}
+  - {id: back, type: terrace, at: [.68,1.53], size: [1.76,1.74,1.82], finish: limestone}
+  - {id: shed, type: kiosk, on: back, size: [1.63,1.53,1.14], rot: 16, vent: true}
+  - {id: manifold, type: pipe, radius: .181, path: [[1.47,0,3.13],[1.47,0,3.86],[.42,.84,3.86],[.42,.84,2.79]]}
+  - {id: bypass, type: pipe, radius: .113, paint: copper, path: [[1.86,.19,2.51],[2.08,.94,2.51],[1.43,1.17,2.51]]}
+  - {id: brine, type: pipe, assembly: works, radius: .085, paint: copper, path: [[1.91,-0.16,2.51],[2.21,-0.19,2.48],[2.21,-0.19,1.23],[1.89,-0.19,1.23]]}
+  - {id: feed, type: pipe, radius: .105, path: [[.16,-0.15,2.28],[.16,-0.15,2.67],[.81,-0.21,2.67],[1.22,-0.12,2.55]]}
+  - {id: flash, type: beam, assembly: works, from: [.61,-0.62,1.51], to: [1.08,-0.51,.92], size: .1, paint: iron}
+  - {id: brace, type: beam, assembly: works, from: [2.28,-0.62,1.51], to: [1.81,-0.51,.92], size: .1, paint: iron}
+
+  - {id: pump, type: terrace, at: [1.46,-1.34], size: [1.78,1.39,.66], corner: .14, finish: limestone}
+  - {id: housing, type: kiosk, on: pump, at: [-0.31,.06], size: [.82,.92,.76], rot: 12}
+  - {id: actuator, type: motor, on: pump, at: [.45,.06], radius: .205, length: .59, paint: green, rot: 90}
+  - {id: tap, type: handwheel, on: pump, at: [.51,-0.4], radius: .198}
+  - {id: caution, type: box, on: pump, at: [.34,-0.58], size: [.9,.157,.055], paint: hazard}
+  - {id: vine, type: climber, on: pump, at: [-0.52,-0.68], width: .59, drop: .61, seed: 13, playback: ambient}
+  - {id: suction, type: pipe, radius: .118, paint: iron, path: [[.21,-1.27,.69],[.21,-1.27,1.14],[1.13,-1.27,1.14]]}
+  - {id: recirc, type: pipe, radius: .123, path: [[1.87,-1.39,.89],[2.24,-1.39,.89],[2.24,-0.44,.89],[1.67,-0.28,.89]]}
+  - {id: lift, type: pipe, radius: .15, path: [[-1.03,-1.41,.32],[-1.99,-1.41,.32],[-1.99,-1.41,1.19],[-1.99,.16,1.19],[-1.41,.16,1.19]]}
+  - {id: wheel, type: handwheel, at: [-1.99,-1.26], z: 1.23, radius: .21}
+  - {id: shrubs, type: garden, on: pool, at: [-0.96,-0.28], width: .27, size: .91, drop: 0, seed: 33, playback: ambient}
+
+  - {id: apron, type: climber, on: deck, at: [.98,-1.24], width: .58, drop: 1.25, seed: 41, playback: ambient}
+  - {id: mulch, type: climber, on: shed, at: [-0.56,-0.72], width: .49, drop: .67, seed: 31, playback: ambient}
+  - {id: fernbed, type: garden, on: pool, at: [-0.96,.37], width: .36, size: 1.31, drop: .28, seed: 39, playback: ambient}
+  - {id: joint, type: pipe, radius: .083, paint: copper, path: [[.09,1.67,2.78],[.09,1.67,3.28],[.09,1.29,3.28],[.09,1.29,2.87]]}

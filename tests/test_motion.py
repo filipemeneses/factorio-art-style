@@ -1,3 +1,4 @@
+import json
 import sys
 import tempfile
 import unittest
@@ -6,10 +7,21 @@ from pathlib import Path
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from check_motion import crop_box, measure
+from check_motion import audit, crop_box, measure, motion_map
 
 
 class MotionTests(unittest.TestCase):
+    def test_refilled_idle_copy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            entity = dict(name="purifier", status="working")
+            layout = dict(frames=0, entities=[entity, entity])
+            (folder/"layout.json").write_text(json.dumps(layout))
+            spec = dict(name="purifier", motion_checks={},
+                        motion_statuses=["working", "fluid_ingredient_shortage"])
+            with self.assertRaisesRegex(ValueError, "fluid_ingredient_shortage"):
+                audit(spec, folder)
+
     def test_zoom(self):
         layout = dict(resolution=[320, 240], center=[2, 3], ppt=32)
         entity = dict(box=[1, 2, 5, 6])
@@ -27,5 +39,9 @@ class MotionTests(unittest.TestCase):
                 im.save(frames[-1])
             results = measure(frames, {"all": (0, 0, 2, 2), "fixed": (1, 1, 2, 2)})
             self.assertEqual(results, {"all": .25, "fixed": 0})
+            overlay = motion_map(frames, {"fixed": (1, 1, 2, 2)})
+            self.assertEqual(overlay.getpixel((0, 0)), (255, 35, 35))
+            self.assertEqual(overlay.getpixel((1, 1)), (0, 255, 255))
+            self.assertEqual(overlay.getpixel((1, 0)), (0, 0, 0))
             with self.assertRaises(ValueError):
                 measure(frames[:1], {})

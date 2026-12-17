@@ -20,6 +20,44 @@ python tools/ingame_shot.py mods/fa-reedworks --compare oil-refinery --recipe ba
 python tools/score.py examples/reedworks/reedworks.yaml --mod mods/fa-reedworks
 ```
 
+## Turning a structure within the grid
+
+[Reedworks III](../examples/reedworks-v3/reedworks.yaml) keeps the reference's diagonal rooflines by turning two groups through different angles under the normal camera. Choose angles by checking clearance at the footprint corners. For example, this single-facing building fragment turns a tank and the platform below it together.
+
+```yaml
+assemblies:
+  filters: {pivot: [0.4, 0], angle: 18}
+parts:
+  - {id: walk, type: catwalk, assembly: filters, at: [.4, 0], size: [1.8, 1.8]}
+  - {id: drum, type: pressure_vessel, on: walk, radius: .52, height: 1.4}
+  - {id: feed, type: pipe, path: [drum.top, [.4, 0, 2], [-1, 0, 2], [-1, 0, 0]]}
+```
+
+- A pivot uses the ground coordinate system, including the depth conversion in `layout: tiles`. Angles are degrees around Z. Mounts inherit the group. Keep ports outside groups so their mouths meet the game grid.
+- Numeric path points belong to the pipe's group. Named anchors like `drum.top` travel with their host even across groups. A cascade and its basin must share a group. Route and check the drop before turning. Inspect the final scene for collisions with other groups.
+- Try `surface: glints` on a cistern and cascade for quieter colour, travelling reflections and impact droplets. Leave unobstructed water for inspection. Put a `climber` at a damp seam, a `garden` above a projecting lip and a vent against terrain where vapour can read.
+- Check the actual cover over a sight pipe. A narrow sleeve can vanish inside the mouth. The glass colour is a permanent pipe marking. It does not sample fluid contents.
+
+### Reproduce the three-generation comparison
+
+Use the existing mod folder so the authored recipe and locale remain in place. This comparison
+places a working refinery and chemical plant beside the three editions and a second, unfed III.
+
+```sh
+python tools/kit.py all examples/reedworks-v3/reedworks.yaml --mod mods/fa-reedworks-v3
+python tools/lint.py mods/fa-reedworks-v3
+python tools/score.py examples/reedworks-v3/reedworks.yaml --mod mods/fa-reedworks-v3
+python tools/ingame_shot.py mods/fa-reedworks-v3 --extra-mod mods/fa-reedworks --extra-mod mods/fa-reedworks-v2 --compare oil-refinery --recipe basic-oil-processing --entity chemical-plant --entity fa-reedworks --entity fa-reedworks-v2 --entity fa-reedworks-v3 --entity fa-reedworks-v3 --setup examples/reedworks-v3/check.lua --frames 24 --every 5 --keep-frames --out examples/reedworks-v3/build/comparison
+python tools/check_motion.py examples/reedworks-v3/reedworks.yaml examples/reedworks-v3/build/comparison --map examples/reedworks-v3/build/motion.png
+```
+
+Red shows changes larger than eight RGB levels over the cycle. Cyan rectangles mark the
+sampled areas. Check the idle copy for water or ivy crossing a production-only sample.
+Set `info.auto_feed = false` in a setup callback to keep the harness from resetting a
+custom recipe or refilling a starved machine after placement. Use
+`motion_statuses: [working, fluid_ingredient_shortage]` in the spec to require both controls.
+See the [art review](../examples/reedworks-v3/README.md) for the visual comparison.
+
 ## Reusing the Reedworks II parts
 
 Inspect the [v2 spec](../examples/reedworks-v2/reedworks.yaml) and [in-game comparison](../examples/reedworks-v2/ingame/v1-v2.gif). Both machines can run together and share the same fluid. The two 5×5 designs use the same front connections. V2 keeps a decorative solar array and still needs grid power.

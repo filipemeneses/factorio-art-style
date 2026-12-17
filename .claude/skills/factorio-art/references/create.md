@@ -19,6 +19,10 @@ to map visual regions to parts, correct the projection and plan functional motio
   buildings with multiple animation states. Keep ambient water and wind running when idle.
   Gate falls, foam, exhaust and status lights on production. Test both states in game.
   Watch for pipe materials leaking into glow. For four facings, recompose each visible front.
+- For a diagonal concept, keep the camera fixed. Try [angled assemblies](../../../../docs/REFERENCE.md#turning-a-structure-within-the-grid)
+  for a deck and its attachments. Keep grid ports separate. Check bends and occlusion after
+  turning, especially when sight glasses sit under game pipe covers. Use named path anchors
+  across groups. Inspect the uncovered and capped states before accepting a colour cue.
 - Preserve the baseline when iterating. Document what still falls short even when scores pass.
 
 ### Modeling

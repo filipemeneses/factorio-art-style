@@ -18,7 +18,7 @@ import random
 import zlib
 
 from mathutils import Vector
-from . import living, wetlands
+from . import living, wetlands, reclamation
 
 from .geo import add_bevel, add_solidify, resolve_material, rrect, set_smooth
 
@@ -1195,6 +1195,9 @@ def pedestal(b, p):
 
 
 BUILDERS = {
+    "pressure_vessel": reclamation.pressure_vessel, "catwalk": reclamation.catwalk,
+    "climber": reclamation.climber, "handwheel": reclamation.handwheel,
+    "sight_pipe": reclamation.sight_pipe, "kiosk": reclamation.kiosk,
     "terrace": wetlands.terrace, "garden": wetlands.garden, "cistern": wetlands.cistern,
     "cascade": wetlands.cascade, "mist": wetlands.mist, "solar": wetlands.solar,
     "planter": living.planter, "basin": living.basin, "spillway": living.spillway, "steam": living.steam,
