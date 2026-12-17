@@ -44,6 +44,11 @@ to map visual regions to parts, correct the projection and plan functional motio
   Place a small buffed patch on a sun-facing curve in converted Blender coordinates.
   Use a working plume for diffuse mist. Check both the rendered loop and the packed
   vapor layer, since the soft filter runs during packing. Compare native zoom 1 crops.
+- For [hammered metal and lit mist](../../../../docs/REFERENCE.md#hammered-metal-and-lit-mist),
+  inspect the actual pipe glints after packing. A full-strength, small tarnish zone
+  between buffed spots can break a continuous reflection. Use synchronized
+  `--night-frames` to check lit mist at identical phases with a dry control.
+  Compare both daylight and nighttime captures at native gameplay zoom.
 - Preserve the baseline when iterating. Document what still falls short even when scores pass.
 
 ### Modeling

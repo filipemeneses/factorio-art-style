@@ -10,14 +10,19 @@ FINISH = {
     "runoff": ((.067,.062,.037), (.023,.031,.016), .43, 0),
     "polish": ((.245,.183,.099), (.53,.467,.349), .25, .81),
     "buff": ((.42,.31,.19), (.94,.82,.60), .19, .64),
+    "tarnish": ((.084,.054,.031), (.22,.136,.075), .68, .31),
 }
 
 
 def burnish_metal(mat, amount):
     """Keep the metal's texture under a tighter specular lobe and a clear coat."""
     alloy = "steel"
+    hammer = 0
     if isinstance(amount, dict):
         alloy = amount.get("alloy")
+        hammer = amount.get("hammer", 0)
+        if not 0 <= hammer <= 1:
+            raise ValueError("burnish hammer must be in [0,1]")
         amount = amount.get("strength", 0)
         if alloy not in ("steel", "bronze", "copper", "nickel"):
             raise ValueError("burnish alloy must be steel, bronze, copper or nickel")
@@ -64,6 +69,27 @@ def burnish_metal(mat, amount):
     if alloy != "steel":
         shader.inputs["Coat Tint"].default_value = (*tint,1)
         shader.inputs["Specular Tint"].default_value = (*tint,1)
+    if hammer:
+        # Broad shallow dents bend reflections across the tube. Retain the
+        # existing fine grain and perturb the metal and coating together.
+        coords = nodes.new("ShaderNodeTexCoord")
+        coords.location = (-720,-1480)
+        dents = nodes.new("ShaderNodeTexNoise")
+        dents.location = (-480,-1480)
+        dents.inputs["Scale"].default_value = 4.5
+        dents.inputs["Detail"].default_value = 1.5
+        dents.inputs["Roughness"].default_value = .42
+        links.new(coords.outputs["Object"], dents.inputs["Vector"])
+        bump = nodes.new("ShaderNodeBump")
+        bump.label = "Hammered finish"
+        bump.location = (-180,-1480)
+        bump.inputs["Strength"].default_value = hammer
+        bump.inputs["Distance"].default_value = .048
+        links.new(dents.outputs["Fac"], bump.inputs["Height"])
+        normal = shader.inputs["Normal"]
+        if normal.is_linked:
+            links.new(normal.links[0].from_socket, bump.inputs["Normal"])
+        links.new(bump.outputs["Normal"], normal)
     if shader.inputs["Normal"].is_linked:
         links.new(shader.inputs["Normal"].links[0].from_socket, shader.inputs["Coat Normal"])
 

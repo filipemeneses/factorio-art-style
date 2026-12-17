@@ -122,6 +122,18 @@ def soften(arr, sigma):
     return blurred
 
 
+def split_vapor(frame, strength):
+    """Move a cool fraction of straight RGB to an additive, coverage-weighted sheet."""
+    if not 0 <= strength <= 1:
+        raise ValueError("vapor_glow must be in [0,1]")
+    scatter = frame[..., :3] * np.array([.69, .87, 1.], np.float32) * strength
+    body = frame.copy()
+    body[..., :3] -= scatter
+    glow = np.ones_like(frame)
+    glow[..., :3] = scatter * frame[..., 3:4]
+    return body, glow
+
+
 def sharpen(arr, amount, clarity):
     if amount <= 0 and clarity <= 0:
         return arr
@@ -749,6 +761,8 @@ def main(argv=None):
                     help="scale of the contrast masks in px; they act between 1 px and this")
     ap.add_argument("--highlights", type=float, default=0.0,
                     help="Screen highlight pass on bright local peaks (main), 0-1.5")
+    ap.add_argument("--vapor-glow", type=float, default=0,
+                    help="fraction of working plume colour retained after dark, 0-1")
     ap.add_argument("--shadow-levels", type=float, nargs=2, default=[0.06, 0.80], metavar=("LO", "HI"))
     ap.add_argument("--ao-levels", type=float, nargs=2, default=[0.02, 0.70], metavar=("LO", "HI"),
                     help="levels for contact AO / integration alpha (cuts the faint sky-occlusion tail)")
@@ -778,11 +792,23 @@ def main(argv=None):
     speed = manifest.get("animation_speed", 0.5)
 
     packed, kinds, dir0_frames = {}, {}, {}
+    if args.vapor_glow:
+        source = next((l for l in manifest["layers"] if l["name"] == "vapor" and l["pass"] == "main"), None)
+        if source is None or ndir != 1 or not (source.get("flags") or {}).get("working_visualisation"):
+            ap.error("vapor_glow requires a single-facing working plume")
+        if any(l["name"] == "vapor-glow" for l in manifest["layers"]):
+            ap.error("vapor-glow is reserved when using vapor_glow")
+        flags = {k: v for k, v in source["flags"].items() if k != "soften_px"}
+        manifest["layers"].append({"name": "vapor-glow", "pass": "glow", "flags": flags})
+    vapor_glow = []
     for layer in manifest["layers"]:
         lname, kind = layer["name"], layer["pass"]
         kinds[lname] = kind
         per_dir = []
         for d in range(ndir):
+            if args.vapor_glow and lname == "vapor-glow":
+                per_dir.append(vapor_glow)
+                continue
             files = sorted(glob(os.path.join(rdir, layer["path"], str(d), "*.png")))
             if not files:
                 raise SystemExit(f"no frames for layer {lname} direction {d}")
@@ -802,6 +828,10 @@ def main(argv=None):
                 per_dir.append([soften(f, sigma) for f in frames])
             else:
                 per_dir.append([process(f, kind, args) for f in frames])
+            if args.vapor_glow and lname == "vapor":
+                for i, frame in enumerate(per_dir[-1]):
+                    per_dir[-1][i], light = split_vapor(frame, args.vapor_glow)
+                    vapor_glow.append(light)
         dir0_frames[lname] = per_dir[0]
         nf = len(per_dir[0])
         metas = []

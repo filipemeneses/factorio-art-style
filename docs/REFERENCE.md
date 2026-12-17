@@ -66,6 +66,47 @@ per pixel. Compare the median, bright tail and fraction with a channel at 255. A
 clipped glint can be appropriate. Inspect the full-size image for lost texture. Regions
 include everything inside the box, so check for other objects and compare matching states.
 
+## Hammered metal and lit mist
+
+[Reedworks VIII](../examples/reedworks-v8/reedworks.yaml) keeps VII’s pipe geometry
+and plume motion. To vary the reflection on a tube, start with a broad polished
+area and interrupt it with a smaller rough patch. In the template below the pipe
+uses Blender coordinates, with its crown near Z = 1.8 m.
+
+```yaml
+pack: {vapor_glow: .29}
+parts:
+  - id: header
+    type: pipe
+    path: [[-1,0,.2],[-1,0,1.6],[1,0,1.6],[1,0,.2]]
+    radius: .2
+    collars: [0,3]
+    burnish: {pipe: {alloy: bronze, strength: .75, hammer: .84}}
+    wear:
+      - {target: pipe, kind: buff, at: [-0.3,0,1.75], radii: [.36,.25,.25]}
+      - {target: pipe, kind: buff, at: [.34,0,1.76], radii: [.21,.24,.19]}
+      - {target: pipe, kind: tarnish, at: [.05,0,1.75], radii: [.15,.39,.27], strength: 1}
+  - {id: vent, type: chimney, at: [1,1], height: 1.2}
+  - {id: steam, type: mist, on: vent, profile: plume, height: 2, playback: working}
+```
+
+`hammer` ranges from 0 to 1. It perturbs both metal and coat normals over a
+fixed object-space noise field, preserving existing fine grain. It defaults to 0.
+Put tarnish after buffing to dull both the reflection and the coating. Inspect
+the packed result at gameplay size. A few white glints can merge into one stripe.
+
+`pack.vapor_glow` ranges from 0 to 1 and defaults to 0. For a single-facing building
+with working plumes it splits the softened vapor sheet into a shaded component
+and a cool additive glow. Both use the same frames and production clock. The
+packer subtracts the glow colour from the body and weights the glow by opacity
+so transparent pixels stay dark. This suggests light scattered by the mist.
+It does not illuminate the ground. A change to this setting needs only a repack.
+
+Add `--night-frames` to `tools/ingame_shot.py` to capture each tick at both
+lighting settings. Use `--night` with `tools/compare_frames.py` for a nighttime
+GIF or with `tools/check_motion.py` to measure the night cycle. Check for
+motion above the roof on a working machine and none on an unfed copy.
+
 ## Fine detail at gameplay zoom
 
 [Reedworks VII](../examples/reedworks-v7/reedworks.yaml) keeps the large pipe

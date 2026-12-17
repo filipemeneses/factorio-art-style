@@ -277,7 +277,7 @@ PACK_DEFAULTS = {
     "turret": {"highlights": 0.9, "cavity": 1.0, "edges": 0.5},
     "vehicle": {"highlights": 0.9, "cavity": 0.6, "edges": 0.3, "clarity": 0.15},
 }
-PACK_KEYS = ("highlights", "sharpen", "clarity", "cavity", "edges", "contrast_radius")
+PACK_KEYS = ("highlights", "sharpen", "clarity", "cavity", "edges", "contrast_radius", "vapor_glow")
 
 
 def pack_options(spec):

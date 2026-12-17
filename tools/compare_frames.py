@@ -5,7 +5,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from check_motion import crop_box
+from check_motion import animation_frames, crop_box
 from spritesheet import save_gif
 
 
@@ -43,10 +43,10 @@ def compare(folder, output, slots, offsets, night=False):
         with Image.open(folder/("night.png" if night else "day.png")) as image:
             row(image, boxes).save(output)
         return
-    if night or output.suffix.lower() != ".gif":
-        raise ValueError("use PNG for day or night, GIF for recorded daytime animation")
-    paths = sorted((folder/"frames").glob("anim_*.png"))
-    if len(paths) != layout["frames"] or len(paths) < 2:
+    if output.suffix.lower() != ".gif":
+        raise ValueError("use PNG for a still or GIF for animation")
+    paths = animation_frames(folder, layout, night)
+    if len(paths) < 2:
         raise ValueError("need a complete animation captured with --keep-frames")
     frames = []
     for path in paths:

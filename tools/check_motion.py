@@ -55,11 +55,19 @@ def motion_map(frames, boxes):
     return result
 
 
-def audit(spec, folder, map_path=None):
-    layout = json.loads((folder/"layout.json").read_text())
-    frames = sorted((folder/"frames").glob("anim_*.png"))
-    if len(frames) != layout["frames"] or layout.get("errors"):
+def animation_frames(folder, layout, night=False):
+    if night and not layout.get("night_frames"):
+        raise ValueError("capture with --night-frames to check nighttime motion")
+    prefix = "night" if night else "anim"
+    frames = [folder / "frames" / f"{prefix}_{i:03d}.png" for i in range(1, layout["frames"]+1)]
+    if layout.get("errors") or any(not path.is_file() for path in frames):
         raise ValueError("incomplete capture or setup errors, see layout.json")
+    return frames
+
+
+def audit(spec, folder, map_path=None, night=False):
+    layout = json.loads((folder/"layout.json").read_text())
+    frames = animation_frames(folder, layout, night)
     checks = spec["motion_checks"]
     statuses = {e["status"] for e in layout["entities"] if e["name"] == spec["name"]}
     missing = set(spec.get("motion_statuses", [])) - statuses
@@ -94,6 +102,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("spec", type=Path)
     parser.add_argument("capture", type=Path)
+    parser.add_argument("--night", action="store_true", help="measure synchronized night frames")
     parser.add_argument("--map", type=Path, help="Write a PNG of changed pixels and sample boxes")
     args = parser.parse_args()
-    raise SystemExit(0 if audit(load_spec(args.spec), args.capture, args.map) else 1)
+    raise SystemExit(0 if audit(load_spec(args.spec), args.capture, args.map, args.night) else 1)

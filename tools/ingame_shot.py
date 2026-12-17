@@ -165,6 +165,7 @@ def build_profile(work, data_dir, game_version, args, mod_info):
         "directions": list(DIRECTIONS) if args.all_directions else ["north"],
         "recipe": args.recipe, "fuel": args.fuel, "furnace_input": args.furnace_input, "tile": args.tile,
         "zoom": args.zoom, "frames": args.frames, "every": args.every, "warmup": args.warmup,
+        "night_frames": args.night_frames,
         "out_prefix": HARNESS_MOD + "/", "has_setup": bool(args.setup), "planet": args.planet or "",
     }
     (scen / "config.lua").write_text("return " + lua(config) + "\n", encoding="utf-8")
@@ -268,6 +269,8 @@ def run_game(exe, work, write, mods, args):
                 break
         if failure is None:  # screenshots are written a moment after they are queued
             expected = ["day.png", "night.png", "ground.png", "layout.json"] + [f"anim_{i:03d}.png" for i in range(1, args.frames + 1)]
+            if args.night_frames:
+                expected.extend(f"night_{i:03d}.png" for i in range(1, args.frames + 1))
             deadline = time.time() + 30
             while time.time() < deadline and not all((out_dir / f).is_file() for f in expected):
                 time.sleep(1)
@@ -442,6 +445,7 @@ def main():
     ap.add_argument("--window", default="1280x720", help="game window size")
     ap.add_argument("--timeout", type=int, default=300, help="seconds before giving up")
     ap.add_argument("--keep-frames", action="store_true", help="also keep the individual animation PNGs")
+    ap.add_argument("--night-frames", action="store_true", help="save synchronized night frames alongside daytime frames")
     ap.add_argument("--masks", action="store_true",
                     help="also save measured.png: what the report counted as building (bright) and shadow (magenta)")
     ap.add_argument("--keep-profile", action="store_true",
@@ -472,10 +476,13 @@ def main():
         if frames:
             imgs = [Image.open(p).convert("RGB") for p in frames]
             save_gif(out / "anim.gif", imgs, round(args.every * 1000 / 60))
-            if args.keep_frames:
+            if args.keep_frames or args.night_frames:
                 (out / "frames").mkdir(exist_ok=True)
                 for p in frames:
                     shutil.copy(p, out / "frames" / p.name)
+                if args.night_frames:
+                    for i in range(1, args.frames + 1):
+                        shutil.copy(src / f"night_{i:03d}.png", out / "frames")
             moved = np.stack([np.asarray(i, dtype=np.int16) for i in imgs])
             moving = float((np.abs(np.diff(moved, axis=0)).max(axis=(0, 3)) > 20).mean())
         else:

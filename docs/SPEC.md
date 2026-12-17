@@ -28,7 +28,7 @@ prototype:                     # what the generated mod copies from vanilla
   crafting_speed: 1
 render: {samples: 96}          # any factorio_rig config key (see WORKFLOW.md)
 pack: {highlights: 0.4}        # packer options: highlights, cavity, edges, contrast_radius,
-                               # clarity, sharpen (see below)
+                               # clarity, sharpen, vapor_glow (see below)
 frozen: {snow: 0.65}           # buildings: also render Space Age's frozen patch (below)
 parts:
   - {id: base, type: plinth}
@@ -313,6 +313,7 @@ the compiler checks the result:
 | `clarity` | local contrast at about 6 px | 0.3 | 0.3 | 0.15 |
 | `highlights` | Screen pass on bright local peaks (the paint-over's highlight strokes) | 0.4 | 0.9 | 0.9 |
 | `sharpen` | 1 px unsharp mask | 0 | 0 | 0 |
+| `vapor_glow` | [Cool light scattered by working plumes](REFERENCE.md#hammered-metal-and-lit-mist), 0–1 | 0 | — | — |
 
 They match vanilla's measured pixel feel ([STYLE_GUIDE.md](STYLE_GUIDE.md#pixel-feel-measured)):
 buildings reach p99 value 0.84–0.98 while the gun turret, laser turret, car and tank all reach 1.0;

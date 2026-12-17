@@ -233,6 +233,7 @@ local function write_layout()
     zoom = sh.zoom, ppt = sh.ppt, center = sh.center, resolution = sh.resolution, gap = GAP,
     surface = stage().name,
     frames = cfg.frames, every = cfg.every, entities = ents, errors = errors,
+    night_frames = cfg.night_frames or nil,
     game_version = script.active_mods["base"],
   })
 end
@@ -254,6 +255,9 @@ script.on_event(defines.events.on_tick, function(e)
   local i = t / cfg.every
   if t > 0 and t % cfg.every == 0 and i <= cfg.frames then
     shot(string.format("anim_%03d.png", math.floor(i)), 0)
+    if cfg.night_frames then
+      shot(string.format("night_%03d.png", math.floor(i)), 0.5)
+    end
   end
   -- Bare-ground reference: the report compares against it to separate building, shadow and ground.
   local tf = cfg.every * cfg.frames
