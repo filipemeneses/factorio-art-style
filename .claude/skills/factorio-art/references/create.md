@@ -64,6 +64,12 @@ If the user models in Blender or brings a .blend, follow [Hand-made model](#hand
   `extends` it ([Frozen patch](../../../../docs/SPEC.md#frozen-patch)). Inspect
   `preview/NAME-frozen.png` at 64 and 32 px/tile beside vanilla's frozen refinery: snow on
   crowns, specks on sides, metal still showing. Then run `ingame_shot.py --planet aquilo`.
+- Every kit building copies a vanilla machine and so leaves that machine's remnants when
+  destroyed. Add `remnants:` ([Remnants](../../../../docs/SPEC.md#remnants-destroyed)) and
+  iterate with `kit.py render/pack SPEC --configs remnants` (about 90 s). Read the packer's
+  check against vanilla remnants and compare `preview/NAME-remnants.png` at full size with a
+  vanilla corpse of the same footprint: a compact heap no wider than the footprint, dark
+  sooty pieces, a soft halo rather than a starburst. Then run `ingame_shot.py --destroyed`.
 
 ## Build and verify
 

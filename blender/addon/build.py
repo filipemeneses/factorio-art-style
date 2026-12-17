@@ -19,6 +19,7 @@ PACKAGE = HERE / "factorio_art"
 BUNDLED = {
     HERE.parent / "factorio_rig.py": "factorio_rig.py",
     HERE.parent / "frost.py": "frost.py",
+    HERE.parent / "wreck.py": "wreck.py",
     HERE.parent / "fakit" / "layout.py": "layout.py",
     HERE.parent.parent / "LICENSE": "LICENSE",
 }

@@ -89,6 +89,42 @@ def frozen_final_fixes(name, ptype, pname):
     ]) + "\n"
 
 
+def has_remnants(spec):
+    """The spec asks for the corpse a destroyed building leaves (blender/wreck.py)."""
+    return spec.get("kind", "building") == "building" and spec.get("remnants") not in (None, False)
+
+
+def remnants_lua(spec):
+    """Lua for the corpse prototype, as vanilla's *-remnants: one still sprite on the remnants
+    layer for 15 minutes. Without it the copied prototype leaves the other building's remnants."""
+    W, D = spec.get("tiles", [3, 3])
+    return [
+        "",
+        "-- What is left when it is destroyed: the wreck tools/kit.py rendered from the same model",
+        "local remnants =",
+        "{",
+        '  type = "corpse",',
+        '  name = name .. "-remnants",',
+        "  icon = e.icon,",
+        "  icon_size = 64,",
+        '  flags = { "placeable-neutral", "building-direction-8-way", "not-on-map" },',
+        "  hidden_in_factoriopedia = true,",
+        '  subgroup = "production-machine-remnants",',
+        '  order = "z-[" .. name .. "]",',
+        f"  selection_box = {{ {{ {-W / 2:g}, {-D / 2:g} }}, {{ {W / 2:g}, {D / 2:g} }} }},",
+        f"  tile_width = {int(W)},",
+        f"  tile_height = {int(D)},",
+        "  selectable_in_game = false,",
+        "  time_before_removed = 60 * 60 * 15, -- 15 minutes, like vanilla",
+        "  expires = false,",
+        '  final_render_layer = "remnants",',
+        "  remove_on_tile_placement = false,",
+        '  animation = require(path .. name .. "-remnants-graphics").animation,',
+        "}",
+        "e.corpse = remnants.name",
+    ]
+
+
 def four_way_graphics(spec):
     """Lua that joins the four packed facings into the entity's graphics_set."""
     name = spec["name"]
@@ -135,8 +171,9 @@ def write_mod(mod, mod_name, spec, report, force=False):
             "description": f"{title}: built from a factorio-art-style spec.",
         }, indent=2) + "\n", encoding="utf-8")
 
+    corpse = f"{name}-remnants={title} remnants\n" if has_remnants(spec) else ""
     (mod / "locale" / "en" / "locale.cfg").write_text(
-        f"[entity-name]\n{name}={title}\n\n[item-name]\n{name}={title}\n", encoding="utf-8")
+        f"[entity-name]\n{name}={title}\n{corpse}\n[item-name]\n{name}={title}\n", encoding="utf-8")
 
     heating = heating_energy(spec) if kind == "building" else None
     fixes = mod / "data-final-fixes.lua"
@@ -183,6 +220,8 @@ def write_mod(mod, mod_name, spec, report, force=False):
             body.append("e.water_reflection = nil")          # the copied one is the other building's
         if four_way(spec):
             body += four_way_graphics(spec)
+        if has_remnants(spec):
+            body += remnants_lua(spec)
         if heating:         # Space Age: freezes without heat, then shows graphics.frozen_patch
             body += ['if feature_flags["freezing"] then      -- without it the game rejects heating_energy',
                      f'  e.heating_energy = "{heating}"',
@@ -237,7 +276,8 @@ def write_mod(mod, mod_name, spec, report, force=False):
         '  results = { { type = "item", name = name, amount = 1 } },',
         "}",
         "",
-        "data:extend({ e, item, recipe })",
+        "data:extend({ e, item, recipe })" if not (kind == "building" and has_remnants(spec))
+        else "data:extend({ e, item, recipe, remnants })",
     ]
     data.write_text("\n".join(head + body + item_lines) + "\n", encoding="utf-8")
     print(f"mod: wrote {data}")

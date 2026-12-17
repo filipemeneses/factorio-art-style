@@ -1,0 +1,6 @@
+# Reedworks V after it has been destroyed: the same model, plus the remnants (corpse) the game
+# leaves on the ground. Everything but the keys below comes from the base spec.
+extends: ../reedworks-v5/reedworks.yaml
+name: fa-reedworks-destroyed
+title: Reedworks V (destroyed)
+remnants: {seed: 3}

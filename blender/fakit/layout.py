@@ -225,3 +225,70 @@ def add_frozen(configs, kind, value, *, animated=False, effects=()):
                               "frames": "still"})
         cfg["frozen"] = {k: v for k, v in settings.items() if k != "heating"}
     return configs
+
+
+# ---------------------------------------------------------------------------------------------
+# Remnants: the corpse the game leaves when the building is destroyed
+# ---------------------------------------------------------------------------------------------
+WRECK = "Wreck"
+REMNANTS_SUFFIX = "-remnants"
+REMNANTS_KEYS = {"seed", "stump", "pieces", "spread", "tilt", "crumble", "rubble", "scorch", "char",
+                 "blast", "stains", "frames", "height"}
+UNIT_KEYS = ("crumble", "scorch", "char", "blast", "stains")
+
+
+def remnants_settings(value):
+    """The spec's `remnants:` value as a dict ({} for true), or None when absent or false."""
+    if value in (None, False):
+        return None
+    if value is True:
+        return {}
+    if not isinstance(value, dict):
+        raise ValueError("remnants must be true or a mapping of settings")
+    unknown = set(value) - REMNANTS_KEYS
+    if unknown:
+        raise ValueError(f"remnants: unknown setting(s) {sorted(unknown)}; use {sorted(REMNANTS_KEYS)}")
+    for key, v in value.items():
+        if key == "seed":
+            continue
+        if not isinstance(v, (int, float)) or isinstance(v, bool):
+            raise ValueError(f"remnants.{key} must be a number")
+        if key == "spread":
+            if not -1 <= v <= 3:        # negative: an outline inside the footprint
+                raise ValueError("remnants.spread must be between -1 and 3 tiles")
+        elif v < 0:
+            raise ValueError(f"remnants.{key} must be a number of at least 0")
+        if key in UNIT_KEYS and v > 1:
+            raise ValueError(f"remnants.{key} must be between 0 and 1")
+    if "frames" in value and int(value["frames"]) and int(value["frames"]) < 30:
+        raise ValueError("remnants.frames: give the heap at least 30 frames to settle (0 skips physics)")
+    return dict(value)
+
+
+def add_remnants(configs, name, kind, tiles, value, *, footprint, depth_scale=1.0, overrides=None):
+    """Add a '-remnants' config: the still corpse sprite of the destroyed building, rendered by
+    blender/wreck.py from the same model. footprint: [x0, y0, x1, y1] of the tile footprint in
+    model metres; depth_scale: metres per tile north-south (sqrt 2 with `layout: tiles`).
+
+    Its canvas holds the footprint, the spread of the heap, the blast mark around it and a
+    heap up to `height` metres (2.5 by default) with its shadow."""
+    settings = remnants_settings(value)
+    if settings is None:
+        return configs
+    if kind != "building":
+        raise ValueError("remnants are wired for buildings only (turret and vehicle corpses need "
+                         "their own layout)")
+    # the heap's spread, what slides past it as it settles and the blast halo around it
+    spread = max(0.0, float(settings.get("spread", -0.3))) + 1.6
+    x0, y0, x1, y1 = footprint
+    lo = Vector((x0 - spread, y0 - spread * depth_scale, 0.0))
+    hi = Vector((x1 + spread, y1 + spread * depth_scale, float(settings.get("height", 2.5))))
+    canvas, _ = fit_canvas([(lo, hi)], kind, tiles)
+    layers = [{"name": "remnants", "pass": "main", "collections": [WRECK], "frames": "still"},
+              {"name": "shadow", "pass": "shadow", "collections": [WRECK], "frames": "still"}]
+    cfg = base_config(name + REMNANTS_SUFFIX, kind, tiles, canvas, layers, [1, 1], 0.5, overrides)
+    cfg["directions"] = 1
+    cfg["remnants"] = {**{k: v for k, v in settings.items() if k != "height"},
+                       "footprint": [round(v, 4) for v in footprint], "depth_scale": depth_scale}
+    configs[REMNANTS_SUFFIX] = cfg
+    return configs

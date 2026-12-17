@@ -144,6 +144,7 @@ def in_blender(argv):
         bpy.ops.object.mode_set(mode="OBJECT")
         assert [m.name for m in body.data.materials] == ["FA_Paint_Blue", "FA_Concrete"]
         s.frozen = True             # and the Space Age frozen patch (blender/frost.py)
+        s.remnants = True           # and the corpse it leaves (blender/wreck.py)
     elif a.kind == "turret":
         ped = add("cylinder", "pedestal", (0, 0, 0.2), radius=0.75, depth=0.4)
         head = add("cylinder", "head", (0, 0, 0.62), radius=0.5, depth=0.44)
@@ -202,6 +203,10 @@ def in_blender(argv):
         frozen = [L for L in man["layers"] if L["pass"] == "frozen"]
         assert frozen and frozen[0].get("cover_path"), "no frozen layer rendered"
         assert json.load(open(paths.entity, encoding="utf-8")).get("frozen"), "entity file lacks frozen"
+        assert "-remnants" in cfgs, cfgs
+        wreck = json.load(open(os.path.join(paths.renders("-remnants"), "manifest.json"), encoding="utf-8"))
+        assert wreck.get("remnants", {}).get("pieces"), "the remnants render has no heap"
+        assert json.load(open(paths.entity, encoding="utf-8")).get("remnants"), "entity file lacks remnants"
     print("SMOKE_RESULT " + json.dumps({"entity": paths.entity, "look": paths.look_png, "configs": cfgs}))
 
 

@@ -6,6 +6,7 @@
     python tools/kit.py render SPEC.yaml [--quick] [--only base,anim]
     python tools/kit.py pack   SPEC.yaml --mod mods/my-mod
     python tools/kit.py all    SPEC.yaml --mod mods/my-mod  # build, render, pack, write the mod
+    python tools/kit.py render SPEC.yaml --configs remnants   # only the corpse (spec `remnants:`)
 
 Everything generated goes into SPEC_DIR/build/ (ignored by git) except the packed sheets, which
 go into the mod, and the preview GIF, which goes into SPEC_DIR/preview/.
@@ -118,11 +119,16 @@ class Paths:
     def renders_for(self, suffix):
         return self.build / ("renders" + self.facing + suffix)
 
-    def suffixes(self):
-        """'' for the main render, '-pedestal' for a turret base, ... (from the build report)."""
+    def suffixes(self, only=None):
+        """'' for the main render, '-pedestal' for a turret base, '-remnants' for the corpse
+        (from the build report). only: names to keep, 'main' standing for ''."""
+        found = [""]
         if self.report.exists():
-            return json.loads(self.report.read_text(encoding="utf-8")).get("configs", [""])
-        return [""]
+            found = json.loads(self.report.read_text(encoding="utf-8")).get("configs", [""])
+        if only:
+            keep = {"" if n == "main" else "-" + n.lstrip("-") for n in only}
+            found = [s for s in found if s in keep]
+        return found
 
 
 def run(cmd, quiet_prefixes=()):
@@ -173,7 +179,7 @@ def print_report(rep):
 
 def cmd_render(a, spec, P, layers=None, out=None, quick=None, frames=None, config=None):
     if config is None and out is None:              # every config of the entity
-        for suffix in P.suffixes():
+        for suffix in P.suffixes(getattr(a, "configs", None)):
             r = P.renders_for(suffix)
             if r.exists() and not getattr(a, "only", None):
                 shutil.rmtree(r)
@@ -188,7 +194,7 @@ def cmd_render(a, spec, P, layers=None, out=None, quick=None, frames=None, confi
         cmd.append("--quick")
     if frames:
         cmd += ["--frames", str(frames[0]), str(frames[1])]
-    code = run(cmd, quiet_prefixes=("[factorio-rig]", "Traceback", "  File", "Error"))
+    code = run(cmd, quiet_prefixes=("[factorio-rig]", "[wreck]", "Traceback", "  File", "Error"))
     if code != 0:
         sys.exit(f"render failed (exit {code})")
 
@@ -219,7 +225,7 @@ def cmd_look(a, spec, P):
     P.look.mkdir(parents=True)
     rotated = rep.get("kind", "building") != "building"
     shots = {}
-    for suffix in rep.get("configs", [""]):
+    for suffix in P.suffixes(getattr(a, "configs", None)) or [""]:
         cfg = json.loads(P.config_for(suffix).read_text(encoding="utf-8"))
         if cfg.get("directions", 1) > 1:
             cfg["directions"] = 8
@@ -230,6 +236,16 @@ def cmd_look(a, spec, P):
         cmd_render(a, spec, P, out=out, quick=True, frames=(1, 1), config=look_cfg)
         shots[suffix] = (out, [L["name"] for L in cfg["layers"]], cfg.get("directions", 1))
     bg = (92, 82, 66, 255)
+    path = None
+    if "-remnants" in shots:                        # the corpse, beside the building's look
+        out, names, _ = shots["-remnants"]
+        im = _first_frames(out, names)
+        if im is not None:
+            path = P.build / f"{P.name}-remnants-look.png"
+            Image.alpha_composite(Image.new("RGBA", im.size, bg), im).convert("RGB").save(path)
+            print(f"look: {path}")
+        if "" not in shots:
+            return path
     if not rotated:
         out, names, _ = shots[""]
         im = _first_frames(out, names)
@@ -295,7 +311,7 @@ def cmd_pack(a, spec, P):
         sys.exit("pack: pass --mod MOD_DIR")
     mod, mod_name, gfx = mod_paths(a, spec)
     gfx.mkdir(parents=True, exist_ok=True)
-    for suffix in P.suffixes():
+    for suffix in P.suffixes(getattr(a, "configs", None)):
         cmd = [sys.executable, str(PACKER), str(P.renders_for(suffix)), "--out", str(gfx),
                "--name", spec["name"] + suffix,
                "--mod-path", f"__{mod_name}__/graphics/entity/{spec.get('gfx', spec['name'])}", "--preview-dir", str(P.preview)]
@@ -306,6 +322,27 @@ def cmd_pack(a, spec, P):
         code = run(cmd)
         if code != 0:
             sys.exit(f"pack failed (exit {code})")
+    destroyed_preview(P)
+
+
+def destroyed_preview(P):
+    """preview/NAME-destroyed.png: the working building (day) beside its remnants, same scale.
+    Both canvases are centred on the footprint, so centring them lines the footprints up."""
+    from PIL import Image
+    intact, wreck = P.preview / f"{P.name}-preview.png", P.preview / f"{P.name}-remnants.png"
+    if not (intact.exists() and wreck.exists()):
+        return None
+    a = Image.open(intact).convert("RGB")
+    a = a.crop((0, 0, a.width // 2, a.height))                 # the day half of day | night
+    b = Image.open(wreck).convert("RGB")
+    h = max(a.height, b.height)
+    out = Image.new("RGB", (a.width + b.width, h), b.getpixel((1, 1)))     # the previews' ground
+    out.paste(a, (0, (h - a.height) // 2))
+    out.paste(b, (a.width, (h - b.height) // 2))
+    path = P.preview / f"{P.name}-destroyed.png"
+    out.save(path)
+    print(f"  preview: {path}")
+    return path
 
 
 def cmd_mod(a, spec, P):
@@ -322,6 +359,8 @@ def main(argv=None):
     ap.add_argument("--blockout", action="store_true", help="grey clay materials, no bevels (stage 1)")
     ap.add_argument("--quick", action="store_true", help="draft render quality")
     ap.add_argument("--only", help="comma-separated layers to render")
+    ap.add_argument("--configs", type=lambda v: [x for x in v.split(",") if x],
+                    help="comma-separated configs to look at, render or pack: main, pedestal, remnants")
     ap.add_argument("--mod", help="mod folder for pack / mod / all")
     ap.add_argument("--reference", action="append", help="vanilla sprite to compare in the packer's preview")
     ap.add_argument("--force", action="store_true", help="carry on past validation errors")

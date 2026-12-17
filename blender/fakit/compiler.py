@@ -304,6 +304,8 @@ class Compiler:
         coll.objects.link(root)
         root.parent = self.base_root if in_base else self.pivot
         root["fa_part"] = ptype
+        if mount_id in self.parts:          # blender/wreck.py: dressings fall with their mount
+            root["fa_on"] = mount_id
         b = geo.Builder(pid, root, coll, self.blockout, self.spec.get("palette"))
         out = parts.BUILDERS[ptype](b, p) or {}
         if (p.get("wear") or p.get("burnish")) and not self.blockout:
@@ -550,6 +552,17 @@ class Compiler:
                               animated=bool(self.moving.objects), effects=tuple(self.effects))
         except ValueError as e:
             raise SpecError(str(e)) from None
+        if self.spec.get("remnants") not in (None, False) and self.spec.get("gfx", self.name) == self.name:
+            # the corpse left when it is destroyed (blender/wreck.py); a four-facing building
+            # has one, made from its north model (the other facings are named NAME-east...)
+            W, D = self.tiles
+            try:
+                layout.add_remnants(configs, self.name, self.kind, self.tiles, self.spec["remnants"],
+                                    footprint=[-W / 2, self.depth_y(-D / 2), W / 2, self.depth_y(D / 2)],
+                                    depth_scale=math.sqrt(2) if self.tile_layout else 1.0,
+                                    overrides=self.spec.get("render"))
+            except ValueError as e:
+                raise SpecError(str(e)) from None
         cfg = configs[""]
         canvas = cfg["canvas"]
         fr.setup_rig(self.scene, cfg)
