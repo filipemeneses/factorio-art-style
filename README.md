@@ -4,6 +4,8 @@ A toolkit for making **animated buildings and props in Factorio's own art style*
 Wube's pipeline (Blender render layers → paint-over → `spritesheeter.py` → Lua). The camera,
 lighting and layer formats were **measured from the vanilla 2.1 sprites**, not guessed.
 
+![The oil refinery on the left and the chemical works on the right, captured in Factorio](examples/chemical-works/ingame/vs-oil-refinery.gif)
+
 ![chemical works benchmark](examples/chemical-works/preview/fa-chemical-works-preview.gif)
 
 Entities are **described, not hand-modelled**: a YAML spec lists parts (housings, tanks, gears, a
