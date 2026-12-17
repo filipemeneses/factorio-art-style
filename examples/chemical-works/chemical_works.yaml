@@ -22,7 +22,7 @@ tiles: [5, 5]
 layout: tiles
 directions: 4
 loop: 32
-animation_speed: 0.4
+animation_speed: 0.6
 keywords: [volatile, plumbed, industrial]
 palette: {paint: green, light: cream, accent: red, frame: iron, metal: steel, deck: steel}
 prototype:
@@ -80,10 +80,10 @@ parts:
   - {id: crown, type: cylinder, on: upper.top, radius: 0.68, height: 0.22, paint: "@metal", rims: true, bolts: 16}
   - {id: head, type: cylinder, on: crown.top, radius: 0.52, top_radius: 0.34, height: 0.45, paint: "@light",
      bolts: 10}
-  - {id: stirrer, type: fan, on: head.top, radius: 0.38, blades: 4, turns: 0.5, blade_paint: brass}
+  - {id: stirrer, type: fan, on: head.top, radius: 0.38, blades: 4, turns: 1, blade_paint: "@light"}
   - {id: pump-house, type: cylinder, at: [1.6, 0.35], radius: 0.78, height: 1.25, paint: "@paint", rims: true,
      bands: 2, bolts: 14}
-  - {id: cooling-fan, type: fan, on: pump-house.top, radius: 0.64, blades: 6, turns: 0.5, blade_paint: brass}
+  - {id: cooling-fan, type: fan, on: pump-house.top, radius: 0.64, blades: 6, turns: 1, blade_paint: "@light"}
   - {id: west-tank, type: tank, at: [-1.9, 0.0], axis: y, radius: 0.5, height: 2.1, bands: 4, paint: "@frame"}
 
   # front row: a vessel over each input, drums in the corners, the drive behind them
@@ -105,7 +105,7 @@ parts:
   - {id: motor, type: motor, at: [1.6, -0.75], radius: 0.3, length: 0.85}
   - {id: flywheel, type: flywheel, at: [2.0, -1.0], radius: 0.55, spokes: 5, turns: 1}
   - {id: pump-gears, type: gears, on: pump-house.south, at: [-0.05, 0.35], teeth: [16, 8], module: 0.045,
-     angle: 20, paint: brass, driven_by: {part: flywheel, ratio: 0.25}}
+     angle: 20, paint: brass, driven_by: {part: flywheel, ratio: 0.5}}
   - {id: dosing-pump, type: piston, at: [0.45, -0.7], radius: 0.19, length: 0.8, stroke: 0.25, cycles: 1}
   - {id: mid-west, type: cylinder, at: [-1.4, -0.95], radius: 0.4, height: 1.5, paint: "@light", bands: 3,
      rims: true, top: dome}

@@ -4,7 +4,7 @@
 
 local path = "__fa-chemical-works__/graphics/entity/fa-chemical-works/"
 local loop_frames = 32
-local animation_speed = 0.4
+local animation_speed = 0.6
 
 local function layer(file, extra)
   extra.priority = extra.priority or "high"
