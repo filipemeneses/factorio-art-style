@@ -50,6 +50,11 @@ class FactorioArtSettings(bpy.types.PropertyGroup):
                                        description="Render at this multiple; the packer downsamples")
     draft: bpy.props.BoolProperty(name="Draft", default=False,
                                   description="Render at draft quality: 16 samples, no supersampling")
+    frozen: bpy.props.BoolProperty(
+        name="Frozen Patch", default=False,
+        description="Buildings: also render the snow, frost and icicle overlay Space Age draws while "
+                    "the building is frozen (graphics_set.frozen_patch). Set a material's custom "
+                    "property fa_frost to ice, foliage or skip to change how it freezes")
     animation_speed: bpy.props.FloatProperty(name="Animation Speed", default=0.5, min=0.01, max=10.0,
                                              description="Written into the generated Lua")
     out_dir: bpy.props.StringProperty(

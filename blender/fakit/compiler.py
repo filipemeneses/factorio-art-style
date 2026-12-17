@@ -545,6 +545,11 @@ class Compiler:
         self.check_visibility()
         lamps, has_mask = self.check_materials()
         configs, bounds = self.render_configs(boxes, lamps, has_mask)
+        try:        # Space Age frozen_patch (blender/frost.py), opt-in with the spec's frozen key
+            layout.add_frozen(configs, self.kind, self.spec.get("frozen"),
+                              animated=bool(self.moving.objects), effects=tuple(self.effects))
+        except ValueError as e:
+            raise SpecError(str(e)) from None
         cfg = configs[""]
         canvas = cfg["canvas"]
         fr.setup_rig(self.scene, cfg)

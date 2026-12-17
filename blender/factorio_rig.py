@@ -948,13 +948,58 @@ class MaskSwap:
             data.materials.pop()
 
 
+# --------------------------------------------------------------------------------------------
+# Frozen pass (blender/frost.py): Factorio's frozen_patch, lit like the main pass
+# --------------------------------------------------------------------------------------------
+FROZEN_LIGHTING = {"frozen": "main", "cover": "main"}
+
+
+class FrozenPass:
+    """Renders a 'frozen' layer as two sub-passes: the frozen look and its coverage."""
+
+    def __init__(self, scene, cfg, layer):
+        import importlib.util
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "frost.py")
+        spec = importlib.util.spec_from_file_location("fa_frost", path)
+        frost = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(frost)
+        self.scene = scene
+        self.state = frost.FrostState(scene, layer.get("collections") or [], cfg.get("frozen"))
+        pivot = bpy.data.objects.get(cfg["pivot"])
+        if self.state.icicles is not None and pivot is not None:     # turn with the model
+            self.state.icicles.parent = pivot
+            self.state.icicles.matrix_parent_inverse = pivot.matrix_world.inverted()
+        self.subpasses = [("frozen", layer["name"]), ("cover", layer["name"] + "__cover")]
+        vs = scene.view_settings
+        self.view = vs.view_transform
+        self.cover_srgb = True
+
+    def enter(self, p):
+        """Call after configure_pass: cover values must reach the PNG unchanged."""
+        vs = self.scene.view_settings
+        self.state.mode("cover" if p == "cover" else "look")
+        if p == "cover":
+            vs.look, vs.exposure = "None", 0.0
+            try:
+                vs.view_transform = "Raw"
+                self.cover_srgb = False
+            except TypeError:
+                self.cover_srgb = True
+        else:
+            vs.view_transform = self.view
+
+    def close(self):
+        self.scene.view_settings.view_transform = self.view
+        self.state.restore()
+
+
 def wants_contact_ao(cfg, layer):
     return layer["pass"] == "main" and layer.get("contact_ao", cfg["contact_ao"] and not layer.get("holdout"))
 
 
 def configure_pass(scene, rig, cfg, layer, emission, p=None):
     """p overrides layer['pass']; 'ao' is the internal contact-AO sub-pass of main layers."""
-    p = p or layer["pass"]
+    p = FROZEN_LIGHTING.get(p or layer["pass"], p or layer["pass"])
     if p not in PASSES + ("ao",):
         raise ValueError(f"unknown pass '{p}' (use one of {PASSES})")
     sun, ground = rig["sun"], rig["ground"]
@@ -1114,6 +1159,9 @@ def render_entity(cfg, out_dir, only=None, scene=None):
         "blender": bpy.app.version_string,
     })
     entries = {l["name"]: l for l in manifest.get("layers", [])}
+    for layer in (cfg.get("layers") or layers):     # flags are config, not render output: keep
+        if layer["name"] in entries:                # them current for layers --only leaves alone
+            entries[layer["name"]]["flags"] = layer.get("flags", {})
 
     t0 = time.time()
     try:
@@ -1124,8 +1172,13 @@ def render_entity(cfg, out_dir, only=None, scene=None):
             subpasses = [(layer["pass"], layer["name"])]
             if wants_contact_ao(cfg, layer):
                 subpasses.append(("ao", layer["name"] + "__ao"))
+            frozen = FrozenPass(scene, cfg, layer) if layer["pass"] == "frozen" else None
+            if frozen:
+                subpasses = frozen.subpasses
             for p, subdir in subpasses:
                 configure_pass(scene, rig, cfg, layer, emission, p)
+                if frozen:
+                    frozen.enter(p)
                 mask_swap = MaskSwap(list(scene.objects)) if p == "mask" else None
                 try:
                     for k in range(n_dir):
@@ -1148,13 +1201,16 @@ def render_entity(cfg, out_dir, only=None, scene=None):
                 finally:
                     if mask_swap:
                         mask_swap.restore()
+                    if frozen and subdir == subpasses[-1][1]:
+                        frozen.close()
             entries[layer["name"]] = {
                 "name": layer["name"],
                 "pass": layer["pass"],
                 "frames": [fs, fe],
                 "frame_count": count,
                 "path": layer["name"],
-                "ao_path": layer["name"] + "__ao" if len(subpasses) > 1 else None,
+                "ao_path": layer["name"] + "__ao" if len(subpasses) > 1 and not frozen else None,
+                **({"cover_path": subpasses[1][1], "cover_srgb": frozen.cover_srgb} if frozen else {}),
                 "collections": layer.get("collections"),
                 "holdout": layer.get("holdout"),
                 "flags": layer.get("flags", {}),

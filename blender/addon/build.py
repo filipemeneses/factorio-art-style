@@ -18,6 +18,7 @@ HERE = Path(__file__).resolve().parent
 PACKAGE = HERE / "factorio_art"
 BUNDLED = {
     HERE.parent / "factorio_rig.py": "factorio_rig.py",
+    HERE.parent / "frost.py": "frost.py",
     HERE.parent / "fakit" / "layout.py": "layout.py",
     HERE.parent.parent / "LICENSE": "LICENSE",
 }

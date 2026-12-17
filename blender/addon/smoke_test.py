@@ -143,6 +143,7 @@ def in_blender(argv):
         assert bpy.ops.factorio_art.assign_material(material="FA_Concrete") == {"FINISHED"}
         bpy.ops.object.mode_set(mode="OBJECT")
         assert [m.name for m in body.data.materials] == ["FA_Paint_Blue", "FA_Concrete"]
+        s.frozen = True             # and the Space Age frozen patch (blender/frost.py)
     elif a.kind == "turret":
         ped = add("cylinder", "pedestal", (0, 0, 0.2), radius=0.75, depth=0.4)
         head = add("cylinder", "head", (0, 0, 0.62), radius=0.5, depth=0.44)
@@ -196,6 +197,11 @@ def in_blender(argv):
     cfgs = json.load(open(paths.report, encoding="utf-8"))["configs"]
     for suffix in cfgs:
         assert os.path.exists(os.path.join(paths.renders(suffix), "manifest.json")), f"no manifest for '{suffix}'"
+    if a.kind == "building":
+        man = json.load(open(os.path.join(paths.renders(""), "manifest.json"), encoding="utf-8"))
+        frozen = [L for L in man["layers"] if L["pass"] == "frozen"]
+        assert frozen and frozen[0].get("cover_path"), "no frozen layer rendered"
+        assert json.load(open(paths.entity, encoding="utf-8")).get("frozen"), "entity file lacks frozen"
     print("SMOKE_RESULT " + json.dumps({"entity": paths.entity, "look": paths.look_png, "configs": cfgs}))
 
 

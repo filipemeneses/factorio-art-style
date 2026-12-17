@@ -18,6 +18,7 @@ For every layer in the manifest this:
       glow        RGB on black, no alpha (drawn additively)
       mask        greyscale + alpha (apply_runtime_tint)
       integration black + soft alpha ground patch
+      frozen      processed like main, cut by its coverage pass: the Space Age frozen_patch
   * trims all frames to one common, even-sized bounding box
   * lays frames out in rows (line_length) and splits into several files above 8192 px
     (filenames + lines_per_file, exactly like the foundry's sheets)
@@ -190,6 +191,18 @@ def process(arr, kind, args):
     raise ValueError(kind)
 
 
+def frozen_patch(look, cover, args, srgb=False):
+    """The frozen model, finished like a main layer, kept only where the cover pass says it is
+    frozen. Everywhere else the normal sprite shows through, as in vanilla frozen patches."""
+    arr = process(look, "main", args)
+    c = cover[..., 0]
+    if srgb:                     # the rig could not write the cover raw: undo the display curve
+        c = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+    arr[..., 3] = arr[..., 3] * np.clip(c, 0, 1)
+    arr[..., 3] = np.where(arr[..., 3] < 2 / 255, 0, arr[..., 3])
+    return arr
+
+
 def merge_contact_ao(body, ao, args):
     """Body over a black, levelled contact-AO fringe (the soft dark skirt vanilla sprites have).
     The raw catcher alpha has a faint tail of sky occlusion across the whole ground; the
@@ -272,7 +285,7 @@ def write_sheet(frames, kind, out_base, center, prefer_line=None):
     rows = math.ceil(n / L)
     lpf = max(1, MAX_FILE_PX // fh)
     n_files = math.ceil(rows / lpf)
-    mode = {"glow": "RGB", "main": "RGBA"}.get(kind, "LA")
+    mode = {"glow": "RGB", "main": "RGBA", "frozen": "RGBA"}.get(kind, "LA")
     filenames = []
     for fi in range(n_files):
         r0, r1 = fi * lpf, min(rows, (fi + 1) * lpf)
@@ -307,7 +320,7 @@ def write_sheet_raw(frames, kind, out_base):
     n = len(frames)
     L = choose_line_length(n, 2)
     rows = math.ceil(n / L)
-    mode = {"glow": "RGB", "main": "RGBA"}.get(kind, "LA")
+    mode = {"glow": "RGB", "main": "RGBA", "frozen": "RGBA"}.get(kind, "LA")
     sheet = Image.new(mode, ((L if rows > 1 else n) * 2, rows * 2))
     sheet.save(out_base + ".png", optimize=True)
     with open(out_base + ".lua", "w", newline="\n") as f:
@@ -510,8 +523,9 @@ def gen_graphics_lua(name, mod_path, manifest, packed, kinds, total, speed, mode
 
     order = layer_order()
     in_wv = [n for n in order if flags[n].get("working_visualisation")]
-    in_anim = [n for n in order if n not in in_wv and kinds[n] != "integration"]
+    in_anim = [n for n in order if n not in in_wv and kinds[n] not in ("integration", "frozen")]
     integ = [n for n in order if kinds[n] == "integration"]
+    frozen = [n for n in order if kinds[n] == "frozen"]
 
     def file_for(lname, d):
         return f"{name}-{lname}" + (f"-{DIR_NAMES[d]}" if mode == "4way" else "")
@@ -550,6 +564,19 @@ def gen_graphics_lua(name, mod_path, manifest, packed, kinds, total, speed, mode
         n = integ[0]
         lines.append("")
         lines.append(f"graphics.integration_patch = layer(\"{file_for(n, 0)}\", {{ }})")
+    if frozen:
+        # Space Age: drawn over the building while it is frozen; the animation restarts at the
+        # frame the patch was rendered from
+        n = frozen[0]
+        lines.append("")
+        if mode == "4way":
+            lines.append("graphics.frozen_patch =\n{")
+            for d, dn in enumerate(DIR_NAMES[:ndir]):
+                lines.append(f"  {dn} = layer(\"{file_for(n, d)}\", {{ }}),")
+            lines.append("}")
+        else:
+            lines.append(f"graphics.frozen_patch = layer(\"{file_for(n, 0)}\", {{ }})")
+        lines.append("graphics.reset_animation_when_frozen = true")
     lines.append("")
     lines.append("return graphics")
     return "\n".join(lines) + "\n"
@@ -636,8 +663,8 @@ const $=id=>document.getElementById(id);
 let frame=0,playing=true,acc=0,last=performance.now(),speed=D.speed;
 const imgs=new Map();
 function img(src){if(!imgs.has(src)){const i=new Image();i.src=src;imgs.set(src,i);i.onload=draw;}return imgs.get(src);}
-D.layers.forEach(l=>{l.on=true;l.dirs.forEach(d=>d.files.forEach(img));
-  const lb=document.createElement('label');lb.innerHTML=`<input type=checkbox checked> ${l.name} <span class=muted>(${l.kind}, ${l.frames}f)</span>`;
+D.layers.forEach(l=>{l.on=l.kind!=='frozen';l.dirs.forEach(d=>d.files.forEach(img));
+  const lb=document.createElement('label');lb.innerHTML=`<input type=checkbox ${l.on?'checked':''}> ${l.name} <span class=muted>(${l.kind}, ${l.frames}f)</span>`;
   lb.firstChild.onchange=e=>{l.on=e.target.checked;draw();};$('layers').appendChild(lb);});
 D.refs.forEach(r=>img(r.file));
 $('ftot').textContent=D.total;$('frame').max=D.total-1;$('speed').value=speed;$('spv').textContent=speed;
@@ -672,6 +699,7 @@ function draw(){
     else{oc.clearRect(0,0,off.width,off.height);put(oc,s,0);oc.globalCompositeOperation='multiply';oc.fillStyle=$('tint').value;
       oc.fillRect(0,0,off.width,off.height);oc.globalCompositeOperation='destination-in';put(oc,s,0);oc.globalCompositeOperation='source-over';
       ctx.globalAlpha=0.5;ctx.drawImage(off,0,0);ctx.globalAlpha=1;}});
+  D.layers.filter(l=>l.on&&l.kind==='frozen').forEach(l=>put(ctx,src(l,dirIdx,0),0));
   D.refs.filter(r=>r.kind==='main').forEach(r=>put(ctx,[img(r.file),0,0,r.w,r.h,r.shift],slotW));
   if($('night').checked){ctx.fillStyle='rgba(0,0,0,0.78)';ctx.fillRect(0,0,cv.width,cv.height);}
   ctx.globalCompositeOperation='lighter';
@@ -750,6 +778,13 @@ def main(argv=None):
             if layer.get("ao_path") and args.ao_strength > 0:
                 ao_files = sorted(glob(os.path.join(rdir, layer["ao_path"], str(d), "*.png")))
                 frames = [merge_contact_ao(f, load_frame(a, ss), args) for f, a in zip(frames, ao_files)]
+            if kind == "frozen":
+                cover_files = sorted(glob(os.path.join(rdir, layer["cover_path"], str(d), "*.png")))
+                if len(cover_files) != len(files):
+                    raise SystemExit(f"layer {lname}: {len(cover_files)} cover frames for {len(files)} frames")
+                per_dir.append([frozen_patch(f, load_frame(c, ss), args, layer.get("cover_srgb", False))
+                                for f, c in zip(frames, cover_files)])
+                continue
             per_dir.append([process(f, kind, args) for f in frames])
         dir0_frames[lname] = per_dir[0]
         nf = len(per_dir[0])
@@ -796,7 +831,8 @@ def main(argv=None):
     def ckey(n):
         k = kinds[n]
         anim = packed[n]["frames_per_dir"] > 1
-        return ({"shadow": 0, "integration": 1, "main": 2, "mask": 3, "glow": 9}[k] + (2 if anim and k in ("main", "mask") else 0))
+        return ({"shadow": 0, "integration": 1, "main": 2, "mask": 3, "glow": 9, "frozen": 10}[k]
+                + (2 if anim and k in ("main", "mask") else 0))
     corder = sorted(order, key=lambda n: (ckey(n), order.index(n)))
     lf = {n: dir0_frames[n] for n in order}
     H, W = next(iter(lf.values()))[0].shape[:2]
@@ -841,6 +877,18 @@ def main(argv=None):
         gif = os.path.join(prev_dir, f"{name}-preview.gif")
         save_gif(gif, frames, dur)
         frames[0].save(os.path.join(prev_dir, f"{name}-preview.png"))
+    frozen = [n for n in order if kinds[n] == "frozen"]
+    if frozen:          # first frame idle (a frozen machine has no production effects), then frozen
+        flags = {l["name"]: l.get("flags") or {} for l in manifest["layers"]}
+        idle = [n for n in corder if kinds[n] != "glow" and not (flags[n].get("working_visualisation")
+                                                               and not flags[n].get("always_draw"))]
+        day = composite(lf, idle, kinds, 0, (H, W))
+        f = lf[frozen[0]][0]
+        iced = day * (1 - f[..., 3:4]) + f[..., :3] * f[..., 3:4]
+        pair = np.concatenate([day, iced], axis=1)
+        path = os.path.join(prev_dir, f"{name}-frozen.png")
+        Image.fromarray((np.clip(pair, 0, 1) * 255 + 0.5).astype(np.uint8), "RGB").save(path)
+        print(f"  frozen:  {path}")
         print(f"\n  preview: {gif}")
     if not args.no_html:
         html = os.path.join(prev_dir, f"{name}-preview.html")

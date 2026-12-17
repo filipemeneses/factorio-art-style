@@ -1,0 +1,6 @@
+# Reedworks V on Aquilo: the same model, plus the frozen_patch Space Age draws over a building
+# that has run out of heat. Everything but the keys below comes from the base spec.
+extends: ../reedworks-v5/reedworks.yaml
+name: fa-reedworks-frozen
+title: Reedworks V (frozen)
+frozen: {snow: .65, frost: .3, icicles: 1, wilt: .4, seed: 5}

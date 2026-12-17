@@ -1,0 +1,18 @@
+{
+  "name": "fa-reedworks-frozen",
+  "version": "0.1.0",
+  "title": "Reedworks V (frozen)",
+  "author": "factorio-art-style kit",
+  "factorio_version": "2.1",
+  "dependencies": [
+    "base >= 2.1",
+    "? space-age",
+    "? fa-reedworks",
+    "? fa-reedworks-v2",
+    "? fa-reedworks-v3",
+    "? fa-reedworks-v4",
+    "? fa-reedworks-v5",
+    "? fa-reedworks-v6"
+  ],
+  "description": "Reedworks V with the frozen patch Space Age draws on Aquilo: built from a factorio-art-style spec."
+}

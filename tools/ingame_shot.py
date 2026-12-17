@@ -165,12 +165,23 @@ def build_profile(work, data_dir, game_version, args, mod_info):
         "directions": list(DIRECTIONS) if args.all_directions else ["north"],
         "recipe": args.recipe, "fuel": args.fuel, "furnace_input": args.furnace_input, "tile": args.tile,
         "zoom": args.zoom, "frames": args.frames, "every": args.every, "warmup": args.warmup,
-        "out_prefix": HARNESS_MOD + "/", "has_setup": bool(args.setup),
+        "out_prefix": HARNESS_MOD + "/", "has_setup": bool(args.setup), "planet": args.planet or "",
     }
     (scen / "config.lua").write_text("return " + lua(config) + "\n", encoding="utf-8")
 
     deps = set(required_deps(mod_info))
     enabled_builtin = {m for m in BUILTIN_MODS if m in deps or m in args.enable}
+    if args.planet:                 # other planets come with the expansion
+        enabled_builtin.add("space-age")
+    pending = list(enabled_builtin)   # an expansion needs the built-in mods it depends on
+    while pending:
+        info_path = data_dir / pending.pop() / "info.json"
+        if info_path.is_file():
+            for dep in required_deps(json.loads(info_path.read_text(encoding="utf-8"))):
+                dep = dep.lstrip("~+ ").split()[0]
+                if dep in BUILTIN_MODS and dep not in enabled_builtin:
+                    enabled_builtin.add(dep)
+                    pending.append(dep)
     missing = sorted(deps - {"base", "core"} - set(BUILTIN_MODS) - set(extra))
     if missing:
         print(f"warning: {mod_info['name']} requires {', '.join(missing)}; add them with --extra-mod PATH")
@@ -417,6 +428,8 @@ def main():
     ap.add_argument("--fuel", default="coal", help="fuel for burner entities")
     ap.add_argument("--furnace-input", default="iron-ore", help="input item for furnaces")
     ap.add_argument("--tile", default="dirt-4", help="ground tile")
+    ap.add_argument("--planet", help="build on this planet's surface instead of Nauvis (enables Space Age), "
+                                     "e.g. aquilo: buildings with heating_energy freeze there unheated")
     ap.add_argument("--zoom", type=float, default=2.0, help="screenshot zoom; 2 = 64 px/tile = 1:1 with HR sprites")
     ap.add_argument("--frames", type=int, default=32, help="animation screenshots")
     ap.add_argument("--every", type=int, default=2, help="ticks between animation screenshots")

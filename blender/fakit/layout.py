@@ -173,3 +173,55 @@ def render_configs(name, kind, tiles, head_boxes, base_boxes=(), *, animated, fr
         bcfg.update({"name": name + "-pedestal", "directions": 1, "frames": [1, 1]})
         out["-pedestal"] = bcfg
     return out, bounds
+
+
+# ---------------------------------------------------------------------------------------------
+# Frozen patch (Space Age): drawn over the whole building while it is frozen
+# ---------------------------------------------------------------------------------------------
+FROZEN = "Frozen"
+FROZEN_KEYS = {"snow", "frost", "icicles", "icicle_length", "max_icicles", "shelter", "wilt", "seed",
+               "debug", "heating"}
+
+
+def frozen_settings(value):
+    """The spec's `frozen:` value as a dict ({} for true), or None when it is absent or false."""
+    if value in (None, False):
+        return None
+    if value is True:
+        return {}
+    if not isinstance(value, dict):
+        raise ValueError("frozen must be true or a mapping of settings")
+    unknown = set(value) - FROZEN_KEYS
+    if unknown:
+        raise ValueError(f"frozen: unknown setting(s) {sorted(unknown)}; use {sorted(FROZEN_KEYS)}")
+    for key, v in value.items():
+        if key in ("snow", "frost", "shelter", "wilt") and not 0 <= float(v) <= 1:
+            raise ValueError(f"frozen.{key} must be between 0 and 1")
+    return dict(value)
+
+
+def add_frozen(configs, kind, value, *, animated=False, effects=()):
+    """Append a still 'frozen' layer (blender/frost.py) to a building's config. It renders the
+    structure as the game shows it frozen, from the first frame. Production effects come along
+    so falling water can freeze in place; spray, steam and lamps (frost role 'skip') stay out.
+
+    Always-drawn layers lose constant_speed, as in vanilla: they then follow the machine's own
+    clock, which reset_animation_when_frozen puts back to the first frame, the one the patch
+    is drawn from. With constant_speed they keep moving under the patch (seen on Aquilo)."""
+    settings = frozen_settings(value)
+    if settings is None:
+        return configs
+    if kind != "building":
+        raise ValueError("frozen patches are wired for buildings only (turrets and vehicles have "
+                         "no frozen_patch in the game)")
+    cols = [STATIC] + ([MOVING] if animated else []) + [m.title() for m in ("ambient", "working")
+                                                         if m in effects]
+    for cfg in configs.values():
+        for layer in cfg["layers"]:
+            flags = layer.get("flags") or {}
+            if flags.get("always_draw"):
+                flags.pop("constant_speed", None)
+        cfg["layers"].append({"name": "frozen", "pass": "frozen", "collections": cols + [FROZEN],
+                              "frames": "still"})
+        cfg["frozen"] = {k: v for k, v in settings.items() if k != "heating"}
+    return configs

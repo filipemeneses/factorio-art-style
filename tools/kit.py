@@ -32,7 +32,7 @@ PACKER = ROOT / "tools" / "spritesheet.py"
 
 
 # ---------------------------------------------------------------------------------------------
-def load_spec(path):
+def load_spec(path, _seen=()):
     path = Path(path)
     text = path.read_text(encoding="utf-8")
     if path.suffix.lower() in (".yaml", ".yml"):
@@ -43,6 +43,15 @@ def load_spec(path):
         spec = yaml.load(text, Loader=_spec_loader(yaml))
     else:
         spec = json.loads(text)
+    if isinstance(spec, dict) and spec.get("extends"):
+        # A variant (a frozen edition, another palette...) reuses a base spec: its own top-level
+        # keys replace the base's, everything else is inherited. It must name itself.
+        base_path = (path.resolve().parent / spec.pop("extends")).resolve()
+        if base_path in _seen:
+            sys.exit(f"{path}: extends loops back to {base_path}")
+        if "name" not in spec:
+            sys.exit(f"{path}: a spec that extends another needs its own name")
+        spec = {**load_spec(base_path, (*_seen, path.resolve())), **spec}
     if not isinstance(spec, dict) or ("parts" not in spec and not spec.get("handmade")):
         sys.exit(f"{path}: a spec is a mapping with at least name, tiles and parts "
                  "(or the entity file of a hand-made model, which has handmade: true)")

@@ -29,6 +29,7 @@ prototype:                     # what the generated mod copies from vanilla
 render: {samples: 96}          # any factorio_rig config key (see WORKFLOW.md)
 pack: {highlights: 0.4}        # packer options: highlights, cavity, edges, contrast_radius,
                                # clarity, sharpen (see below)
+frozen: {snow: 0.65}           # buildings: also render Space Age's frozen patch (below)
 parts:
   - {id: base, type: plinth}
   - {id: hall, type: housing, on: base.top, at: [0, 0.5], size: [3, 2, 1.5], mask: true}
@@ -116,6 +117,69 @@ render: {weathering: {chips: 1.4, rust_tones: 0.2, dust: 0.6}}
 
 Orange rust raises chroma and dust lowers it: if `score.py` says chroma is too high, lower
 `rust_tones` or raise `dust` before changing the palette.
+
+### Frozen patch
+
+With Space Age, a building that has `heating_energy` freezes on Aquilo when it gets no heat.
+The game then stops it, resets its animation and draws `graphics_set.frozen_patch` over it.
+Vanilla patches are partly transparent: snow on upward faces, hoarfrost specks on the sides,
+icicles under rims, and the paint showing through everywhere else. `frozen:` adds such a patch
+to any building spec (`frozen: true` takes the defaults):
+
+```yaml
+frozen: {snow: 0.65, frost: 0.3, icicles: 1, seed: 5}
+```
+
+| Key | Default | Effect |
+|---|---|---|
+| `snow` | 0.65 | share of upward faces open to the sky that hold snow, in crisp drifts |
+| `frost` | 0.3 | hoarfrost specks on every other face |
+| `icicles` | 1 | icicle density under rims where a downward face meets a side (0 = none) |
+| `icicle_length` | 0.24 | average icicle length in metres; never longer than the room below |
+| `max_icicles` | 900 | cap for large models |
+| `shelter` | 0.6 | how much overhead cover keeps snow off (sky visibility from an AO probe) |
+| `wilt` | 0.4 | leaves dull toward frost-bitten olive under the patch |
+| `seed` | 1 | drift and icicle placement |
+| `heating` | by size | the mod's `heating_energy`: 100kW for 3×3, 200kW for 5×5 as in vanilla |
+| `debug` | none | `up`, `sky` or `frost`: write that factor to the cover pass to see it |
+
+The rig renders the patch from the first frame in two sub-passes (`blender/frost.py`): the
+frozen model, lit like the main sprite, and a coverage mask the packer uses as its alpha.
+Snow and ice are tuned to vanilla's frozen refinery (solid snow around 0.67 brightness, never
+clipping to white). The mod gets `heating_energy` (only when the game's `freezing` feature is
+on: without Space Age the key is an error), `frozen_patch`, `reset_animation_when_frozen` and,
+in `data-final-fixes.lua`, the frozen pipe covers Space Age gives the copied vanilla machine.
+
+Moving water stops when the machine freezes. Pools stay and turn to cracked ice. A falling
+sheet or jet (an effect taller than 0.3 m and than it is wide) leaves the render, and a fringe
+of ice spikes hangs from its lip instead: the last water, frozen where it left the edge.
+Foam, spray and glints (effects under 0.25 m) leave the render, and so do steam and mist.
+Set `fa_frost` on an object of a hand-made model to `fall`, `splash` or `keep` to override.
+
+Always-drawn effect layers (`ambient`) lose `constant_speed` on a frozen building, as in
+vanilla: they follow the machine's clock, which stops and returns to the first frame when it
+freezes, so leaves under the patch hold still where the patch drew them. The cost is that
+they also hold still while the machine is idle.
+`preview/NAME-frozen.png` shows the first frame without and with the patch. Check it in game
+with `tools/ingame_shot.py MOD --planet aquilo`.
+
+Materials freeze by role. Kit materials get theirs from their name; give a material of a
+hand-made model the custom property `fa_frost` to choose: `surface` (default), `ice` (water),
+`foliage` (leaves and moss) or `skip` (lamps, glass you want clear). Turrets and vehicles
+have no frozen patch in the game, so the key only applies to buildings.
+
+### Variants
+
+`extends: PATH` starts from another spec (relative to this file). The variant's own top-level
+keys replace the base's, so a frozen or recoloured edition stays a few lines long and follows
+later changes to its base. It must set its own `name`:
+
+```yaml
+extends: ../reedworks-v5/reedworks.yaml
+name: fa-reedworks-frozen
+title: Reedworks V (frozen)
+frozen: {snow: .65, frost: .3, icicles: 1, seed: 5}
+```
 
 ## Part library
 

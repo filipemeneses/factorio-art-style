@@ -60,6 +60,10 @@ If the user models in Blender or brings a .blend, follow [Hand-made model](#hand
   ideally under a quarter. For strobing gears lower `turns` or raise `loop`.
 - Keep the 45° orthographic camera, 64 px/tile scale and west sun fixed across frames.
   Adjust the model or palette to change the look.
+- For a frozen (Aquilo) look, add `frozen:` to a building spec, or make a variant that
+  `extends` it ([Frozen patch](../../../../docs/SPEC.md#frozen-patch)). Inspect
+  `preview/NAME-frozen.png` at 64 and 32 px/tile beside vanilla's frozen refinery: snow on
+  crowns, specks on sides, metal still showing. Then run `ingame_shot.py --planet aquilo`.
 
 ## Build and verify
 

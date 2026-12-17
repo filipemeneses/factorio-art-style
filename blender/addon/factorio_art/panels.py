@@ -26,6 +26,8 @@ class FACTORIO_ART_PT_entity(_Panel, bpy.types.Panel):
         row.prop(s, "tiles_w")
         row.prop(s, "tiles_d")
         col.prop(s, "directions")
+        if s.kind == "building":
+            col.prop(s, "frozen")
         col.operator("factorio_art.setup_rig", icon="CAMERA_DATA")
 
 

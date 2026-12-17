@@ -115,8 +115,23 @@ local function prepare_ground(s, x0, y0, x1, y1)
   end
 end
 
+-- The surface everything is built on: Nauvis, or a planet's own surface with --planet (on Aquilo
+-- buildings that need heating freeze, and their frozen_patch shows).
+local function stage()
+  return game.surfaces[storage.surface or 1]
+end
+
 script.on_init(function()
   local s = game.surfaces[1]
+  if cfg.planet ~= "" then
+    local planet = game.planets[cfg.planet]
+    if planet then
+      s = planet.surface or planet.create_surface()
+      storage.surface = s.index
+    else
+      err("planet '" .. cfg.planet .. "' does not exist; staying on " .. s.name)
+    end
+  end
   s.freeze_daytime = true
   s.daytime = 0
   game.forces.enemy.kill_all_units()
@@ -188,14 +203,14 @@ script.on_event(defines.events.on_player_created, function(e)
   if p.character then p.character.destroy() end
   p.set_controller { type = defines.controllers.spectator }
   local c = storage.shot and storage.shot.center or { 0, 0 }
-  p.teleport(c)
+  p.teleport(c, stage())
   p.zoom = 1
 end)
 
 local function shot(path, daytime)
   local sh = storage.shot
   game.take_screenshot {
-    surface = game.surfaces[1], position = sh.center, resolution = sh.resolution, zoom = sh.zoom,
+    surface = stage(), position = sh.center, resolution = sh.resolution, zoom = sh.zoom,
     path = OUT .. path, daytime = daytime, show_entity_info = false, show_gui = false,
     anti_alias = false, quality = 100, force_render = true, hide_clouds = true,
   }
@@ -210,11 +225,13 @@ local function write_layout()
       box = { it.left, it.top, it.right, BOTTOM },
       placed = e ~= nil and e.valid,
       status = (e and e.valid) and status_name(e.status) or "not placed",
+      frozen = (e and e.valid) and e.frozen or false,
     }
   end
   local sh = storage.shot
   helpers.write_file(OUT .. "layout.json", helpers.table_to_json {
     zoom = sh.zoom, ppt = sh.ppt, center = sh.center, resolution = sh.resolution, gap = GAP,
+    surface = stage().name,
     frames = cfg.frames, every = cfg.every, entities = ents, errors = errors,
     game_version = script.active_mods["base"],
   })

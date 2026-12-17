@@ -357,6 +357,8 @@ def configs(scene, s, draft=False):
             entity_name(s), kind, tiles(s), head_boxes, base_boxes, animated=animated, frames=frames,
             glow=bool(lamps), mask=mask, base_mask=base_mask, directions=int(s.directions),
             animation_speed=float(s.animation_speed), overrides=quality(s, draft))
+        if kind == "building" and s.frozen:
+            layout.add_frozen(cfgs, kind, True, animated=animated)
     except ValueError as e:
         raise UserError(str(e)) from e
     if not s.canvas_auto:
@@ -407,6 +409,10 @@ def write_outputs(scene, s, paths, cfgs, info, issues):
         "animation_speed": float(s.animation_speed),
         "handmade": True,
     })
+    if any(L["pass"] == "frozen" for L in main["layers"]):
+        entity.setdefault("frozen", True)       # the mod then gives it heating_energy
+    else:
+        entity.pop("frozen", None)
     _write_json(paths.entity, entity)
     _write_json(paths.report, {
         "name": paths.name,
