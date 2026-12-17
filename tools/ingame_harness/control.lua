@@ -3,6 +3,8 @@
 -- Places your entities in a row next to vanilla comparison buildings on flat ground, powers and
 -- feeds them so they are actually working, then takes day, night and animation screenshots with
 -- game.take_screenshot, plus a bare-ground shot after removing them (the report diffs against it).
+-- With cfg.destroyed every placed entity dies early in the warmup, so the shots show the corpses
+-- (remnants) each one leaves, after the explosions have cleared.
 -- Writes layout.json (positions, sizes, status) and done.txt when finished. ingame_shot.py
 -- generates config.lua next to this file.
 
@@ -170,6 +172,7 @@ script.on_init(function()
                                 force = f, raise_built = true }
     if e then
       it.entity = e
+      it.placed = true
       it.position = { e.position.x, e.position.y }
       feed(e)
       if setup and it.role == "subject" then
@@ -191,6 +194,7 @@ script.on_init(function()
   local ppt = 32 * zoom
   local function even(v) return 2 * math.ceil(v / 2) end
   storage.list = list
+  storage.area = { { fx0 - 2, fy0 - 2 }, { fx1 + 2, fy1 + 2 } }
   storage.shot = {
     zoom = zoom, ppt = ppt,
     center = { (fx0 + fx1) / 2, (fy0 + fy1) / 2 },
@@ -220,12 +224,15 @@ local function write_layout()
   local ents = {}
   for _, it in ipairs(storage.list) do
     local e = it.entity
+    local status = (e and e.valid) and status_name(e.status) or "not placed"
+    if it.died then status = it.corpse and ("destroyed: " .. it.corpse) or "destroyed: no corpse" end
     ents[#ents + 1] = {
       name = it.name, role = it.role, direction = it.direction, tile = it.tile,
       box = { it.left, it.top, it.right, BOTTOM },
-      placed = e ~= nil and e.valid,
-      status = (e and e.valid) and status_name(e.status) or "not placed",
+      placed = it.placed or false,
+      status = status,
       frozen = (e and e.valid) and e.frozen or false,
+      corpse = it.corpse,
     }
   end
   local sh = storage.shot
@@ -238,7 +245,26 @@ local function write_layout()
   })
 end
 
+-- Kill every placed entity (the game's own death: explosion, corpse) and note the corpse it left.
+local DIE_TICK = 30
+local function destroy_all()
+  local s = stage()
+  for _, it in ipairs(storage.list) do
+    local e = it.entity
+    if e and e.valid then
+      local pos = e.position
+      local ok, msg = pcall(function() e.die() end)
+      if not ok then err("could not destroy " .. it.name .. ": " .. tostring(msg)) end
+      it.died = true
+      for _, c in pairs(s.find_entities_filtered { position = pos, radius = 0.5, type = "corpse" }) do
+        it.corpse = c.name
+      end
+    end
+  end
+end
+
 script.on_event(defines.events.on_tick, function(e)
+  if cfg.destroyed and e.tick == DIE_TICK and storage.list then destroy_all() end
   if e.tick % 15 == 0 and storage.list then
     for _, it in ipairs(storage.list) do
       -- A setup may supply a different recipe or deliberately starve a control.
@@ -264,6 +290,11 @@ script.on_event(defines.events.on_tick, function(e)
   if t == tf + 6 then
     for _, it in ipairs(storage.list) do
       if it.entity and it.entity.valid then it.entity.destroy() end
+    end
+    if cfg.destroyed then           -- corpses, and any scorch marks the deaths left
+      local s = stage()
+      for _, c in pairs(s.find_entities_filtered { area = storage.area, type = "corpse" }) do c.destroy() end
+      s.destroy_decoratives { area = storage.area }
     end
   elseif t == tf + 10 then
     shot("ground.png", 0)

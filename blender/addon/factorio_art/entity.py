@@ -359,6 +359,10 @@ def configs(scene, s, draft=False):
             animation_speed=float(s.animation_speed), overrides=quality(s, draft))
         if kind == "building" and s.frozen:
             layout.add_frozen(cfgs, kind, True, animated=animated)
+        if kind == "building" and s.remnants:
+            w, d = tiles(s)
+            layout.add_remnants(cfgs, entity_name(s), kind, tiles(s), True,
+                                footprint=[-w / 2, -d / 2, w / 2, d / 2], overrides=quality(s, draft))
     except ValueError as e:
         raise UserError(str(e)) from e
     if not s.canvas_auto:
@@ -413,6 +417,10 @@ def write_outputs(scene, s, paths, cfgs, info, issues):
         entity.setdefault("frozen", True)       # the mod then gives it heating_energy
     else:
         entity.pop("frozen", None)
+    if layout.REMNANTS_SUFFIX in cfgs:
+        entity.setdefault("remnants", True)     # the mod then gets its own corpse
+    else:
+        entity.pop("remnants", None)
     _write_json(paths.entity, entity)
     _write_json(paths.report, {
         "name": paths.name,
@@ -483,10 +491,18 @@ def prepare_render(scene, s):
 
 
 def render_inline(scene, paths, cfgs):
-    """Render every config in this Blender (blocks until done)."""
+    """Render every config in this Blender (blocks until done). The remnants render breaks the
+    model apart, so it runs on the saved snapshot in a background Blender instead."""
+    import subprocess
     for suffix, cfg in cfgs.items():
         out = paths.renders(suffix)
         clear_render_dir(out)
+        if cfg.get("remnants") is not None:
+            done = subprocess.run(rig_command(paths, suffix), capture_output=True, text=True, errors="replace")
+            if done.returncode:
+                tail = "\n".join((done.stdout + done.stderr).strip().splitlines()[-8:])
+                raise UserError(f"remnants render failed:\n{tail}")
+            continue
         fr.render_entity(cfg, out, scene=scene)
     fr.setup_rig(scene, cfgs[""])
 
@@ -515,6 +531,8 @@ def preview(scene, s, paths, direction=0, draft=True):
     outs = []
     try:
         for suffix in sorted(cfgs, reverse=True):          # '-pedestal' first: it is drawn under the head
+            if cfgs[suffix].get("remnants") is not None:   # a separate sprite, not part of the look
+                continue
             c = json.loads(json.dumps(cfgs[suffix]))
             c["layers"] = [dict(layer, frames="still") for layer in c["layers"] if layer["pass"] in ("main", "shadow")]
             c["directions"] = 1

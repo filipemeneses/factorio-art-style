@@ -30,6 +30,7 @@ render: {samples: 96}          # any factorio_rig config key (see WORKFLOW.md)
 pack: {highlights: 0.4}        # packer options: highlights, cavity, edges, contrast_radius,
                                # clarity, sharpen, vapor_glow (see below)
 frozen: {snow: 0.65}           # buildings: also render Space Age's frozen patch (below)
+remnants: true                 # buildings: also render the corpse it leaves when destroyed
 parts:
   - {id: base, type: plinth}
   - {id: hall, type: housing, on: base.top, at: [0, 0.5], size: [3, 2, 1.5], mask: true}
@@ -167,6 +168,66 @@ Materials freeze by role. Kit materials get theirs from their name; give a mater
 hand-made model the custom property `fa_frost` to choose: `surface` (default), `ice` (water),
 `foliage` (leaves and moss) or `skip` (lamps, glass you want clear). Turrets and vehicles
 have no frozen patch in the game, so the key only applies to buildings.
+
+### Remnants (destroyed)
+
+A destroyed building leaves a corpse: vanilla's `*-remnants`, a low heap of the building's own
+recognisable pieces with a soft dark halo, on the ground for 15 minutes. A kit mod copies a
+vanilla machine, so without this key its building leaves *that* machine's remnants.
+`remnants:` renders the building's own corpse from the same model (`remnants: true` takes the
+defaults):
+
+```yaml
+remnants: {seed: 3}
+```
+
+| Key | Default | Effect |
+|---|---|---|
+| `seed` | 1 | breaks, landing spots and marks |
+| `stump` | 0.45 | metres of ground-standing masonry left standing, broken at the top |
+| `pieces` | 1 | break density: more, smaller pieces above 1 |
+| `spread` | -0.3 | tiles past the footprint edge pieces land (-1 to 3); settling carries them about 0.4 further |
+| `tilt` | 1 | how far loose pieces lean off their broad side |
+| `crumble` | 0.68 | share of the masonry above the stumps that crumbles away (kit masonry is solid) |
+| `rubble` | 1 | chips of the model's own concrete and plate around the heap |
+| `scorch` | 0.7 | soot, dust and rust over every surface, 0-1 |
+| `char` | 0.8 | burnt foliage: darkening and the share of leaves burnt away, 0-1 |
+| `blast` | 0.7 | soft dark halo with faint radial streaks around the heap, 0-1 |
+| `stains` | 1 | wet stains where water stood, 0-1 |
+| `frames` | 220 | rigid-body frames to settle the heap (0: the heap as placed, for inspection) |
+| `height` | 2.5 | metres of heap the render canvas allows for |
+
+`blender/wreck.py` builds the wreck before the remnants render (the render never saves, so the
+.blend keeps the intact model). It gathers each part with the dressings attached to it, takes
+all water out and breaks each part by class: masonry keeps a broken stump and a share of thick
+broken slabs, shells and vessels split and crumple (tanks are crushed), lines snap along their
+length, small machinery falls whole. Pieces fall away from a blast point, lie on their broad
+side, land in the lowest of several nearby spots inside a rounded outline over the footprint,
+and Bullet settles the heap. Pieces that slide well past the footprint are dropped: a corpse
+stays off its neighbours. Broken faces are rough fracture surfaces. Everything is scorched:
+warm umber soot over the whole surface (more on pale masonry), rust on metal, brown dust on
+upward faces, charred and missing leaves; lamps go dark. The halo fades about a tenth of the
+footprint past the heap, as vanilla's does. A seed gives the same heap on every run.
+
+The packer bakes the shadow into the sprite as black at 0.38 opacity, as vanilla corpses have
+it (their median east of the heap is 0.24-0.55; a half-opacity shadow read darker than the oil
+refinery's in game), clears stray specks more than 2.5 tiles from the heap, and checks the result against
+vanilla remnants: value p05 0.02-0.08, mean 0.25-0.34, p95
+0.57-0.72, chroma 4.8-13.3, partly transparent share of visible pixels 0.35-0.61. Vanilla heaps
+measure 0.9-1.0 of their footprint across. The mod gets a `corpse` prototype like vanilla's and
+`e.corpse` pointing at it. Rebuild only the corpse with
+`tools/kit.py render SPEC --configs remnants` (also `look` and `pack`); a 5×5 takes about a
+minute and a half. `preview/NAME-remnants.png` shows it with the footprint, and
+`preview/NAME-destroyed.png` beside the intact building. Check it in game with
+`tools/ingame_shot.py MOD --destroyed --compare oil-refinery`: every building dies first and the
+report flags one that leaves no corpse or a borrowed one.
+
+Parts break by type. Override the class with the custom property `fa_wreck` on a part's empty
+(or an object of a hand-made model): `masonry`, `shell`, `vessel`, `line`, `piece`, `attached`
+(rides on what it is mounted on) or `remove`. On a material, `fa_wreck` sets its role: `water`
+(taken out), `foliage` (charred), `masonry`, `metal` (the default, lamps included) or `skip`
+(left as it is). Corpses
+are wired for buildings only; a four-facing building gets one corpse, rendered from north.
 
 ### Variants
 

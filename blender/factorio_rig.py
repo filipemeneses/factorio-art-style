@@ -993,6 +993,22 @@ class FrozenPass:
         self.state.restore()
 
 
+# --------------------------------------------------------------------------------------------
+# Remnants (blender/wreck.py): the destroyed building, rendered from a throwaway copy of the scene
+# --------------------------------------------------------------------------------------------
+def wreck_scene(scene, cfg):
+    """Turn the loaded model into its wreck (Wreck collection) before a remnants render. The
+    render process never saves, so the .blend keeps the intact model."""
+    import importlib.util
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "wreck.py")
+    spec = importlib.util.spec_from_file_location("fa_wreck", path)
+    wreck = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(wreck)
+    stats = wreck.wreck(scene, merged_config(cfg))
+    scene["fa_wreck"] = json.dumps(stats)
+    return stats
+
+
 def wants_contact_ao(cfg, layer):
     return layer["pass"] == "main" and layer.get("contact_ao", cfg["contact_ao"] and not layer.get("holdout"))
 
@@ -1162,6 +1178,8 @@ def render_entity(cfg, out_dir, only=None, scene=None):
         "animation_speed": cfg["animation_speed"],
         "blender": bpy.app.version_string,
     })
+    if cfg.get("remnants") is not None:          # a corpse sprite: the packer bakes its shadow in
+        manifest["remnants"] = json.loads(scene.get("fa_wreck", "{}"))
     entries = {l["name"]: l for l in manifest.get("layers", [])}
     for layer in (cfg.get("layers") or layers):     # flags are config, not render output: keep
         if layer["name"] in entries:                # them current for layers --only leaves alone
@@ -1380,6 +1398,10 @@ def _cli(argv):
     elif a.cmd == "setup":
         setup_rig(bpy.context.scene, cfg)
     elif a.cmd == "render":
+        if cfg.get("remnants") is not None:
+            if a.save:
+                raise SystemExit("a remnants render turns the model into its wreck: never --save it")
+            wreck_scene(bpy.context.scene, cfg)
         render_entity(cfg, a.out, only=a.only.split(",") if a.only else None)
     if a.save:
         bpy.ops.wm.save_mainfile()

@@ -1,0 +1,33 @@
+{
+  "report": {
+    "value p05": 0.0255,
+    "value mean": 0.3145,
+    "value p95": 0.5924,
+    "chroma mean": 7.7822,
+    "rgb mean": [
+      0.313,
+      0.28,
+      0.24
+    ],
+    "semi share": 0.3886
+  },
+  "heap": {
+    "parts": 39,
+    "stumps": 5,
+    "pieces": 70,
+    "rubble": 125,
+    "height": 2.325,
+    "strays": 28,
+    "stray_pieces": 12,
+    "water_faces": 6878,
+    "objects": 172
+  },
+  "sheet": {
+    "width": 530,
+    "height": 428,
+    "shift_hr": [
+      38.0,
+      -9.0
+    ]
+  }
+}

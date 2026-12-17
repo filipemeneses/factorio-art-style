@@ -55,6 +55,12 @@ class FactorioArtSettings(bpy.types.PropertyGroup):
         description="Buildings: also render the snow, frost and icicle overlay Space Age draws while "
                     "the building is frozen (graphics_set.frozen_patch). Set a material's custom "
                     "property fa_frost to ice, foliage or skip to change how it freezes")
+    remnants: bpy.props.BoolProperty(
+        name="Remnants", default=False,
+        description="Buildings: also render the corpse it leaves when destroyed: the model broken, "
+                    "scorched and settled into a heap (blender/wreck.py), in a background Blender. "
+                    "Set fa_wreck on an object (masonry, shell, vessel, line, piece, attached, remove) "
+                    "or a material (water, foliage, masonry, metal, skip) to change how it breaks")
     animation_speed: bpy.props.FloatProperty(name="Animation Speed", default=0.5, min=0.01, max=10.0,
                                              description="Written into the generated Lua")
     out_dir: bpy.props.StringProperty(

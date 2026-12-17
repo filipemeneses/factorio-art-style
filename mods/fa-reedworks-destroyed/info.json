@@ -1,0 +1,18 @@
+{
+  "name": "fa-reedworks-destroyed",
+  "version": "0.1.0",
+  "title": "Reedworks V (destroyed)",
+  "author": "factorio-art-style kit",
+  "factorio_version": "2.1",
+  "dependencies": [
+    "base >= 2.1",
+    "? fa-reedworks",
+    "? fa-reedworks-v2",
+    "? fa-reedworks-v3",
+    "? fa-reedworks-v4",
+    "? fa-reedworks-v5",
+    "? fa-reedworks-v6",
+    "? fa-reedworks-frozen"
+  ],
+  "description": "Reedworks V that leaves its own remnants when destroyed: the model broken, scorched and settled into a heap. Built from a factorio-art-style spec."
+}

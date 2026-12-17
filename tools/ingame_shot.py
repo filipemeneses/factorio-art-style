@@ -10,7 +10,9 @@ What it does:
   2. Loads a scenario (tools/ingame_harness) that places your entity in a row beside vanilla
      comparison buildings on flat ground, bottoms aligned, then powers and feeds everything so
      working animations and glows show.
-  3. Saves day.png, night.png, anim.gif (and layout.json), then closes the game.
+  3. Saves day.png, night.png, anim.gif (and layout.json), then closes the game. With
+     --destroyed every building dies first (the game's own death: explosion and corpse), so the
+     shots compare the remnants each one leaves.
   4. Writes report.md: brightness, chroma, fine detail, shadow darkness and shadow reach of
      each entity, measured on the in-game day shot against a bare-ground shot, next to the
      vanilla building's numbers.
@@ -167,6 +169,7 @@ def build_profile(work, data_dir, game_version, args, mod_info):
         "zoom": args.zoom, "frames": args.frames, "every": args.every, "warmup": args.warmup,
         "night_frames": args.night_frames,
         "out_prefix": HARNESS_MOD + "/", "has_setup": bool(args.setup), "planet": args.planet or "",
+        "destroyed": bool(args.destroyed),
     }
     (scen / "config.lua").write_text("return " + lua(config) + "\n", encoding="utf-8")
 
@@ -404,6 +407,16 @@ def write_report(path, rows, layout, mod_name):
                 f"{r.get('shadow', float('nan')) - ref.get('shadow', float('nan')):+.2f}.")
     bad = [r for r in rows if r["status"] in ("not placed", "no_power", "low_power", "no_recipe",
                                                  "no_ingredients", "no_fuel", "disabled", "no_input_fluid")]
+    # --destroyed: an entity must leave a corpse, and a mod's own entity its own corpse, not the
+    # one it inherited from the prototype it copied (oil-refinery-remnants under a kit building).
+    for r in rows:
+        if not r["status"].startswith("destroyed"):
+            continue
+        corpse = r.get("corpse")
+        if not corpse:
+            bad.append(r)
+        elif r["role"] == "subject" and not corpse.startswith(r["name"]):
+            bad.append(dict(r, status=f"left {corpse}, not a corpse of its own"))
     if bad or layout.get("errors"):
         lines += ["", "## Problems", ""]
         lines += [f"* {r['name']} ({r['direction']}): {r['status']}" for r in bad]
@@ -438,6 +451,8 @@ def main():
     ap.add_argument("--every", type=int, default=2, help="ticks between animation screenshots")
     ap.add_argument("--warmup", type=int, default=240, help="ticks to let machines start working")
     ap.add_argument("--setup", help="Lua file returning function(entity, info) to prepare your entity")
+    ap.add_argument("--destroyed", action="store_true",
+                    help="kill every placed building first and shoot the remnants (corpses) they leave")
     ap.add_argument("--extra-mod", action="append", default=[], help="another mod folder to load (repeatable)")
     ap.add_argument("--enable", action="append", default=[], choices=BUILTIN_MODS,
                     help="also enable a built-in expansion mod")
@@ -451,6 +466,8 @@ def main():
     ap.add_argument("--keep-profile", action="store_true",
                     help="keep the throwaway profile (it may hold a copy of your Steam Cloud blueprint storage)")
     args = ap.parse_args()
+    if args.destroyed:          # explosions, fire and smoke clear before the first shot
+        args.warmup = max(args.warmup, 600)
 
     mod_dir = Path(args.mod)
     mod_info = read_info(mod_dir)
