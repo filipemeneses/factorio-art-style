@@ -18,6 +18,7 @@ import random
 import zlib
 
 from mathutils import Vector
+from . import living, wetlands
 
 from .geo import add_bevel, add_solidify, resolve_material, rrect, set_smooth
 
@@ -997,7 +998,15 @@ def cylinder_part(b, p):
             b.cyl("dome", r2 * 0.98, dh, (0, 0, h + dh / 2), p["paint"], r2=r2 * 0.4, verts=40, bevel=0.0)
             b.cyl("hub", r2 * 0.4, 0.04, (0, 0, h + dh + 0.02), bp, verts=24)
             top = h + dh + 0.04
-        R = max(r, r2) + (0.025 if p["rims"] else 0)
+        ribs = int(p.get("ribs", 0))
+        for i in range(ribs):
+            a = math.tau * (i + .5) / ribs
+            start = Vector((r*math.cos(a), r*math.sin(a), 0))
+            end = Vector((r2*math.cos(a), r2*math.sin(a), h))
+            b.aligned_cyl("rib", .043, (end-start).length, (start+end)/2, end-start,
+                          bp, verts=8, bevel=.006)
+            b.cyl("nut", .056, .065, end, "bare_steel", verts=6)
+        R = max(r, r2) + (.056 if ribs else .025 if p["rims"] else 0)
         return {"body": ((-R, -R, 0), (R, R, top))}
     # lying cylinder: axis along x or y, resting on the ground
     b.cyl("cyl", r, h, (0, 0, r), p["paint"], axis=ax, r2=r2, verts=40)
@@ -1186,6 +1195,9 @@ def pedestal(b, p):
 
 
 BUILDERS = {
+    "terrace": wetlands.terrace, "garden": wetlands.garden, "cistern": wetlands.cistern,
+    "cascade": wetlands.cascade, "mist": wetlands.mist, "solar": wetlands.solar,
+    "planter": living.planter, "basin": living.basin, "spillway": living.spillway, "steam": living.steam,
     "plinth": plinth, "housing": housing, "tank": tank, "hopper": hopper, "chimney": chimney,
     "pipe": pipe, "port": port, "beam": beam, "lamp": lamp, "louvre": louvre, "motor": motor,
     "ladder": ladder, "railing": railing, "furnace_mouth": furnace_mouth, "mask_panel": mask_panel,

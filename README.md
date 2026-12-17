@@ -14,6 +14,20 @@ LLM agent ([AGENTS.md](AGENTS.md)) as much as by a person. If you'd rather model
 [Blender add-on](docs/WORKFLOW.md#your-own-model-the-blender-add-on) gives your scene the same rig,
 materials and layers.
 
+## From a concept image to a working purifier
+
+![Reedworks I on the left and Reedworks II on the right, captured in Factorio](examples/reedworks-v2/ingame/v1-v2.gif)
+
+[Reedworks I](examples/reedworks/reedworks.yaml) and [Reedworks II](examples/reedworks-v2/reedworks.yaml)
+both filter 50 water per second on a 5×5 footprint. In the first design the foam moves but the pool
+is still. In the second, the water surface deforms, leaves sway and the waterfall and vent mist stop
+when the water supply runs out. [Watch both states beside the refinery](examples/reedworks-v2/ingame/anim.gif).
+
+The [image workflow](docs/REFERENCE.md) shows how to interpret a reference, place an outlet over a
+basin and [check motion in game](examples/reedworks-v2/ingame/motion.txt). The [first](examples/reedworks/score/scorecard.md)
+and [second](examples/reedworks-v2/score/scorecard.md) designs both scored 16/17 on still images.
+The animation comparison shows what those scores miss.
+
 ## Benchmarks (Nauvis industrial)
 
 | Entity | Kind | In game, beside its vanilla peer | Scorecard |

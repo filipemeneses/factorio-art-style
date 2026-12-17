@@ -1,0 +1,300 @@
+"""Planted industrial structures, open-channel water and aeration effects."""
+import math
+import random
+from math import cos, sin, tau
+
+import bpy
+
+from .hydraulics import reach, SURFACE
+from .living import motion, pigment
+
+
+def mesh(b, name, verts, faces, paint, parent=None):
+    data = bpy.data.meshes.new(name)
+    data.from_pydata(verts, [], faces)
+    data.update()
+    for poly in data.polygons:
+        poly.use_smooth = True
+    return b.add(name, data, paint, parent=parent)
+
+
+def mottled(name, colors, scale, roughness, moving=False):
+    """Object-space aggregate, or animated 4D noise on the moving water."""
+    mat = bpy.data.materials.get(pigment(name, colors[1], roughness))
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    if nodes.get("Aggregate"):
+        return name
+    noise = nodes.new("ShaderNodeTexNoise")
+    noise.name = "Aggregate"
+    noise.inputs["Scale"].default_value = scale
+    noise.inputs["Detail"].default_value = 4
+    noise.inputs["Roughness"].default_value = .65
+    xyz = nodes.new("ShaderNodeTexCoord")
+    links.new(xyz.outputs["Object"], noise.inputs["Vector"])
+    if moving:
+        noise.noise_dimensions = '4D'
+        phase = noise.inputs["W"]
+        loop = bpy.context.scene.frame_end
+        for frame in range(loop+1):
+            phase.default_value = .39*sin(tau*frame/loop)
+            phase.keyframe_insert("default_value", frame=frame+1)
+    ramp = nodes.new("ShaderNodeValToRGB")
+    els = ramp.color_ramp.elements
+    els.new(.5)
+    for el, pos, rgb in zip(els, (.32, .51, .68), colors):
+        el.position, el.color = pos, (*rgb, 1)
+    bsdf = nodes.get("Principled BSDF")
+    links.new(noise.outputs["Fac"], ramp.inputs["Fac"])
+    links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
+    bump = nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = .32
+    bump.inputs["Distance"].default_value = .05 if moving else .024
+    links.new(noise.outputs["Fac"], bump.inputs["Height"])
+    links.new(bump.outputs[0], bsdf.inputs["Normal"])
+    return name
+
+
+def terrace(b, p):
+    """Cast-in-place concrete with formwork joints, tie holes and seepage."""
+    w, d, h = p["size"]
+    rng = random.Random(p.get("seed", 14))
+    paint = p.get("paint", "concrete")
+    corner = min(w/4, d/4, p.get("corner", .16))
+    b.rbox("casting", (w, d, h), (0, 0, h/2), paint, corner, bevel=.032, seg=1)
+    stain = mottled("FA_Seep", [(.026,.032,.014), (.078,.082,.044), (.20,.175,.115)], 8, .82)
+    count = max(1, round(w/.81))
+    for i in range(count):
+        x = (i+.5)*w/count-w/2
+        if i:
+            b.box("joint", (.016, .013, h-.05), (x-w/count/2,-d/2,h/2), "iron", bevel=0)
+        for z in ([.13, h-.13] if h > .5 else [h*.52]):
+            for dx in (-.17,.17):
+                if abs(x+dx) < w/2-corner:
+                    b.cyl("tie", .025, .012, (x+dx,-d/2,z), "steel", axis="y", verts=10)
+        if p.get("wet", True):
+            for j in range(5):
+                length = rng.uniform(.12,.94)*h
+                sx = x + rng.uniform(-.12,.12)
+                if abs(sx) < w/2-corner:
+                    b.lump("leach", (rng.uniform(.028,.12),.018,length),
+                           (sx,-d/2-.004,h-length*.55), stain, seed=rng.randrange(5000))
+    return {"body": ((-w/2,-d/2,0), (w/2,d/2,h))}
+
+
+def solar(b, p):
+    """Tilted cell array with an exposed back brace."""
+    w, d = p["size"]
+    cells = pigment("FA_Silicon", (.028,.061,.124), .24)
+    rack = b.empty("rack", (0,0,d*.27))
+    rack.rotation_euler.x = .43
+    b.box("rim", (w,d,.07), mat="bare_steel", parent=rack)
+    for i in range(6):
+        for j in range(4):
+            b.box("cell", ((w-.06)/6-.012,(d-.06)/4-.012,.016),
+                  ((i-2.5)*(w-.06)/6,(j-1.5)*(d-.06)/4,.04), cells, parent=rack, bevel=.002)
+    for side in (-1,1):
+        b.box("brace", (.05,.06,d*.38), (side*w*.33,d*.28,d*.19), "steel")
+
+
+def garden(b, p):
+    """Folded leaf blades on arched fronds and rooted, trailing stems."""
+    rng = random.Random(p.get("seed", 1))
+    width, drop = p["width"], p.get("drop", .7)
+    greens = [pigment(f"FA_Frond{i}", rgb) for i,rgb in enumerate(
+        [(.026,.054,.009),(.064,.11,.014),(.151,.201,.037),(.25,.29,.065),(.21,.127,.026)])]
+    moss = mottled("FA_Lichen", [(.022,.03,.007),(.082,.104,.016),(.218,.218,.063)], 15, .91)
+    motions = []
+    count = max(2,round(width*5))
+    for i in range(count):
+        x = ((i+.5)/count-.5)*width
+        root = b.empty("stem")
+        phase = x*2 + rng.uniform(-.5,.5)
+        b.lump("moss", (.36, .26, .12), (x,.055,.014), moss, seed=i)
+        verts, faces, indices = [], [], []
+
+        def leaf(start, angle, radius, height, breadth):
+            idx = len(verts)
+            x0,y0,z0 = start
+            for u,v in ((0,0),(.44,-1),(.49,0),(.44,1),(1,0)):
+                verts.append((x0+radius*u*cos(angle)-v*breadth*sin(angle),
+                              y0+radius*u*sin(angle)+v*breadth*cos(angle),
+                              z0+height*u+.041*sin(math.pi*u)-abs(v)*.025))
+            tint = rng.choice([0,1,1,2,2,2,3,4])
+            for tri in ((0,1,2),(0,2,3),(1,4,2),(2,4,3)):
+                faces.append(tuple(idx+j for j in tri))
+                indices.append(tint)
+
+        if drop and i%3 != 1:
+            length = drop*rng.uniform(.55,1)
+            stem = [(.042*sin(j*.9+phase),-.072-.036*sin(j*.57),-.074*j)
+                    for j in range(1+round(length/.074))]
+            b.curve("runner", [(0,0,.02)]+stem, .012, greens[1], root)
+            for j,pt in enumerate(stem):
+                leaf(pt, -.37 if j%2 else 3.5, rng.uniform(.055,.14), -.106, .055)
+        for j in range(7 if i%3 == 1 else 3):
+            angle = rng.uniform(0,tau)
+            length = rng.uniform(.14,.34) * p.get("size", 1)
+            if i%3 != 1:
+                leaf((0,0,.04), angle, length*.58, length*.48, .05)
+                continue
+            frond = [(length*u*cos(angle),length*u*sin(angle),.03+length*(1.65*u-1.36*u*u))
+                     for u in (0,.2,.4,.6,.8,1)]
+            b.curve("rib", frond, .009, greens[2], root)
+            for k,pt in enumerate(frond[1:]):
+                for sign in (-1,1):
+                    leaf(pt,angle+sign*.97,(.115-.014*k),.018,.023)
+        o = mesh(b,"leaves",verts,faces,greens[0],root)
+        if not b.blockout:
+            for color in greens[1:]:
+                o.data.materials.append(bpy.data.materials[color])
+            o.data.polygons.foreach_set("material_index", indices)
+
+        def wind(t, x=x, phase=phase):
+            a = tau*t+phase
+            return (x,0,0), (.054*cos(a), .075*sin(a)+.017*sin(2*a), .106*sin(a))
+
+        motions.append(motion(root,wind))
+    return {"motions": motions}
+
+
+def wave_mesh(b, name, nx, ny, point, paint, parent):
+    """Bake periodic surface samples as relative shape keys for editable Blender playback."""
+    def sample(t):
+        return [point(i/nx,j/ny,t) for j in range(ny+1) for i in range(nx+1)]
+
+    quads = [(k,k+1,k+nx+2,k+nx+1) for j in range(ny) for i in range(nx)
+             for k in [j*(nx+1)+i]]
+    obj = mesh(b,name,sample(0),quads,paint,parent)
+    if b.blockout:
+        return
+    obj.shape_key_add(name="Rest")
+    loop = bpy.context.scene.frame_end
+    for f in range(1,loop):
+        key = obj.shape_key_add(name=f"Wave {f}",from_mix=False)
+        key.data.foreach_set("co",[v for xyz in sample(f/loop) for v in xyz])
+        for frame,amount in ((f,0),(f+1,1),(f+2,0)):
+            key.value = amount
+            key.keyframe_insert("value",frame=frame)
+    obj.data.shape_keys.name = b.part_id + " waves"
+
+
+def still(t):
+    return (0,0,0), (0,0,0)
+
+
+def cistern(b,p):
+    w,d = p["size"]
+    if min(w,d) < .52:
+        raise ValueError("cistern needs at least .52 m across both axes")
+    wet = mottled("FA_Tidemark", [(.018,.023,.008),(.062,.073,.034),(.16,.14,.087)], 8, .75)
+    b.rbox("bed",(w,d,.105),(0,0,.0525),wet,.12)
+    for s in (-1,1):
+        for a,c,x,y in [(w,.12,0,s*(d-.12)/2),(.12,d-.24,s*(w-.12)/2,0)]:
+            b.box("lining",(a,c,.17),(x,y,.14),wet)
+            b.box("coping",(a,c,.065),(x,y,.238),"concrete")
+    colors = ([(.012,.029,.012),(.05,.087,.022),(.126,.143,.047)] if p.get("raw") else
+              [(.008,.046,.042),(.016,.09,.069),(.054,.177,.122)])
+    paint = mottled("FA_Raw" if p.get("raw") else "FA_Filtered",colors,4.7,.125,True)
+    root = b.empty("water")
+
+    def point(u,v,t):
+        x,y = (u-.5)*(w-.19),(v-.5)*(d-.19)
+        z = .011*sin(10*x+15*y+tau*t)+.007*cos(23*y-6*x-2*tau*t)+.004*sin(36*y+8*x+tau*t)
+        return x,y,SURFACE+z
+
+    wave_mesh(b,"wavelets",round(w*22),round(d*22),point,paint,root)
+    return {"body": ((-w/2,-d/2,0),(w/2,d/2,.27)), "motions": [motion(root,still)]}
+
+def cascade(b,p):
+    """Corrugated falling sheet, parabolic profile, aeration and moving impact foam."""
+    h,w = p["height"],p["width"]
+    if min(h,w) <= 0:
+        raise ValueError("cascade needs positive width and height")
+    r = reach(h)
+    b.box("sluice",(w+.18,.28,.23),(0,.2,h+.042),"steel")
+    b.box("sill",(w+.13,.31,.064),(0,.14,h-.05),"copper")
+    for side in (-1,1):
+        b.box("cheek",(.065,.32,.14),(side*(w+.06)/2,.14,h),"iron")
+    water = mottled("FA_Aerated",[(.018,.088,.074),(.102,.256,.202),(.34,.51,.42)],8,.16,True)
+    foam = pigment("FA_Bubbles",(.65,.74,.61),.31)
+    root = b.empty("flow")
+
+    def sheet(u,v,t):
+        # v runs from the pool up to the lip. Corrugations advect downstream.
+        s = 1-v
+        x = (u-.5)*w*(1-.13*sin(math.pi*s))
+        a = tau*(s-2*t)
+        y = -r*s + s*(.033*sin(23*u+a)+.014*cos(55*u-2*a)) + .009*cos(11*u+a)
+        return x,y,h*(1-s*s)+.012*cos(39*u+a)
+
+    wave_mesh(b,"veil",max(16,round(w*32)),26,sheet,water,root)
+    rng = random.Random(12)
+    motions = [motion(root,still)]
+    for j in range(max(9,round(36*w))):
+        x = rng.uniform(-.5,.5)*w
+        phase = rng.random()
+        size = rng.uniform(.038,.13)
+        bead = b.lump("foam",(size*1.35,size,.065),mat=foam if j%3 else water,seed=j)
+
+        def churn(t,x=x,phase=phase):
+            a = tau*(t*2+phase)
+            return (x+.047*sin(a),-r+.09*cos(a),.025+.045*sin(2*a)), (0,a,0)
+
+        motions.append(motion(bead,churn))
+    for j in range(4):
+        crest = b.empty("wake")
+        for k in range(10):
+            x = rng.uniform(-.43,.43)*w
+            b.lump("glint",(.13,.024,.016),(x,.18*(x/w)**2,0),water if k%4 else foam,seed=k,parent=crest)
+
+        def wake(t,phase=j/4):
+            u = (2*t+phase)%1
+            return (0,-r-.05-.5*u,.036*sin(math.pi*u)-.019), (0,0,0)
+
+        motions.append(motion(crest,wake))
+    return {"motions": motions}
+
+
+def mist(b,p):
+    """Noisy density falloff in the interior of each puff, fading at the boundary."""
+    name = pigment("FA_Aerosol",(.80,.825,.764))
+    tree = bpy.data.materials[name].node_tree
+    if not tree.nodes.get("Density"):
+        nodes,link = tree.nodes,tree.links.new
+        coord = nodes.new("ShaderNodeTexCoord").outputs["Generated"]
+        distance = nodes.new("ShaderNodeVectorMath")
+        distance.operation = "DISTANCE"
+        link(coord,distance.inputs[0])
+        distance.inputs[1].default_value = (.5,.5,.5)
+        edge = nodes.new("ShaderNodeMapRange")
+        edge.inputs["From Max"].default_value = .61
+        edge.inputs["To Min"].default_value = .72
+        edge.inputs["To Max"].default_value = 0
+        link(distance.outputs["Value"],edge.inputs[0])
+        noise = nodes.new("ShaderNodeTexNoise")
+        noise.name = "Density"
+        noise.inputs["Scale"].default_value = 4
+        link(coord,noise.inputs[0])
+        mult = nodes.new("ShaderNodeMath")
+        mult.operation = 'MULTIPLY'
+        link(noise.outputs["Fac"],mult.inputs[0])
+        link(edge.outputs[0],mult.inputs[1])
+        link(mult.outputs[0],nodes.get("Principled BSDF").inputs["Alpha"])
+    motions = []
+    for j in range(9):
+        puff = b.lump("mist",(.73,.63,.87),mat=name,seed=j)
+        puff.visible_shadow = False
+        puff.modifiers.new("Diffuse", "SUBSURF").render_levels = 2
+        for poly in puff.data.polygons:
+            poly.use_smooth = True
+
+        def drift(t,phase=j/9):
+            u = (phase+t)%1
+            return (.37*u*u+.069*sin(13*u),.079*sin(8*u),u*p["height"]), (u,0,4*u)
+
+        def scale(t,phase=j/9):
+            u = (phase+t)%1
+            return .001+(.53+1.22*u)*sin(math.pi*u)**.67
+
+        motions.append(motion(puff,drift,scale=scale))
+    return {"motions": motions}

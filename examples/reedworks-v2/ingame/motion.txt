@@ -1,0 +1,8 @@
+PASS  3 working / basin: 98.9% changed
+PASS  3 working / planted_edge: 59.0% changed
+PASS  3 working / cascade: 100.0% changed
+PASS  3 working / mist: 93.9% changed
+PASS  4 fluid_ingredient_shortage / basin: 98.9% changed
+PASS  4 fluid_ingredient_shortage / planted_edge: 59.0% changed
+PASS  4 fluid_ingredient_shortage / cascade: 0.0% changed
+PASS  4 fluid_ingredient_shortage / mist: 0.0% changed

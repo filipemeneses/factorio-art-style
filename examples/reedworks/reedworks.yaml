@@ -1,0 +1,86 @@
+name: fa-reedworks
+title: Reedworks water purifier
+kind: building
+tiles: [5, 5]
+layout: tiles
+loop: 32
+animation_speed: 0.25
+keywords: [brutalist, reclaimed, cascading]
+palette: {paint: green, light: cream, frame: iron, accent: red}
+prototype:
+  copy: assembling-machine/oil-refinery
+  fluid_boxes: keep
+  crafting_speed: 1
+render: {samples: 16, supersample: 1}
+
+# Normalized regions in the original 1120 x 922 concept. Paint swatches are sRGB.
+reference:
+  regions:
+    - feature: Board-formed concrete
+      box: [.349, .159, .42, .21]
+      parts: [head, weir, cap, footing]
+      paints: {concrete: [142, 136, 119], green: [79, 96, 49]}
+      decision: Step the roof back to reveal the water path.
+    - feature: Filter vessel
+      box: [.561, .441, .681, .512]
+      parts: [filter, collar, manifold]
+      decision: Raise the vessel and route the header overhead.
+    - feature: Vent plume
+      box: [.218, .118, .291, .298]
+      parts: [exhaust, vapor]
+      decision: Use low steam from the taller stack.
+    - feature: Roof garden
+      box: [.34, .418, .425, .524]
+      parts: [fern, ivy, moss, vine, trellis]
+      decision: Stagger flexible stems along exposed edges.
+    - feature: Settling pool
+      box: [.39, .318, .514, .397]
+      parts: [spill, clarifier]
+      decision: Add an aerating fall and move the pool forward.
+    - feature: Multiple lines
+      box: [.49, .632, .875, .936]
+      parts: [intake, return]
+      decision: Reduce to one inlet and one filtered outlet.
+    - feature: Solar panels
+      box: [.29, .323, .391, .436]
+      parts: []
+      decision: Grid powered. Keep the roof fan unobstructed.
+
+parts:
+  - {id: intake, type: port, side: south, offset: -1}
+  - {id: return, type: port, side: south, offset: 1}
+  - {id: footing, type: box, at: [0, 0], size: [4.48, 5.76, .67], paint: concrete, bevel: .06}
+  - {id: clarifier, type: basin, at: [-0.54, -1.39], z: .67, size: [3.18, 1.82]}
+  - {id: weir, type: box, at: [-0.77, .46], size: [3.04, 3.36, 2.01], paint: concrete, bevel: .05}
+  - {id: spill, type: spillway, on: weir.top, into: clarifier, offset: .23, width: 1.34}
+  - {id: grille, type: louvre, on: weir.south, at: [.23, 1.48], size: [1.5, .44], slats: 4}
+  - {id: head, type: box, on: weir, at: [.14, .28], size: [2.41, 2.35, 1.21], paint: concrete, bevel: .046}
+  - {id: cap, type: box, on: head, size: [2.53, 2.45, .13], paint: concrete}
+  - {id: fan, type: fan, on: cap, at: [.45, .23], radius: .64, blade_paint: brass, turns: 1}
+  - {id: exhaust, type: chimney, on: cap, at: [-0.75, .34], radius: .207, height: .82}
+  - {id: vapor, type: steam, on: exhaust, height: 1.28}
+  - {id: breather, type: chimney, on: cap, at: [-0.83, -0.38], radius: .14, height: .52}
+  - {id: vent, type: louvre, on: head.south, at: [.43, .22], size: [1.17, .67]}
+  - {id: fern, type: planter, on: cap, at: [-0.45, -1.21], width: 1.48, drop: 1.1}
+  - {id: moss, type: planter, on: weir, at: [-0.89, -1.67], width: .98, drop: .99, seed: 4}
+  - {id: vine, type: planter, on: weir, at: [1.29, -1.66], width: .51, drop: .78, seed: 6}
+  - {id: filter, type: tank, at: [1.56, .24], z: .67, radius: .77, height: 2.68, paint: green, ladder: true, bands: 4}
+  - {id: collar, type: cylinder, on: filter, radius: .39, height: .29, paint: iron, bolts: 9, rims: true}
+  - {id: manifold, type: pipe, radius: .19, path: [[1.56, .24, 3.45], [1.56, .24, 4.47], [.38, .24, 4.47], [.38, .24, 2.75]]}
+  - {id: pump, type: housing, at: [1.71, -1.42], z: .67, size: [1.14, 1.69, 1.02], paint: cream, mask: true, greebles: 4}
+  - {id: lift, type: pipe, radius: .14, paint: copper, path: [[1.98, -1.43, 1.55], [1.98, -1.43, 2.29], [1.98, .22, 2.29]]}
+  - {id: lamp, type: lamp, on: pump.south, at: [.25, .66], color: green}
+  - {id: valve, type: valve, on: pump.south, at: [-0.14, .31], radius: .24}
+  - {id: ivy, type: planter, on: footing, at: [-1.72, -2.86], width: .81, drop: .55, seed: 7}
+  - {id: edge, type: railing, on: footing, at: [-0.46, -2.84], z: .25, length: 1.61, height: .32, posts: 4, paint: iron}
+  - {id: store, type: tank, at: [1.42, 1.76], radius: .91, height: 1.78, paint: iron}
+  - {id: feed, type: pipe, radius: .16, path: [[1.42, 1.76, 1.72], [1.42, 1.76, 3], [-1.2, 1.76, 3], [-1.2, 1.76, 1.42]]}
+  - {id: duct, type: pipe, radius: .163, paint: iron, path: [[-1.96, -1.1, .68], [-1.96, -1.1, 1.32], [-1.96, .51, 1.32]]}
+  - {id: service, type: ladder, on: weir.west, at: [0, .22], height: 1.82, width: .4}
+
+
+  - {id: sill, type: box, on: footing.south, at: [0, .47], size: [4.43, .11, .14], paint: hazard}
+  - {id: drain, type: louvre, on: footing.south, at: [0, .06], size: [1.02, .35], slats: 3}
+  - {id: return-valve, type: valve, on: weir.south, at: [1.22, 1.05], radius: .18}
+  - {id: trellis, type: planter, on: cap, at: [1, -1.16], width: .41, drop: .61, seed: 3}
+  - {id: conduit, type: pipe, radius: .095, paint: copper, path: [[-1.53, 0, 2], [-1.53, 0, 2.59], [-1.53, .65, 2.59]]}

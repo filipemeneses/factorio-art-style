@@ -325,6 +325,8 @@ def main(argv=None):
     from kit_mod import four_way                          # noqa: E402
     from rotations import DIRECTIONS, rotate_spec         # noqa: E402
     if not is_handmade(spec) and four_way(spec):
+        if any(p.get("playback") is not None for p in spec["parts"]):
+            sys.exit("independent playback needs a single-facing building")
         facings = DIRECTIONS[:1] if a.command == "look" else DIRECTIONS
         P0 = Paths(a.spec, spec)
         for way in facings:                               # one model and set of sheets per facing

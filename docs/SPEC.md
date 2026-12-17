@@ -130,6 +130,16 @@ disappears.
 | `tank` | `radius` 0.7, `height` 1.6, `paint` @light, `bands` 3, `top` dome, `ladder` false, `axis` z | Upright tank. `top`: dome / flat. `axis: x` or `y` lays it on two saddles (`height` is then its length), domed at both ends: vanilla lays tanks across roofs and beside bodies. |
 | `hopper` | `top` [1.4, 1.4], `bottom` [0.5, 0.5], `height` 0.9, `legs` 0.5, `paint` @frame, `load` @ore, `fill` 0.8, `chunks` 70, `heap` 0, `corner` 0.08 | Open bin on legs with rounded corners and a rolled rim. `legs: 0` gives a truck bed; `load: null` leaves it empty. `chunks`: rounded lumps per m² on the load. `heap: h` piles the load into a mound h m high. |
 | `chimney` | `radius` 0.22, `height` 2, `paint` @frame, `bands` 3, `cap` true, `glow` false | Its top is reported as a smoke point. |
+| `terrace` | `size: [w,d,h]`, `corner` .16, `paint` concrete, `wet` true, `seed` 14 | Chamfered formwork with tie holes, seams and optional leaching. Stack over piers for a cantilever. |
+| `solar` | `size: [w,d]` | Tilted six-by-four cell rack. Rotate on a roof. Decorative only. |
+| `garden` | `width`, `drop` .7, `size` 1, `seed` 1 | Rooted fronds, moss, trailing ivy. Use `drop: 0` for roof beds and [ambient playback](REFERENCE.md#reusing-the-reedworks-ii-parts) for wind. Leave room around edges for the leaves. |
+| `cistern` | `size: [w,d]`, `raw` false | Animated surface 0.19 m above bed. Select raw for olive settling water. |
+| `cascade` | `width`, `into`, `offset`, `recess` as for spillway | Animated sheet, aerated impact and travelling wake. Target a cistern or basin with a south-facing drop. |
+| `mist` | `height` | Thin dispersing spray. Place on a vent or use a local offset. |
+| `steam` | `height` required | Mount on a chimney top. Translucent wisps rise and drift east. |
+| `planter` | `width` 1, `drop` 0.65, `seed` 0 | Place on a south roof edge. Rosettes sway at their stems and ivy hangs below the anchor. |
+| `basin` | `size: [width, depth]` required | Open concrete pool. Water level is 0.19 m above its base. |
+| `spillway` | `width` required, `into` basin ID, `offset` 0, `recess` 0.22 | Mount on a wall block's top. Offset moves the lip east, recess lowers it from the roof. The compiler checks landing in an earlier basin. For manual placement omit `into`, specify `height` and put the origin directly below the lip at water level. |
 | `pipe` | `path`, `radius` 0.25, `paint` pipe, `flanges` true, `bend` 2.5 × radius | Corners bend with radius `bend` (0 for mitred elbows); collars at the bends, flanges at the ends. Run pipes diagonally and over edges: they break the long straight lines. Sizes: see [Pipes](STYLE_GUIDE.md#pipes-measured). |
 | `port` | `side` south, `offset` 0, `length` 0.85, `height` 0.33, `radius` 0.315 | A fluid connection mouth: a short plain pipe in the game's colour, from the edge of the tile square inwards. Stand a body over its inner end. `offset` is the tile position along the side. Placed by `side`/`offset`, not `on`; use with `layout: tiles` ([Pipes](STYLE_GUIDE.md#pipes-measured)). |
 | `beam` | `from`, `to`, `size` 0.12 | Strut between two points. |
@@ -152,7 +162,7 @@ For shapes the library has no part for. They still get bevels and weathered mate
 | Type | Parameters (defaults) |
 |---|---|
 | `box` | `size` [1, 1, 0.5], `paint` @paint, `bevel` 0.02, `corner` 0, `batter` 0 (as for `housing`) |
-| `cylinder` | `radius` 0.3, `height` 0.6, `axis` z (x or y lies it down), `paint` @paint, `top_radius` (cone), `bands` 0, `rims` false, `bolts` 0, `top` flat, `band_paint` @metal |
+| `cylinder` | `radius` 0.3, `height` 0.6, `axis` z (x or y lies it down), `paint` @paint, `top_radius` (cone), `bands` 0, `rims` false, `bolts` 0, `ribs` 0 (upright only), `top` flat, `band_paint` @metal |
 
 Round bodies read less boxy than housings and catch the sun the way vanilla's drums and turret
 bodies do. `bands: N` adds raised rings, `rims: true` adds lips at both ends, and `bolts: N` puts a

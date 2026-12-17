@@ -37,6 +37,20 @@ Check `interior_calibration` in the JSON. Non-north views skip footprint checks.
    `off`, `rules_failed` and `rules_untested` from `scorecard.json`. Use [metric fixes](metric-fixes.md)
    for relevant recommendations. If asked to change the art, continue with [Create](create.md).
 
+## Check motion and reference fidelity
+
+Reedworks I and II both scored 16/17. In I the falling tracers hid a completely static pool.
+In II the same sampled area changed across 98.9% of its pixels. A still score cannot rank
+artistic quality or prove motion. Compare the same crop, scale, lighting and process state.
+Check the silhouette, material hierarchy and flow path against the original concept as well.
+
+For animated buildings use `ingame_shot.py --keep-frames` over a full cycle. Include an idle
+copy and a supplied copy. Verify statuses and setup errors in layout.json. Sample separate
+interior regions for the water, the impact zone, vegetation and the plume, avoiding moving
+occluders. Run `python tools/check_motion.py SPEC CAPTURE` with [motion_checks](../../../../docs/REFERENCE.md).
+Inspect the loop seam, cadence and noise visually. Pixel changes alone can be shimmer.
+The still scorer excludes production-only overlays. Label the state being evaluated.
+
 ## Lint the definitions
 
 `tools/lint.py` checks how a mod defines its sprites, not how they look: missing files, sheets

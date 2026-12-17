@@ -103,14 +103,23 @@ def base_config(name, kind, tiles, canvas, layers, frames, animation_speed=0.5, 
     return cfg
 
 
-def building_layers(animated, glow, mask):
+def building_layers(animated, glow, mask, effects=()):
     """Still base, animated moving parts, shadow, glow, mask."""
     layers = [{"name": "base", "pass": "main", "collections": [STATIC], "frames": "still"}]
     if animated:
         layers.append({"name": "anim", "pass": "main", "collections": [MOVING], "holdout": [STATIC]})
-    layers.append({"name": "shadow", "pass": "shadow", "collections": [STATIC, MOVING], "frames": "still"})
+    # Independent clocks must not cut holes in one another. Composite process
+    # effects last and only use the fixed structure for occlusion.
+    for mode in ("ambient", "working"):
+        if mode in effects:
+            flags = {"working_visualisation": True, "constant_speed": True}
+            flags["always_draw" if mode == "ambient" else "fadeout"] = True
+            layers.append({"name": mode, "pass": "main", "collections": [mode.title()],
+                           "holdout": [STATIC], "flags": flags})
+    solids = [STATIC, MOVING] + (["Ambient"] if "ambient" in effects else [])
+    layers.append({"name": "shadow", "pass": "shadow", "collections": solids, "frames": "still"})
     if glow:
-        layers.append({"name": "glow", "pass": "glow", "collections": [STATIC, MOVING], "frames": "still",
+        layers.append({"name": "glow", "pass": "glow", "collections": solids, "frames": "still",
                        "flags": {"working_visualisation": True, "fadeout": True}})
     if mask:
         layers.append({"name": "mask", "pass": "mask", "collections": [STATIC],
@@ -119,7 +128,7 @@ def building_layers(animated, glow, mask):
 
 
 def render_configs(name, kind, tiles, head_boxes, base_boxes=(), *, animated, frames, glow, mask,
-                   base_mask=False, directions=None, animation_speed=0.5, overrides=None):
+                   base_mask=False, directions=None, animation_speed=0.5, overrides=None, effects=()):
     """{suffix: config}, bounds. Buildings and vehicles have one config (suffix ''); turrets add
     '-pedestal' for the Base collection.
 
@@ -130,7 +139,7 @@ def render_configs(name, kind, tiles, head_boxes, base_boxes=(), *, animated, fr
         raise ValueError(f"kind must be building, turret or vehicle, not '{kind}'")
     if kind == "building":
         canvas, bounds = fit_canvas(head_boxes, kind, tiles)
-        cfg = base_config(name, kind, tiles, canvas, building_layers(animated, glow, mask), frames,
+        cfg = base_config(name, kind, tiles, canvas, building_layers(animated, glow, mask, effects), frames,
                           animation_speed, overrides)
         cfg["directions"] = int(directions or DEFAULT_DIRECTIONS[kind])
         return {"": cfg}, bounds

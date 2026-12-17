@@ -1,0 +1,106 @@
+name: fa-reedworks-v2
+title: Reedworks II
+kind: building
+tiles: [5, 5]
+layout: tiles
+loop: 24
+animation_speed: 0.2
+keywords: [cantilevered, overgrown, aerated]
+palette: {paint: green, frame: iron, accent: red}
+mask: false
+prototype:
+  copy: assembling-machine/oil-refinery
+  fluid_boxes: keep
+  crafting_speed: 1
+render: {samples: 16, supersample: 1, device: cpu, weathering: {chips: 1.5, streaks: .85, grain: .145, hue: .16, dust: .37}, edge_highlights: {radius: .021}}
+
+# Small unobstructed regions in HR pixels relative to the entity centre.
+motion_checks:
+  basin: {box: [-108, 47, -78, 69], playback: ambient}
+  planted_edge: {box: [-135, -61, -101, -8], playback: ambient}
+  cascade: {box: [-70, -26, -20, 4], playback: working}
+  mist: {box: [-137, -183, -92, -136], playback: working}
+
+reference:
+  regions:
+    - {feature: Cast slabs, box: [.349, .159, .42, .21], parts: [head, deck, footing], paints: {concrete: [142,136,119], green: [79,96,49]}, decision: Float the planted deck above a recessed gallery.}
+    - {feature: Pressure filter, box: [.56,.19,.68,.39], parts: [filter, collar, manifold, gantry], decision: Step the vessel forward over a round lower tank.}
+    - {feature: Vent plume, box: [.218,.118,.291,.298], parts: [vent, vapor], decision: Release mist from the wet bed during aeration.}
+    - {feature: Roof garden, box: [.34,.418,.425,.524], parts: [fern, ivy, bank, reeds], decision: Root ferns and hanging stems beside water.}
+    - {feature: Settling pool, box: [.39,.318,.514,.397], parts: [bed, spill, pool], decision: Separate settling water from the polished outflow.}
+    - {feature: Pipe mouths, box: [.49,.632,.875,.936], parts: [intake, return], decision: Keep one input and one output.}
+    - {feature: Solar array, box: [.29,.323,.391,.436], parts: [solar], decision: Angle a small instrument panel on the high roof.}
+
+parts:
+  - {id: intake, type: port, side: south, offset: -1}
+  - {id: return, type: port, side: south, offset: 1}
+
+  # Recessed footing and the lower clean-water cistern.
+  - {id: footing, type: terrace, at: [-0.68,-1.26], size: [2.89,2.33,.64], paint: concrete, corner: .24}
+  - {id: pool, type: cistern, on: footing, at: [0,-0.13], size: [2.72,1.91], playback: ambient}
+  - {id: toe, type: louvre, on: footing.south, at: [.27,.09], size: [.69,.36], slats: 3}
+  - {id: inlet-sleeve, type: cylinder, at: [-1,-1.97], radius: .45, height: .5, paint: iron, rims: true, bolts: 8}
+  - {id: ivy, type: garden, on: footing, at: [-1.02,-1.15], width: .51, drop: .68, seed: 8, playback: ambient}
+  - {id: barrier, type: railing, on: pool, at: [.64,-0.89], length: 1.04, height: .28, posts: 3, paint: iron}
+  - {id: marker, type: box, on: footing.south, at: [.79,.44], size: [.87,.075,.15], paint: hazard}
+
+  # Deep shadow below the cantilever. A recessed filter pack feeds the lip.
+  - {id: core, type: housing, at: [-0.75,.62], size: [2.28,2.94,1.76], corner: .27, paint: steel, panels: riveted}
+  - {id: west, type: terrace, at: [-1.87,.06], size: [.46,1.94,1.78], corner: .07}
+  - {id: east, type: terrace, at: [.25,.03], size: [.42,1.94,1.78], corner: .06}
+  - {id: screen, type: louvre, on: core.south, at: [0,.75], size: [1.48,.81], slats: 7}
+  - {id: deck, type: terrace, at: [-0.82,.27], z: 1.75, size: [3.1,2.78,.4], corner: .23, paint: concrete}
+  - {id: spill, type: cascade, on: deck.top, into: pool, offset: .12, width: 1.01, recess: .26, playback: working}
+  - {id: bed, type: cistern, on: deck, at: [.18,-0.67], size: [1.7,1.21], raw: true, playback: ambient}
+  - {id: bank, type: garden, on: deck, at: [-1.04,-1.31], width: .69, drop: 1.21, seed: 14, playback: ambient}
+  - {id: reeds, type: garden, on: deck, at: [1.13,-1.28], width: .65, drop: .95, seed: 23, playback: ambient}
+  - {id: vent, type: chimney, on: deck, at: [-1.17,-0.41], height: .54, radius: .17, bands: 1}
+  - {id: vapor, type: mist, on: vent, height: 1.52, playback: working}
+  - {id: breather, type: chimney, on: deck, at: [-1.34,-0.83], height: .31, radius: .096, bands: 1}
+  - {id: head, type: terrace, on: deck, at: [-0.28,.75], size: [2.17,1.59,1.18], corner: .13, paint: concrete}
+  - {id: crown, type: terrace, on: head, at: [-0.075,.04], size: [2.28,1.76,.19], wet: false}
+  - {id: slot, type: louvre, on: head.south, at: [.46,.17], size: [.74,.62], slats: 5}
+  - {id: solar, type: solar, on: crown, at: [-0.29,-0.12], size: [1.08,.81], rot: -24}
+  - {id: fern, type: garden, on: crown, at: [.71,-0.84], width: .8, drop: .94, seed: 4, playback: ambient}
+  - {id: crest, type: garden, on: crown, at: [-0.84,.16], width: .31, size: .76, drop: 0, seed: 16, playback: ambient}
+  - {id: returns, type: pipe, radius: .123, paint: iron, path: [[-1.66,.39,2.87],[-1.66,.08,2.87],[-1.16,-0.13,2.87],[-1.16,-0.13,2.39]]}
+
+  # Pressure vessel carried by a service gantry, with a separate polishing pump.
+  - {id: receiver, type: tank, at: [1.43,.11], radius: .86, height: 1.56, paint: green, bands: 3, top: flat}
+  - {id: gantry, type: box, on: receiver, size: [1.92,2.06,.15], paint: iron, corner: .21}
+  - {id: skirt, type: cylinder, on: gantry, radius: .75, height: .38, top_radius: .59, paint: steel, bolts: 12, rims: true}
+  - {id: filter, type: cylinder, on: skirt, radius: .65, height: 1.17, paint: copper, ribs: 8, bands: 2, rims: true, bolts: 12}
+  - {id: dome, type: cylinder, on: filter, radius: .65, height: .38, top_radius: .31, ribs: 8, paint: iron, rims: true}
+  - {id: collar, type: cylinder, on: dome, radius: .36, height: .19, paint: steel, bolts: 10, rims: true}
+  - {id: rim, type: railing, on: gantry, at: [0,-0.955], length: 1.78, height: .44, posts: 5, paint: iron}
+  - {id: rim-east, type: railing, on: gantry, at: [.89,0], rot: 90, length: 1.92, height: .44, posts: 5, paint: iron}
+  - {id: access, type: ladder, on: gantry.south, at: [.63,-1.64], height: 2.16, width: .32, paint: iron}
+  - {id: dial, type: cylinder, on: filter.south, at: [-0.09,.33], radius: .19, height: .28, axis: y, paint: brass, rims: true, bolts: 7}
+  - {id: release, type: valve, on: gantry, at: [-0.61,-0.69], radius: .155}
+  - {id: manifold, type: pipe, radius: .19, path: [[1.43,.11,3.86],[1.43,.11,4.54],[.14,.79,4.54],[.14,.79,2.95]]}
+  - {id: drum, type: tank, at: [.34,1.67], radius: .73, height: 2.42, paint: green, bands: 2}
+  - {id: bypass, type: pipe, radius: .132, paint: copper, path: [[.34,1.67,2.52],[.34,1.67,3.25],[1.83,1.44,3.25],[1.83,.18,2.73]]}
+  - {id: rear, type: tank, at: [-1.29,1.78], radius: .75, height: 1.43, paint: iron, bands: 3}
+  - {id: intake-lift, type: pipe, radius: .154, path: [[-1.94,-1.27,.62],[-2.22,-1.02,1.18],[-2.22,.33,1.18],[-1.74,.33,1.18]]}
+  - {id: pump, type: tank, at: [1.37,-1.54], radius: .584, height: 1.12, paint: green, bands: 2}
+  - {id: outlet, type: pipe, radius: .21, path: [[1,-1.96,.33],[1,-1.46,.33],[1.38,-1.46,.68]]}
+  - {id: suction, type: pipe, radius: .119, paint: copper, path: [[.38,-1.33,.76],[.38,-1.33,1.24],[1.37,-1.54,1.24],[1.37,-1.54,1.06]]}
+  - {id: recirc, type: pipe, radius: .126, paint: iron, path: [[1.73,-1.58,.87],[2.19,-1.44,.87],[2.19,-0.54,.87],[1.45,-0.28,.87]]}
+  - {id: actuator, type: motor, on: pump, radius: .23, length: .65, paint: green, rot: 12}
+  - {id: tap, type: valve, on: pump.south, at: [0,.28], radius: .175}
+  - {id: light, type: lamp, on: east.south, at: [0,1.36], color: green, size: .148}
+  - {id: brine, type: pipe, radius: .088, paint: copper, path: [[1.93,0,3.17],[2.19,-0.16,3.06],[2.19,-0.23,2.14],[1.93,-0.03,1.46]]}
+  - {id: bleed, type: pipe, radius: .075, paint: iron, path: [[1.01,-0.12,3.12],[.79,-0.21,3.41],[.79,.12,3.76],[1.39,.12,3.76]]}
+  - {id: return-feed, type: pipe, radius: .097, path: [[.14,-0.04,2.22],[.14,-0.04,2.73],[.79,-0.27,2.73],[1.22,-0.12,2.73]]}
+  - {id: leaf, type: garden, on: deck, at: [1.19,.47], width: .44, drop: .16, seed: 3, playback: ambient}
+  - {id: ballast, type: greebles, on: crown, at: [.54,.38], area: [.46,.45], count: 5}
+  - {id: harness, type: cable, radius: .036, path: [[1.64,-1.5,1.9],[1.89,-1.25,1.66],[1.62,-0.63,1.42],[1.05,-0.58,1.9]]}
+  - {id: band, type: cylinder, on: filter.south, at: [-0.09,.37], radius: .145, height: .33, axis: y, paint: red, rims: true}
+  - {id: strainer, type: cylinder, on: pump, at: [-0.19,-0.27], radius: .194, height: .21, paint: copper, bolts: 8, rims: true}
+  - {id: ferns, type: garden, on: pool, at: [-1.2,-0.41], width: .22, size: .7, drop: 0, seed: 33, playback: ambient}
+
+
+  - {id: clutch, type: valve, on: pump, at: [.19,-0.29], radius: .15, paint: red}
+  - {id: flash, type: beam, from: [.58,-0.56,1.77], to: [1.05,-0.51,1.19], size: .113, paint: iron}
+  - {id: brace, type: beam, from: [2.28,-0.56,1.77], to: [1.81,-0.51,1.19], size: .113, paint: iron}
+  - {id: rail, type: railing, on: head, at: [.41,.75], length: 1.04, height: .48, posts: 3, paint: iron}

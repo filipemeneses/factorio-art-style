@@ -1,6 +1,27 @@
 # Create
 
 Edit the YAML spec. Let the kit generate the Blender model, sheets and sprite Lua.
+For concept images, first follow [From a single concept](../../../../docs/REFERENCE.md)
+to map visual regions to parts, correct the projection and plan functional motion.
+
+### Lessons from Reedworks
+
+- Record the source's distinctive relationships before choosing primitives. Preserve overhangs,
+  negative space, mass ratios and plant growth patterns while correcting the camera and ports.
+  Sketch the material path from inlet to outlet. Make at least one change of state visible.
+- Compare the concept, a working vanilla peer and the new render at 64 and 32 px/tile.
+  Look for missing depth, repeated motifs, implausible joins and dominant straight edges.
+  Use the chemical plant for liquid and foam, the storage tank for level cues and the refinery
+  for hierarchy. Wube's design notes are linked in [FFF notes](../../../../docs/FFF_NOTES.md).
+- Place stains below leaks, growth in damp cracks and wear on access paths. Vary plant
+  families, scale, droop and phase. Give mist a soft boundary and test it against terrain.
+- Use [Reedworks II](../../../../examples/reedworks-v2/reedworks.yaml) for single-facing
+  buildings with multiple animation states. Keep ambient water and wind running when idle.
+  Gate falls, foam, exhaust and status lights on production. Test both states in game.
+  Watch for pipe materials leaking into glow. For four facings, recompose each visible front.
+- Preserve the baseline when iterating. Document what still falls short even when scores pass.
+
+### Modeling
 For an existing entity, start at the affected step and repeat downstream checks on the final build.
 If the user models in Blender or brings a .blend, follow [Hand-made model](#hand-made-model) instead.
 

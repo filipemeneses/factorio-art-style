@@ -90,6 +90,20 @@ class Compiler:
         fr.create_material_library(rs.get("edge_highlights"), rs.get("weathering"))
         self.static = fr.ensure_collection("Static", scene.collection)
         self.moving = fr.ensure_collection("Moving", scene.collection)
+        self.effects = {}
+        for part in self.spec["parts"]:
+            mode = part.get("playback")
+            if mode is None:
+                continue
+            if mode not in ("ambient", "working") or self.kind != "building" or self.spec.get("directions", 1) != 1:
+                raise SpecError("playback requires ambient or working on a single-facing building")
+            self.effects[mode] = fr.ensure_collection(mode.title(), scene.collection)
+        if self.effects:
+            speed = float(self.spec.get("animation_speed", .5))
+            if speed <= 0 or self.loop < 2:
+                raise SpecError("animated effects require positive animation_speed and at least two frames")
+            # Match in-game playback at crafting speed 1 in the saved Blender scene.
+            scene.render.fps_base = 1 / speed
         fr.setup_rig(scene, {"tiles": self.tiles, "anchor": "center" if self.kind != "building" else "footprint"})
         self.pivot = bpy.data.objects["FA_Pivot"]
         self.base_coll = self.base_root = None
@@ -225,6 +239,19 @@ class Compiler:
         if ptype not in parts.BUILDERS:
             raise SpecError(f"part '{pid}': unknown type '{ptype}'. Known: {', '.join(sorted(parts.BUILDERS))}")
         p = {**parts.DEFAULTS.get(ptype, {}), **raw}
+        if ptype in ("spillway", "cascade") and "into" in p:
+            from .hydraulics import route
+            ctx = f"part '{pid}'"
+            parent, _, face = p.get("on", "").partition(".")
+            wall = self.part(parent, ctx)
+            pool = self.part(p["into"], ctx)
+            if face not in ("", "top") or pool["spec"]["type"] not in ("basin", "cistern") or p.get("rot"):
+                raise SpecError(f"{ctx}: use a top mount, no rotation and a basin target")
+            if any(k in p for k in ("at", "z", "height")):
+                raise SpecError(f"{ctx}: into computes at, z and height. Use offset and recess instead")
+            p.update(route((wall["lo"], wall["hi"]), (pool["lo"], pool["hi"]),
+                           p["width"], p.get("offset", 0), p.get("recess", .22),
+                           wake=.5 if ptype == "cascade" else 0))
         if p.get("driven_by"):
             self.resolve_drive(p)
         if ptype == "plinth" and not p.get("size"):
@@ -257,10 +284,12 @@ class Compiler:
         root.matrix_world = M
         wlo, whi = _aabb([M @ c for c in _box_corners(lo, hi)])
         motions = out.get("motions", [])
+        if p.get("playback") and not motions:
+            raise SpecError(f"part '{pid}': playback needs an animated part")
         for mo in motions:
             mo["part"] = pid
             for o in _descendants(mo["obj"]):
-                _move_to(o, self.moving)
+                _move_to(o, self.effects.get(p.get("playback"), self.moving))
         if "smoke" in out:
             self.smoke.append(tuple(M @ Vector(out["smoke"])))
         if in_base and motions:
@@ -291,6 +320,9 @@ class Compiler:
                     o.keyframe_insert("rotation_euler", index=axis_i[mo["axis"]], frame=f)
                 else:
                     loc, rot = mo["fn"](t)
+                    if "scale" in mo:
+                        o.scale = (mo["scale"](t),) * 3
+                        o.keyframe_insert("scale", frame=f)
                     o.location = loc
                     o.rotation_euler = Euler(rot, "XYZ")
                     o.keyframe_insert("location", frame=f)
@@ -432,7 +464,8 @@ class Compiler:
             glow, mask = any(m.startswith("FA_Lamp") for m in head_mats), "FA_Mask" in head_mats
         return layout.render_configs(
             self.name, self.kind, self.tiles, [boxes[k] for k in head], [boxes[k] for k in base],
-            animated=bool(self.motions), frames=[1, self.loop], glow=glow, mask=mask,
+            animated=bool(self.moving.objects), frames=[1, self.loop], glow=glow, mask=mask,
+            effects=tuple(self.effects),
             base_mask="FA_Mask" in self.materials_of(base), directions=self.spec.get("directions"),
             animation_speed=float(self.spec.get("animation_speed", 0.5)), overrides=self.spec.get("render"))
 

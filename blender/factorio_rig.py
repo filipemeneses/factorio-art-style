@@ -841,17 +841,32 @@ class EmissionState:
 
     def __init__(self):
         self.orig = {}
+        self.pipe_links = []
         for mat in bpy.data.materials:
             if not mat.node_tree:
                 continue
             for n in mat.node_tree.nodes:
+                # Pipe mouths use a linked emitter for baked daylight. Leaving it
+                # active in glow adds daylight twice and lights the pipes at night.
+                if mat.name in PIPE_TONES and n.bl_idname == "ShaderNodeEmission":
+                    strength = n.inputs["Strength"]
+                    if strength.is_linked:
+                        self.pipe_links.append((mat.node_tree, strength.links[0].from_socket,
+                                                strength, strength.default_value))
                 for key in ("Emission Strength", "Strength") if n.bl_idname in (
                         "ShaderNodeBsdfPrincipled", "ShaderNodeEmission") else ():
                     s = n.inputs.get(key)
                     if s is not None and not s.is_linked and hasattr(s, "default_value"):
                         self.orig[(mat.name, n.name, key)] = s.default_value
 
-    def scale(self, factor):
+    def scale(self, factor, glow=False):
+        for tree, source, strength, value in self.pipe_links:
+            if glow and strength.is_linked:
+                tree.links.remove(strength.links[0])
+                strength.default_value = 0
+            elif not glow and not strength.is_linked:
+                strength.default_value = value
+                tree.links.new(source, strength)
         for (m, n, key), v in self.orig.items():
             bpy.data.materials[m].node_tree.nodes[n].inputs[key].default_value = v * factor
 
@@ -960,7 +975,8 @@ def configure_pass(scene, rig, cfg, layer, emission, p=None):
     else:
         vs.look = "None"
         vs.exposure = 0.0
-    emission.scale(1.0 if p == "glow" else (cfg["main_emission"] if p == "main" else 0.0))
+    emission.scale(1.0 if p == "glow" else (cfg["main_emission"] if p == "main" else 0.0),
+                   glow=p == "glow")
 
     wanted = layer.get("collections") or []
     held = layer.get("holdout") or []
