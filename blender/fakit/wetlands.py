@@ -331,7 +331,13 @@ def cascade(b,p):
 
 def mist(b,p):
     """Noisy density falloff in the interior of each puff, fading at the boundary."""
-    name = pigment("FA_Aerosol",(.80,.825,.764))
+    wind_x, wind_y = p.get("wind", [.37,0])
+    width = p.get("width", .73)
+    density = p.get("density", .72)
+    if width <= 0 or not 0 < density <= 2:
+        raise ValueError("mist needs positive width and density in (0,2]")
+    suffix = "" if density == .72 else "_" + str(density)
+    name = pigment("FA_Aerosol"+suffix,(.80,.825,.764))
     tree = bpy.data.materials[name].node_tree
     if not tree.nodes.get("Density"):
         nodes,link = tree.nodes,tree.links.new
@@ -342,7 +348,7 @@ def mist(b,p):
         distance.inputs[1].default_value = (.5,.5,.5)
         edge = nodes.new("ShaderNodeMapRange")
         edge.inputs["From Max"].default_value = .61
-        edge.inputs["To Min"].default_value = .72
+        edge.inputs["To Min"].default_value = density
         edge.inputs["To Max"].default_value = 0
         link(distance.outputs["Value"],edge.inputs[0])
         noise = nodes.new("ShaderNodeTexNoise")
@@ -356,7 +362,7 @@ def mist(b,p):
         link(mult.outputs[0],nodes.get("Principled BSDF").inputs["Alpha"])
     motions = []
     for j in range(9):
-        puff = b.lump("mist",(.73,.63,.87),mat=name,seed=j)
+        puff = b.lump("mist",(width,.63*width/.73,.87),mat=name,seed=j)
         puff.visible_shadow = False
         puff.modifiers.new("Diffuse", "SUBSURF").render_levels = 2
         for poly in puff.data.polygons:
@@ -364,7 +370,7 @@ def mist(b,p):
 
         def drift(t,phase=j/9):
             u = (phase+t)%1
-            return (.37*u*u+.069*sin(13*u),.079*sin(8*u),u*p["height"]), (u,0,4*u)
+            return (wind_x*u*u+.069*sin(13*u),wind_y*u*u+.079*sin(8*u),u*p["height"]), (u,0,4*u)
 
         def scale(t,phase=j/9):
             u = (phase+t)%1

@@ -8,6 +8,30 @@ from .living import pigment, motion
 from .wetlands import mesh, mottled
 
 
+def worklight(b, p):
+    """Guarded service lamp on a short arm. Bake spill separately from daylight."""
+    h = p.get("height", .44)
+    reach = p.get("reach", .18)
+    power = p.get("watts", 1.2)
+    if h < .24 or reach < .1 or power <= 0:
+        raise ValueError("worklight needs height >= .24, reach >= .1 and positive watts")
+    rgb = {"amber": (1,.385,.094), "warm": (1,.634,.31), "cool": (.21,.65,1)}.get(p.get("color","amber"))
+    if rgb is None:
+        raise ValueError("worklight color must be amber, warm or cool")
+    b.cyl("shoe", .09, .06, (0,0,.03), "iron", verts=8)
+    b.curve("arm", [(0,0,0),(0,0,h-.07),(0,-.055,h),(0,-reach,h)], .027, "iron")
+    b.cyl("shade", .126,.071,(0,-reach,h-.04),"steel",r2=.069)
+    b.cyl("diffuser",.074,.108,(0,-reach,h-.126),"cream")
+    b.torus("guard",.078,.011,(0,-reach,h-.176),"brass")
+    for i in range(4):
+        a = tau*i/4
+        b.cyl("wire",.009,.11,(.079*cos(a),-reach+.079*sin(a),h-.126),"iron",verts=6)
+    lamp = bpy.data.lights.new(b.part_id, 'POINT')
+    lamp.energy, lamp.color, lamp.shadow_soft_size = power, rgb, .115
+    light = b.add("spill",lamp,loc=(0,-reach-.065,h-.218))
+    return {"lights": [light]}
+
+
 def pressure_vessel(b, p):
     """Turn a dished-head vessel and run clamping ribs along its shoulders."""
     r, h = p["radius"], p["height"]

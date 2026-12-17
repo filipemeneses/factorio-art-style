@@ -125,6 +125,10 @@ def building_layers(animated, glow, mask, effects=()):
     if glow:
         layers.append({"name": "glow", "pass": "glow", "collections": solids, "frames": "still",
                        "flags": {"working_visualisation": True, "fadeout": True}})
+    if "service" in effects:
+        layers.append({"name": "service", "pass": "glow", "collections": solids + ["ServiceLights"],
+                       "frames": "still", "lights_only": True,
+                       "flags": {"working_visualisation": True, "fadeout": True, "draw_as_light": True}})
     if mask:
         layers.append({"name": "mask", "pass": "mask", "collections": [STATIC],
                        "holdout": [MOVING] if animated else [], "frames": "still"})

@@ -66,6 +66,41 @@ per pixel. Compare the median, bright tail and fraction with a channel at 255. A
 clipped glint can be appropriate. Inspect the full-size image for lost texture. Regions
 include everything inside the box, so check for other objects and compare matching states.
 
+## Service lights, pipe routes and mist
+
+[Reedworks VI](../examples/reedworks-v6/reedworks.yaml) uses three warm lights to separate
+the upper levels and a cool one under the lip of the waterfall. Try these parts on
+a single-facing building with a deck and a chimney named `vent`.
+
+```yaml
+  - {id: task, type: worklight, on: deck, height: .52, reach: .22, watts: 8, color: amber}
+  - id: riser
+    type: pipe
+    radius: .12
+    path: [[0,0,.16],[0,0,1.4],[.8,.1,1.4],[1.3,.5,1.22]]
+    burnish: {pipe: {alloy: bronze, strength: .8}}
+    unions: [{segment: 0, at: .44, paint: iron}]
+  - {id: vapor, type: mist, on: vent, z: -.19, height: 2.13, width: .49,
+     density: 1.36, wind: [-.055,.24], playback: working}
+```
+
+Trace the main flow first. Give a smaller line a destination such as a gauge or drain.
+Reserve one bolted union per straight run where a mechanic could remove the pipe.
+`segment` starts at zero in the original path. `at` defaults to halfway along the
+straight section left after trimming the bends. Leave room for the flanges.
+
+Scalar burnish uses steel. Select bronze, copper or nickel for warmer highlight colours
+on individual surfaces. In `compare_highlights.py`, `bright-R-B` measures mean red
+minus blue in the brightest tenth of each crop, including ties, on a −1 to 1 scale.
+Use `--night` to check the same capture after dark. Compare active and idle machines.
+The service pass bakes light reflected by the solid geometry into a working
+`draw_as_light` layer. The status lamp keeps its own glow. Nearby terrain and other
+entities receive no light from this sprite.
+
+Check the mist against both roof and terrain. Use local wind and vent height to find
+open space, then tune width and density. A small negative Z offset can close a gap
+as the first puff expands. Keep the idle probe away from moving leaves.
+
 ## Placing wear and vegetation from a reference
 
 [Reedworks IV](../examples/reedworks-v4/reedworks.yaml) uses the same camera, water path and

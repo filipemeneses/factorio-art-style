@@ -91,6 +91,11 @@ class Compiler:
         self.static = fr.ensure_collection("Static", scene.collection)
         self.moving = fr.ensure_collection("Moving", scene.collection)
         self.effects = {}
+        self.service_lights = None
+        if any(part.get("type") == "worklight" for part in self.spec["parts"]):
+            if self.kind != "building" or self.spec.get("directions", 1) != 1:
+                raise SpecError("worklights require a single-facing building")
+            self.service_lights = fr.ensure_collection("ServiceLights", scene.collection)
         for part in self.spec["parts"]:
             mode = part.get("playback")
             if mode is None:
@@ -306,6 +311,8 @@ class Compiler:
         root["fa_part"] = ptype
         b = geo.Builder(pid, root, coll, self.blockout, self.spec.get("palette"))
         out = parts.BUILDERS[ptype](b, p) or {}
+        for light in out.get("lights", []):
+            _move_to(light, self.service_lights)
         if (p.get("wear") or p.get("burnish")) and not self.blockout:
             from .exposure import apply_wear
             apply_wear(b, p.get("wear", []), p.get("burnish", {}))
@@ -480,7 +487,7 @@ class Compiler:
                 if o.type in {"MESH", "CURVE"} for s in o.material_slots if s.material}
         lamps = sorted(m for m in mats if m.startswith("FA_Lamp"))
         has_mask = "FA_Mask" in mats
-        if self.kind == "building" and not lamps:
+        if self.kind == "building" and not lamps and self.service_lights is None:
             self.warn(None, "no lamps: working machines usually show a status light or glow")
         if self.spec.get("mask", True) and not has_mask:
             self.warn(None, "no mask material: nothing will take the runtime tint (add mask: true to a "
@@ -503,7 +510,7 @@ class Compiler:
         return layout.render_configs(
             self.name, self.kind, self.tiles, [boxes[k] for k in head], [boxes[k] for k in base],
             animated=bool(self.moving.objects), frames=[1, self.loop], glow=glow, mask=mask,
-            effects=tuple(self.effects),
+            effects=tuple(self.effects) + (("service",) if self.service_lights is not None else ()),
             base_mask="FA_Mask" in self.materials_of(base), directions=self.spec.get("directions"),
             animation_speed=float(self.spec.get("animation_speed", 0.5)), overrides=self.spec.get("render"))
 

@@ -14,6 +14,18 @@ FINISH = {
 
 def burnish_metal(mat, amount):
     """Keep the metal's texture under a tighter specular lobe and a clear coat."""
+    alloy = "steel"
+    if isinstance(amount, dict):
+        alloy = amount.get("alloy")
+        amount = amount.get("strength", 0)
+        if alloy not in ("steel", "bronze", "copper", "nickel"):
+            raise ValueError("burnish alloy must be steel, bronze, copper or nickel")
+    base, tint = {
+        "steel": ((.65,.59,.49), (1,1,1)),
+        "bronze": ((.88,.38,.112), (1,.65,.36)),
+        "copper": ((.91,.23,.071), (1,.48,.26)),
+        "nickel": ((.79,.62,.41), (1,.85,.64)),
+    }[alloy]
     if not 0 < amount <= 1:
         raise ValueError("burnish strength must be in (0,1]")
     nodes, links = mat.node_tree.nodes, mat.node_tree.links
@@ -26,7 +38,7 @@ def burnish_metal(mat, amount):
     bare.blend_type = 'SCREEN'
     bare.location = (245, -890)
     bare.inputs[0].default_value = .34*amount
-    bare.inputs[2].default_value = (.65,.59,.49,1)
+    bare.inputs[2].default_value = (*base,1)
     if color.is_linked:
         links.new(color.links[0].from_socket, bare.inputs[1])
     else:
@@ -48,6 +60,9 @@ def burnish_metal(mat, amount):
     shader.inputs["Coat Weight"].default_value = .82*amount
     shader.inputs["Coat Roughness"].default_value = .23
     shader.inputs["Coat IOR"].default_value = 1.7
+    if alloy != "steel":
+        shader.inputs["Coat Tint"].default_value = (*tint,1)
+        shader.inputs["Specular Tint"].default_value = (*tint,1)
     if shader.inputs["Normal"].is_linked:
         links.new(shader.inputs["Normal"].links[0].from_socket, shader.inputs["Coat Normal"])
 

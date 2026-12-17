@@ -33,5 +33,10 @@ class HighlightsTests(unittest.TestCase):
             regions = [("spot","0","0","4","4")]
             rows = list(compare(folder, ["one","two"], regions))
             self.assertEqual([r[-1][-1] for r in rows], [0.,1.])
+            im.paste("blue",(48,16,49,17))
+            im.paste("red",(16,16,17,17))
+            im.save(folder/"night.png")
+            night = list(compare(folder, ["one","two"], regions, night=True, color=True))
+            self.assertEqual([r[-1][-1] for r in night], [1.,-.25])
             with self.assertRaisesRegex(ValueError, "missing machines"):
                 list(compare(folder, ["absent"], regions))

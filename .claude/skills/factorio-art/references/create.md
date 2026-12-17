@@ -32,6 +32,13 @@ to map visual regions to parts, correct the projection and plan functional motio
   For reflective equipment, burnish selected surfaces before applying localized wear.
   Compare matching highlight regions and watch for clipping. A brighter roof can distort
   whole-building brightness measurements.
+- For [service lights, pipe routes and mist](../../../../docs/REFERENCE.md#service-lights-pipe-routes-and-mist),
+  compare working and unfed machines side by side at night. Check the reflected light
+  on the roof and platform separately from the status glow. The additive preview can
+  overstate spill on dark surfaces. Tune watts against the actual night capture and
+  rerender just `--only service` for power-only edits. Inspect the plume at the
+  vent mouth and over terrain at 32 px/tile. Use an isolated motion probe above the roof.
+  Keep small pipe branches traceable to equipment and leave one quiet area around the main bend.
 - Preserve the baseline when iterating. Document what still falls short even when scores pass.
 
 ### Modeling

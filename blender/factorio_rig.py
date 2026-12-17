@@ -1029,8 +1029,12 @@ def configure_pass(scene, rig, cfg, layer, emission, p=None):
     else:
         vs.look = "None"
         vs.exposure = 0.0
-    emission.scale(1.0 if p == "glow" else (cfg["main_emission"] if p == "main" else 0.0),
-                   glow=p == "glow")
+    # The night spill pass contains only light reflected by real surfaces.
+    # Existing indicators already have their own working glow layer.
+    strength = cfg["main_emission"] if p == "main" else 0.0
+    if p == "glow" and not layer.get("lights_only"):
+        strength = 1.0
+    emission.scale(strength, glow=p == "glow")
 
     wanted = layer.get("collections") or []
     held = layer.get("holdout") or []

@@ -501,7 +501,7 @@ def chimney(b, p):
             "smoke": (0.0, 0.0, top)}
 
 
-def bend_path(pts, bend, seg=6):
+def bend_path(pts, bend, seg=6, runs=None):
     """Round every corner of a polyline with an arc of radius `bend` (shrunk where the legs are
     short). Returns the new points and, per corner, the two points where the arc starts and ends
     with their directions (for collars)."""
@@ -520,6 +520,8 @@ def bend_path(pts, bend, seg=6):
             continue
         t = min(bend * math.tan(theta / 2), 0.45 * l1, 0.45 * l2)
         t1, t2 = p - d1 * t, p + d2 * t
+        if runs is not None:
+            runs[i-1][1], runs[i][0] = t1, t2
         for k in range(seg + 1):                     # quadratic Bezier through the corner: close to an arc
             s = k / seg
             out.append(t1 * (1 - s) ** 2 + p * 2 * s * (1 - s) + t2 * s * s)
@@ -557,8 +559,26 @@ def pipe(b, p):
     pts = [Vector(v) for v in p["path"]]
     r = p["radius"]
     bend = p["bend"] if p["bend"] is not None else r * 2.5
-    path, joints = bend_path(pts, bend) if bend > 0 else (pts, [])
+    runs = [[a,c] for a,c in zip(pts, pts[1:])]
+    path, joints = bend_path(pts, bend, runs=runs) if bend > 0 else (pts, [])
     b.curve("pipe", [tuple(v) for v in path], r, p["paint"])
+    # Fractions refer to the remaining straight pipe after trimming both bends.
+    used = set()
+    for joint in p.get("unions", []):
+        i = joint["segment"]
+        at = joint.get("at", .5)
+        if type(i) is not int or not 0 <= i < len(runs) or i in used or not 0 < at < 1:
+            raise ValueError("one union per valid segment at a fraction strictly between 0 and 1")
+        used.add(i)
+        a,c = runs[i]
+        if min(at, 1-at)*(c-a).length < .115 + r*.39:
+            raise ValueError("union too close to a bend or flange")
+        axis = (c-a).normalized()
+        center = a.lerp(c, at)
+        b.aligned_cyl("gasket", r*1.22, .056, tuple(center), tuple(axis), "rubber")
+        for side in (-1,1):
+            pipe_joint(b, "union", center+axis*side*.049, axis, r,
+                       joint.get("paint","iron"), 1.31, width=.055)
     if p["flanges"]:
         vanilla = p["paint"] == "pipe"
         ring = "pipe_flange" if vanilla else "@metal"
@@ -1199,6 +1219,7 @@ BUILDERS = {
     "climber": reclamation.climber, "handwheel": reclamation.handwheel,
     "sight_pipe": reclamation.sight_pipe, "kiosk": reclamation.kiosk,
     "fern": understory.fern, "moss": understory.moss,
+    "worklight": reclamation.worklight,
     "terrace": wetlands.terrace, "garden": wetlands.garden, "cistern": wetlands.cistern,
     "cascade": wetlands.cascade, "mist": wetlands.mist, "solar": wetlands.solar,
     "planter": living.planter, "basin": living.basin, "spillway": living.spillway, "steam": living.steam,

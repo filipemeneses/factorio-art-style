@@ -601,9 +601,13 @@ def read_vanilla_meta(base):
 
 def write_html(path, name, manifest, packed, kinds, out_dir, total, speed, mode, ndir, references):
     layers = []
-    for lname in [l["name"] for l in manifest["layers"] if l["name"] in packed]:
+    for layer in manifest["layers"]:
+        lname = layer["name"]
+        if lname not in packed:
+            continue
         p = packed[lname]
         layers.append({
+            "nightOnly": bool((layer.get("flags") or {}).get("draw_as_light")),
             "name": lname, "kind": kinds[lname], "frames": p["frames_per_dir"],
             "dirs": [{"w": m["width"], "h": m["height"], "shift": m["shift_hr"], "line": m["line_length"],
                       "lpf": m["lines_per_file"] or 999999,
@@ -703,7 +707,7 @@ function draw(){
   D.refs.filter(r=>r.kind==='main').forEach(r=>put(ctx,[img(r.file),0,0,r.w,r.h,r.shift],slotW));
   if($('night').checked){ctx.fillStyle='rgba(0,0,0,0.78)';ctx.fillRect(0,0,cv.width,cv.height);}
   ctx.globalCompositeOperation='lighter';
-  D.layers.filter(l=>l.on&&l.kind==='glow').forEach(l=>put(ctx,src(l,dirIdx,frame),0));
+  D.layers.filter(l=>l.on&&l.kind==='glow'&&(!l.nightOnly||$('night').checked)).forEach(l=>put(ctx,src(l,dirIdx,frame),0));
   ctx.globalCompositeOperation='source-over';
   if($('grid').checked){ctx.strokeStyle='rgba(255,255,255,0.12)';ctx.lineWidth=1;
     for(let s=0;s<slots;s++){const ox=s*slotW;
@@ -866,9 +870,12 @@ def main(argv=None):
 
     # GIF (direction 0)
     if not args.no_gif:
+        # Light-map sprites only affect the night approximation. Status glows stay on.
+        lights = {l["name"] for l in manifest["layers"] if (l.get("flags") or {}).get("draw_as_light")}
+        daylight = [n for n in corder if n not in lights]
         frames = []
         for fi in range(total):
-            day = composite(lf, corder, kinds, fi, (H, W))
+            day = composite(lf, daylight, kinds, fi, (H, W))
             draw_square(day, center, manifest["tiles"])
             night = composite(lf, corder, kinds, fi, (H, W), night=True)
             both = np.concatenate([day, night], axis=1)
