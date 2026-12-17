@@ -122,6 +122,7 @@ icons, loop seams), run `tools/lint.py PATH` with Factorio installed. See
 | [blender/addon/](blender/addon/) | **Factorio Art** add-on for hand-made models: a sidebar panel that sets up the rig for a building, turret or vehicle, assigns library materials, previews one direction and renders the kit's layers in the background. Its output packs, mods and scores like a spec. |
 | [tools/spritesheet.py](tools/spritesheet.py) | Packer: sheets plus vanilla-format `.lua` metadata, `-graphics.lua`, icon, style check against vanilla, GIF and HTML preview. |
 | [tools/ingame_shot.py](tools/ingame_shot.py) | In-game check: runs Factorio with a throwaway profile, places your entity beside a vanilla building, and saves day, night and animation screenshots plus a report comparing detail, highlights and shadow with vanilla. |
+| [tools/resource_kit.py](tools/resource_kit.py), [docs/RESOURCES.md](docs/RESOURCES.md) | Raw resources from a YAML spec: the 8 x 8 ore sheet, item icons with mipmaps and belt variations, mining particles, the plate and a molten-metal fluid, then a mod. Example: [gold](examples/gold/gold.yaml) in [mods/fa-gold](mods/fa-gold/). [tools/ingame_resources.py](tools/ingame_resources.py) places the patches, belts and tanks beside iron and copper in game. |
 | [examples/demo-machine/](examples/demo-machine/) | Procedural 3×3 machine with a fan, flywheel, piston, lamps and tint panel. Exercises the whole pipeline. |
 | [mods/fa-demo-machine/](mods/fa-demo-machine/) | Working example mod using the packed sprites. It loads in Factorio 2.1. |
 

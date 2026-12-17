@@ -2,7 +2,7 @@
 
 Notes from Wube's [Friday Facts](https://factorio.com/blog/) (FFF) posts that talk about the art
 style, how entities are designed, or what happens to the pixels. They are paraphrased: read the
-linked post for the images, which carry most of the information. Last reviewed 2026-12-16.
+linked post for the images, which carry most of the information. Last reviewed 2026-12-17.
 
 Add to this file whenever a post is read. Keep notes in your own words, with a link per post.
 
@@ -16,7 +16,9 @@ Add to this file whenever a post is read. Keep notes in your own words, with a l
 | A grey 3D blockout is painted over in 2D to find details and textures, then the final model is built. | 387, 420 | Kit blockout render, then paint-over |
 | Each rotation is recomposed for readability, not just rotated. | 295 | Per-direction part overrides |
 | Higher means brighter and the background is darker. Brightness, height, saturation and motion draw the eye, so use them only where it matters. | 351 | Light roofs on tall parts only; keep animation subtle |
-| Realism is not the goal: copper ore should read like copper plate. | 179 | Ore and coal materials |
+| Realism is not the goal: copper ore should read like copper plate. | 179 | Ore and coal materials; `ore.palette` in a resource spec |
+| Ore pieces come from a randomised master scene; icons are arranged from the pieces, with four belt variations. | 179, 297 | `tools/resource_kit.py` (docs/RESOURCES.md) |
+| Icons are drawn at the largest size; smaller mipmaps are downscaled, then touched up. | 290, 291, 348 | Resource icons: 64/32/16/8 px levels with a per-level unsharp mask |
 | Readability beats physics: fake shadows and painted edge highlights are fine. | 386 | Contact AO skirt, edge highlights |
 | Greyscale colour masks, the area under them desaturated, tint alpha 0.5. | 172, 218 | `mask` layer, `mask_panel` part |
 | Shadows are separate, solid sprites; overlaps merge in the engine. | 227, 281 | `shadow` layer |
@@ -52,7 +54,23 @@ Add to this file whenever a post is read. Keep notes in your own words, with a l
 * **[FFF-179 New resource graphics & concrete](https://factorio.com/blog/post/fff-179)** (2017). Ores
   come from a master Blender scene; a script randomises mesh, displacement, rotation, scale and
   material. Recolouring in Photoshop was too simple. Each ore should read as its product, not as
-  realistic rock.
+  realistic rock. Resource tiles became puzzle-shaped so patches look organic; most of the time went
+  into tuning how much ore each density stage shows and making neighbouring tiles join cleanly.
+* **[FFF-297 New resource icons](https://www.factorio.com/blog/post/fff-297)** (2019). Icons cut from
+  the 0.15 resource renders were no better than the old ones, so ore icons were redone in the HR
+  pass. Randomised pieces are hard to preview and control in Blender, so they are generated there and
+  arranged into icons in Photoshop, where every pixel can be placed. Belts looked repetitive with one
+  picture, so ores get several variations drawn at random (four shown); raw ore should look
+  unrefined, not uniform.
+* **[FFF-290 High-res icons](https://www.factorio.com/blog/post/fff-290)** (2019) and
+  **[FFF-291](https://factorio.com/blog/post/fff-291)**. Icons go from 32 to 64 px for GUI scaling.
+  Mipmaps (a version per zoom level) against one image scaled by the engine: mipmaps handled zoom
+  better, and only the icons that need it get hand-made levels. Each icon is simplified to its core
+  meaning so it reads small.
+* **[FFF-348 The final GUI update](https://factorio.com/blog/post/fff-348)** (2020). The artist draws
+  the highest resolution first from a Blender scene, checks it in game, then downscales each smaller
+  level in Photoshop and paints fixes; a script assembles the mipmaps and fills a missing level from
+  the next larger one.
 * **[FFF-336 Offshore pump redesign](https://factorio.com/blog/post/fff-336)** (2020). Height and
   AO passes are part of the art pipeline. The pump moved onto land, with water integration in a
   separate underwater layer; legs were added for visual balance.

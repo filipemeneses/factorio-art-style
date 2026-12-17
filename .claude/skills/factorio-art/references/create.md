@@ -4,6 +4,11 @@ Edit the YAML spec. Let the kit generate the Blender model, sheets and sprite Lu
 For concept images, first follow [From a single concept](../../../../docs/REFERENCE.md)
 to map visual regions to parts, correct the projection and plan functional motion.
 
+For an ore, its plate or a molten metal, use `tools/resource_kit.py` with a resource spec
+instead ([Raw resources](../../../../docs/RESOURCES.md), example `examples/gold/gold.yaml`).
+Compare `build/look/` beside vanilla iron and copper at 1:1 and 3x, then run
+`tools/ingame_resources.py` for the in-game check.
+
 ### Lessons from Reedworks
 
 - Record the source's distinctive relationships before choosing primitives. Preserve overhangs,

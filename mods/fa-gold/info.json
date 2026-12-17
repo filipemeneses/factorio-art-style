@@ -1,0 +1,12 @@
+{
+  "name": "fa-gold",
+  "version": "0.1.0",
+  "title": "Gold (factorio-art kit)",
+  "author": "factorio-art kit",
+  "factorio_version": "2.1",
+  "description": "Gold ore, plate and molten gold, made with the factorio-art kit.",
+  "dependencies": [
+    "base >= 2.0",
+    "? space-age"
+  ]
+}

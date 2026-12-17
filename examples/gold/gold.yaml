@@ -1,0 +1,86 @@
+# Gold: a raw resource set in the vanilla style, like iron (ore -> plate) and Vulcanus' molten metals.
+#
+#   python tools/resource_kit.py all examples/gold/gold.yaml --mod mods/fa-gold
+#
+# Wube's rules for resources (FFF-179, FFF-297, docs/FFF_NOTES.md):
+#   * one master scene; a script randomises each piece's mesh, displacement, rotation, scale and
+#     material, so every frame of the 8x8 sheet is different;
+#   * ore reads as its product, not as real rock: gold ore is gold nuggets, not grey quartz;
+#   * the belt pictures are four variations so a full belt does not repeat.
+#
+# Neighbours it has to stay apart from: copper (orange, hue ~20), sulfur (pale, matte yellow),
+# stone (tan, matte). Gold keeps a deeper, saturated yellow (hue ~44) and sharp specular light.
+name: gold
+title: Gold
+seed: 7
+
+ore:
+  name: gold-ore
+  # Nugget metal from shadow to light, plus what sits in the cracks. The ramp is applied by
+  # a noise field per piece, so every nugget carries all of these.
+  palette:
+    deep: "#5c2a06"         # shade leans orange-brown: dark yellow reads as olive
+    mid: "#d0941c"
+    bright: "#ffe27a"
+    cavity: "#2e1a06"
+    matrix: "#4a3218"       # unrefined rock stuck to some nuggets (raw, not processed)
+    dust_dark: "#2a2017"
+  matrix_amount: 0.0        # share of each piece covered by rock, 0..1
+  metallic: 0.85
+  roughness: [0.30, 0.52]   # [gold, gold in crevices]
+  roundness: 0.75           # 0 = faceted like iron, 1 = rounded nugget
+  lumps: 0.24               # broad dents in each piece
+  blocky: 0.1               # share of pieces 0.4 less round (default 0.25)
+  grain: 0.45               # fine surface bump, so pieces read as ore, not cast metal
+  flatten: 0.85             # height / width
+  stage_pieces: [16, 14, 11, 10, 9, 7, 5, 3]     # 8 stages, richest first (vanilla's row order)
+  piece_size: [0.30, 0.56]  # piece width in tiles (in game, copper chunks read 0.4-0.5)
+  pebbles: 6                # small chips between pieces
+  shadow: 0.6               # sun shadow opacity on the ground (vanilla umbra about 0.6)
+  dust: 1600                # sub-pixel specks around the pile, per frame
+  map_color: "#e6b31e"
+  mining_tint: "#ffe9a6"
+  icon_highlights: 0.5      # Screen pass on bright edges, like the paint-over
+  icon_bounce: "#8a4412"    # warm light bounced into icon undersides: gold shade stays warm
+  icon_spread: 0.85         # < 1 pulls icon pieces together: one solid cluster on a belt
+  icon_contrast: [0.45, 0.35]   # Multiply into crevices, Screen onto rims (packer)
+
+plate:
+  name: gold-plate
+  color: "#e8b53a"
+  roughness: 0.3
+  metallic: 0.8
+  icon_highlights: 0.6
+  icon_contrast: [0.5, 0.5]
+  studio: {strength: 0.8, dark: 0.01, low: -0.15}   # gradient sky: metal needs something to reflect; dark below, so the sides shade
+  crown: 0.8                # raised centre: four facets catch the sun differently
+  anisotropic: 0.7
+  brushing: 0.35           # radial streaks from the centre, like rolled and spun plate
+  thickness: 0.11           # tiles, at icon scale: thicker than vanilla's, a heavy gold slab
+  side_shade: 0.45         # darker sides, as vanilla paints them
+  glow: 0.25                # warm self-glow on the top face; the sides stay in shadow
+
+molten:
+  name: molten-gold
+  temperature: 1100         # gold melts at 1064 C; copper uses 1100 in Space Age
+  base_color: [0.60, 0.42, 0.02]
+  flow_color: [1.0, 0.90, 0.45]
+  crucible: "#d8a028"       # the vessel takes the fluid's identity colour (iron's is blue)
+  rim: "#57524b"
+  crust: "#a8741a"          # the puddle's rim, cooled back to metal
+  bucket: [0.46, 0.36, 0.29]  # pail length, mouth and base radius
+  rim_width: 0.045          # thick dark rolled rim
+  pour_deg: 51              # with turn_deg: the rim leans top-right, mouth faces left, up and out
+  turn_deg: 16              # mouth faces left and toward the viewer
+  mouth: [0.0, 0.36]        # screen position of the pail mouth
+  puddle: [-0.10, -0.28]     # screen position of the puddle
+  puddle_size: [0.44, 0.21, 0.15]  # ground tiles: a wide, thick splash
+  lobes: 0.10               # splash lobes; past radius 1 they have cooled to metal
+  crust_edge: [0.12, 0.40]  # how far in from the edge the puddle has cooled
+  land: [-0.24, -0.15]      # screen position where the stream lands
+  fill: 0.8                 # depth of the molten surface in the pail
+  stream_width: 0.14        # tongue half-width at the lip
+  spill: [-1.0, -0.3, -0.7]  # where on the rim the metal runs over: left and low
+  hot: ["#dc5208", "#f8921a", "#ffcf4a"]   # glowing metal, darkest to brightest
+  bounce: "#a04a10"        # warm light from the glowing puddle onto the pail
+  glow: 1.25                 # emission strength; higher burns the stream out to white
