@@ -54,6 +54,11 @@ Compare `build/look/` beside vanilla iron and copper at 1:1 and 3x, then run
   between buffed spots can break a continuous reflection. Use synchronized
   `--night-frames` to check lit mist at identical phases with a dry control.
   Compare both daylight and nighttime captures at native gameplay zoom.
+- For [aged materials](../../../../docs/REFERENCE.md#aging-metal-and-concrete), place grime in
+  recesses and along bands. Trace rust downward from a specific fitting. Place pits and
+  chipped concrete where moisture or impacts would collect. Preserve a clean highlight
+  on each major curve and keep the fluid windows readable. Compare matched crops
+  with repeated `--box` options in `tools/compare_frames.py` and inspect gameplay zoom.
 - Preserve the baseline when iterating. Document what still falls short even when scores pass.
 
 ### Modeling

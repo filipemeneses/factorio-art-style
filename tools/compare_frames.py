@@ -36,13 +36,36 @@ def row(image, boxes):
     return result
 
 
-def compare(folder, output, slots, offsets, night=False):
+def detail_sheet(image, layout, slots, regions):
+    """One region per row, one capture slot per column, at native resolution."""
+    rows = [clips(layout, slots, offsets) for offsets in regions]
+    width = max(r-l for boxes in rows for l,t,r,b in boxes)
+    heights = [max(b-t for l,t,r,b in boxes) for boxes in rows]
+    gap = 3
+    result = Image.new("RGB", ((width+gap)*len(slots)-gap, sum(heights)+gap*(len(rows)-1)),
+                       (33,30,27))
+    y = 0
+    for boxes, height in zip(rows, heights):
+        for col, box in enumerate(boxes):
+            l,t,r,b = box
+            x = col*(width+gap) + (width-(r-l))//2
+            result.paste(image.crop(box), (x, y+(height-(b-t))//2))
+        y += height+gap
+    return result
+
+
+def compare(folder, output, slots, offsets, night=False, details=()):
     layout = json.loads((folder/"layout.json").read_text())
     boxes = clips(layout, slots, offsets)
     if output.suffix.lower() == ".png":
         with Image.open(folder/("night.png" if night else "day.png")) as image:
-            row(image, boxes).save(output)
+            if details:
+                detail_sheet(image, layout, slots, [offsets, *details]).save(output)
+            else:
+                row(image, boxes).save(output)
         return
+    if details:
+        raise ValueError("multiple regions require a PNG output")
     if output.suffix.lower() != ".gif":
         raise ValueError("use PNG for a still or GIF for animation")
     paths = animation_frames(folder, layout, night)
@@ -60,8 +83,9 @@ if __name__ == "__main__":
     parser.add_argument("capture", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--slots", type=int, nargs="+", required=True, help="one-based capture positions")
-    parser.add_argument("--box", type=int, nargs=4, required=True, metavar=("LEFT","TOP","RIGHT","BOTTOM"),
-                        help="offsets from each entity centre at 64 pixels per tile")
+    parser.add_argument("--box", type=int, nargs=4, required=True, action="append",
+                        metavar=("LEFT","TOP","RIGHT","BOTTOM"),
+                        help="offsets at 64 pixels per tile, repeat for multiple rows in a PNG")
     parser.add_argument("--night", action="store_true")
     args = parser.parse_args()
-    compare(args.capture, args.output, args.slots, args.box, args.night)
+    compare(args.capture, args.output, args.slots, args.box[0], args.night, args.box[1:])

@@ -182,6 +182,51 @@ Check the mist against both roof and terrain. Use local wind and vent height to 
 open space, then tune width and density. A small negative Z offset can close a gap
 as the first puff expands. Keep the idle probe away from moving leaves.
 
+## Aging metal and concrete
+
+In [Reedworks IX](../examples/reedworks-v9/reedworks.yaml), start at the metal band
+below the vessel shoulder. The dark line follows the seam, the rust trails run
+downward, and small pits interrupt the reflection. Keep a broad patch of metal
+clean enough to show the curvature at 32 pixels per tile.
+
+| Wear kind | Place it where | Effect |
+|---|---|---|
+| `grime` | Seals, joints and sheltered ledges collect dirt | Multiplies the underlying colour and dulls the coat |
+| `rust_bleed` | Water drains from a steel fitting | Stretches iron oxide streaks along local Z |
+| `pitting` | Metal stays damp | Cuts small recesses with rusty edges into the shading |
+| `spall` | Concrete corners take impacts | Exposes rough aggregate under a pale broken edge |
+| `fracture` | A slab has a localized stress point | Creates a network of fine, irregular cracks |
+
+```yaml
+parts:
+  - id: footing
+    type: terrace
+    size: [2,1.6,.6]
+    finish: limestone
+    wear:
+      - {target: casting, kind: fracture, at: [.6,-0.75,.48], radii: [.46,.23,.31]}
+      - {target: casting, kind: spall, at: [.91,-0.72,.56], radii: [.22,.24,.21]}
+  - id: vessel
+    type: pressure_vessel
+    on: footing
+    radius: .66
+    height: 1.61
+    burnish: {shell: {alloy: nickel, strength: .95}}
+    wear:
+      - {target: shell, kind: grime, at: [0,-0.49,1.01], radii: [.98,.58,.145]}
+      - {target: shell, kind: rust_bleed, at: [.19,-0.50,1.23], radii: [.128,.27,.37]}
+      - {target: shell, kind: pitting, at: [-0.14,-0.48,1.29], radii: [.26,.21,.21]}
+```
+
+The last three kinds use the same irregular mask for colour and inverted bump
+mapping. They preserve the existing normal texture and leave the silhouette
+and collision box unchanged. Use geometry for missing chunks on the outline.
+The masks move with the part. Leave the glass, readouts and water unobscured.
+
+For a native-resolution comparison, repeat `--box` with a PNG output from
+`tools/compare_frames.py`. Each box adds a row. Each slot adds a column.
+Use the same facing, lighting and production state on both machines.
+
 ## Placing wear and vegetation from a reference
 
 [Reedworks IV](../examples/reedworks-v4/reedworks.yaml) uses the same camera, water path and

@@ -11,6 +11,12 @@ FINISH = {
     "polish": ((.245,.183,.099), (.53,.467,.349), .25, .81),
     "buff": ((.42,.31,.19), (.94,.82,.60), .19, .64),
     "tarnish": ((.084,.054,.031), (.22,.136,.075), .68, .31),
+    # Grime is a multiplier, so the substrate remains visible below the film.
+    "grime": ((.42,.36,.29), (.074,.061,.048), .68, .08),
+    "rust_bleed": ((.063,.022,.009), (.35,.078,.015), .74, .08),
+    "pitting": ((.22,.068,.014), (.033,.013,.007), .85, .10),
+    "spall": ((.49,.412,.286), (.071,.061,.047), .94, 0),
+    "fracture": ((.072,.058,.046), (.019,.016,.013), .91, 0),
 }
 
 
@@ -171,12 +177,11 @@ def add_zone(mat, root, zone, index):
     length = node("VectorMath", 600)
     length.operation = 'LENGTH'
     connect(uvw, length.inputs[0])
-    # Stretch noise vertically for rain streaks. Other deposits follow the part.
-    grain = operation("MULTIPLY", delta, (3,3,.48) if kind == "runoff" else (1,1,1),
-                      400, -240, True)
+    stretch = {"runoff": (3,3,.48), "rust_bleed": (3.2,3.2,.31)}
+    grain = operation("MULTIPLY", delta, stretch.get(kind, (1,1,1)), 400, -240, True)
     noise = node("TexNoise", 600, -240)
     connect(grain, noise.inputs["Vector"])
-    noise.inputs["Scale"].default_value = 7.5
+    noise.inputs["Scale"].default_value = {"grime": 4, "pitting": 14, "spall": 10}.get(kind, 7.5)
     noise.inputs["Detail"].default_value = 5
     noise.inputs["Roughness"].default_value = .71
     broken = operation("MULTIPLY", noise.outputs["Fac"], 2.45, 800, -240)
@@ -190,6 +195,37 @@ def add_zone(mat, root, zone, index):
     connect(noise.outputs["Fac"], ramp.inputs[0])
     for stop, pos, rgb in zip(ramp.color_ramp.elements, (.36,.67), (edge,core)):
         stop.position, stop.color = pos, (*rgb,1)
+    mask = fade.outputs[0]
+    if kind in ("pitting", "spall", "fracture"):
+        # Chip boundaries need to remain legible on a small sprite. Gate the
+        # relief with the same local mask as the colour, including at the fringe.
+        cut = node("MapRange", 1450, -760)
+        cut.interpolation_type = 'SMOOTHSTEP'
+        if kind == "fracture":
+            cells = node("TexVoronoi", 860, -780)
+            cells.feature = 'DISTANCE_TO_EDGE'
+            cells.inputs["Scale"].default_value = 2.8
+            # Break up straight Voronoi borders without moving the damage zone.
+            warp = operation("MULTIPLY", noise.outputs["Color"], (.075,)*3, 580, -810, True)
+            connect(operation("ADD", delta, warp, 720, -810, True), cells.inputs["Vector"])
+            connect(cells.outputs["Distance"], cut.inputs[0])
+            cut.inputs["From Max"].default_value = .05
+            cut.inputs["To Min"].default_value = 1
+            cut.inputs["To Max"].default_value = 0
+        else:
+            connect(noise.outputs["Fac"], cut.inputs[0])
+            cut.inputs["From Min"].default_value = .47 if kind == "pitting" else .39
+            cut.inputs["From Max"].default_value = .56
+        mask = operation("MULTIPLY", mask, cut.outputs[0], 1660, -760)
+        bump = node("Bump", 1860, -760)
+        bump.invert = True
+        bump.inputs["Strength"].default_value = .68
+        bump.inputs["Distance"].default_value = .035 if kind == "spall" else .015
+        connect(mask, bump.inputs["Height"])
+        normal = bsdf.inputs["Normal"]
+        if normal.is_linked:
+            connect(normal.links[0].from_socket, bump.inputs["Normal"])
+        connect(bump.outputs["Normal"], normal)
     channels = [("Base Color", ramp.outputs[0]), ("Roughness", roughness), ("Metallic", metallic)]
     coat = bsdf.inputs["Coat Weight"]
     if kind == "buff":
@@ -199,7 +235,9 @@ def add_zone(mat, root, zone, index):
     for j,(name,value) in enumerate(channels):
         socket = bsdf.inputs[name]
         mix = node("MixRGB", 1440, -225*j)
-        connect(fade.outputs[0], mix.inputs[0])
+        if kind == "grime" and name == "Base Color":
+            mix.blend_type = 'MULTIPLY'
+        connect(mask, mix.inputs[0])
         if socket.is_linked:
             connect(socket.links[0].from_socket, mix.inputs[1])
         else:

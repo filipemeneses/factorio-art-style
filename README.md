@@ -16,7 +16,7 @@ materials and layers.
 
 ## From a concept image to a working purifier
 
-![Reedworks I through VIII from left to right, captured in Factorio](examples/reedworks-v8/ingame/v1-v2-v3-v4-v5-v6-v7-v8.gif)
+![Reedworks I through IX from left to right, captured in Factorio](examples/reedworks-v9/ingame/v1-v2-v3-v4-v5-v6-v7-v8-v9.gif)
 
 [Reedworks I](examples/reedworks/reedworks.yaml) and [Reedworks II](examples/reedworks-v2/reedworks.yaml)
 both filter 50 water per second on a 5×5 footprint. In the first design the foam moves but the pool
@@ -56,6 +56,12 @@ into uneven reflections. Watch [VII and VIII by day](examples/reedworks-v8/ingam
 and [at night](examples/reedworks-v8/ingame/v7-v8-night.gif) to see how light catches the
 mist. The [recipe for the two effects](docs/REFERENCE.md#hammered-metal-and-lit-mist)
 also covers synchronized captures.
+
+[Reedworks IX](examples/reedworks-v9/README.md) adds dirt along the pressure vessel bands,
+rust below fasteners and broken concrete around the spillway. Compare the
+[surface details](examples/reedworks-v9/ingame/details.png) or [watch VIII and IX](examples/reedworks-v9/ingame/v8-v9.gif).
+The [wear guide](docs/REFERENCE.md#aging-metal-and-concrete) shows how to apply the same
+effects to another building.
 
 The [image workflow](docs/REFERENCE.md) shows how to interpret a reference, place an outlet over a
 basin and [check motion in game](examples/reedworks-v2/ingame/motion.txt). The [first](examples/reedworks/score/scorecard.md)
