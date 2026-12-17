@@ -16,7 +16,7 @@ materials and layers.
 
 ## From a concept image to a working purifier
 
-![Reedworks I through IX from left to right, captured in Factorio](examples/reedworks-v9/ingame/v1-v2-v3-v4-v5-v6-v7-v8-v9.gif)
+![Reedworks I through X from left to right, captured in Factorio](examples/reedworks-v10/ingame/v1-v2-v3-v4-v5-v6-v7-v8-v9-v10.gif)
 
 [Reedworks I](examples/reedworks/reedworks.yaml) and [Reedworks II](examples/reedworks-v2/reedworks.yaml)
 both filter 50 water per second on a 5×5 footprint. In the first design the foam moves but the pool
@@ -62,6 +62,12 @@ rust below fasteners and broken concrete around the spillway. Compare the
 [surface details](examples/reedworks-v9/ingame/details.png) or [watch VIII and IX](examples/reedworks-v9/ingame/v8-v9.gif).
 The [wear guide](docs/REFERENCE.md#aging-metal-and-concrete) shows how to apply the same
 effects to another building.
+
+[Reedworks X](examples/reedworks-v10/README.md) cuts pieces out of the concrete
+and reduces the texture on broad surfaces. Look under the solar panels and along
+the roof in the [detail comparison](examples/reedworks-v10/ingame/details.png).
+Compare [IX and X at gameplay zoom](examples/reedworks-v10/ingame/gameplay.gif)
+or reuse the [casting and texture settings](docs/REFERENCE.md#chipped-silhouettes-and-quieter-surfaces).
 
 The [image workflow](docs/REFERENCE.md) shows how to interpret a reference, place an outlet over a
 basin and [check motion in game](examples/reedworks-v2/ingame/motion.txt). The [first](examples/reedworks/score/scorecard.md)

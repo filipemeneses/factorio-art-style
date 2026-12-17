@@ -182,6 +182,44 @@ Check the mist against both roof and terrain. Use local wind and vent height to 
 open space, then tune width and density. A small negative Z offset can close a gap
 as the first puff expands. Keep the idle probe away from moving leaves.
 
+## Chipped silhouettes and quieter surfaces
+
+Look at the unpainted model first. In [Reedworks X](../examples/reedworks-v10/reedworks.yaml),
+the lower left corner of the deck breaks the outline against the terrain.
+The much smaller chip beside it makes the break asymmetric.
+
+```yaml
+parts:
+  - id: deck
+    type: terrace
+    size: [3.46, 2.60, .72]
+    finish: limestone
+    plain_cast: true
+    chips:
+      - {at: [-1.68,-1.24,.12], radii: [.36,.32,.33], seed: 38}
+      - {at: [-1.39,-1.30,.012], radii: [.17,.11,.115], seed: 43}
+pack: {texture_damping: .41}
+```
+
+Place each cut across an exposed edge. Positions use the centre of the slab
+base as origin, before rotation or assembly placement. Radii are approximate
+half extents in tiles along X, Y and Z. Each seed generates a faceted cutter.
+Blender subtracts it before beveling. Both straight and tapered slabs keep
+their original attachment planes, so check the supports and any nearby props.
+Use `spall` around a cut for exposed aggregate.
+
+`plain_cast: true` omits the separate formwork seams, tie holes and leach
+marks. Use it where those pieces would hang across missing material.
+Keep broad colour changes and local wear. If small marks still compete with
+the main forms, try `pack.texture_damping` between 0 and 1 on the rendered
+layers. Zero preserves the original pixels. Higher values attenuate low-contrast
+variation before the contrast pass, retaining alpha and strong highlights.
+Compare the unfiltered and filtered sprites at 32 and 64 pixels per tile.
+Check the waterfall, fine rails and mist in motion as well as the still score.
+On Reedworks X, .83 softened the pressure vessel too much and pushed the still
+below the fine detail band. Repack the same renders with `kit.py pack` to tune
+this setting without changing the camera, mesh or lighting.
+
 ## Aging metal and concrete
 
 In [Reedworks IX](../examples/reedworks-v9/reedworks.yaml), start at the metal band

@@ -1,0 +1,10 @@
+PASS  12 working / basin: 100.0% changed
+PASS  12 working / ivy: 39.4% changed
+PASS  12 working / fern: 51.3% changed
+PASS  12 working / cascade: 99.1% changed
+PASS  12 working / mist: 100.0% changed
+PASS  13 fluid_ingredient_shortage / basin: 99.1% changed
+PASS  13 fluid_ingredient_shortage / ivy: 29.9% changed
+PASS  13 fluid_ingredient_shortage / fern: 50.7% changed
+PASS  13 fluid_ingredient_shortage / cascade: 0.0% changed
+PASS  13 fluid_ingredient_shortage / mist: 0.0% changed

@@ -139,6 +139,18 @@ def soften(arr, sigma):
     return blurred
 
 
+def damp_texture(arr, amount):
+    """Reduce low-contrast grain while preserving coverage and strong reflections."""
+    if not 0 <= amount <= 1:
+        raise ValueError("texture_damping must be between 0 and 1")
+    if not amount:
+        return arr
+    residual = soften(arr, .8)[..., :3] - arr[..., :3]
+    strength = np.max(np.abs(residual), axis=2, keepdims=True)
+    weight = np.clip((.25 - strength) / .15, 0, 1) * amount
+    return np.dstack((arr[..., :3] + residual * weight, arr[..., 3]))
+
+
 def split_vapor(frame, strength):
     """Move a cool fraction of straight RGB to an additive, coverage-weighted sheet."""
     if not 0 <= strength <= 1:
@@ -205,6 +217,7 @@ def process(arr, kind, args):
         arr = arr.copy()
         arr[..., 3] = np.where(arr[..., 3] < 2 / 255, 0, arr[..., 3])
     if kind == "main":
+        arr = damp_texture(arr, getattr(args, "texture_damping", 0))
         arr = sharpen(arr, args.sharpen, args.clarity)
         arr = contrast(arr, getattr(args, "cavity", 0.0), getattr(args, "edges", 0.0),
                        getattr(args, "contrast_radius", 3.0))
@@ -875,6 +888,7 @@ def main(argv=None):
     ap.add_argument("--sharpen", type=float, default=0.0,
                     help="1 px unsharp amount (main/mask). Off by default: it draws the 1 px outlines and "
                          "pixel noise vanilla doesn't have (score.py fine/coarse, hard edges)")
+    ap.add_argument("--texture-damping", type=float, default=0, help="suppress fine grain, 0 to 1 (main)")
     ap.add_argument("--clarity", type=float, default=0.30, help="local contrast boost at ~6 px (main)")
     ap.add_argument("--cavity", type=float, default=1.0,
                     help="contrast mask: Multiply into pixels darker than their surroundings, 0-1 (main)")

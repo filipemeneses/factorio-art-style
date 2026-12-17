@@ -16,6 +16,11 @@ Compare `build/look/` beside vanilla iron and copper at 1:1 and 3x, then run
   Sketch the material path from inlet to outlet. Make at least one change of state visible.
 - Compare the concept, a working vanilla peer and the new render at 64 and 32 px/tile.
   Look for missing depth, repeated motifs, implausible joins and dominant straight edges.
+- For damaged concrete, check the [chip placement guide](../../../../docs/REFERENCE.md#chipped-silhouettes-and-quieter-surfaces).
+  Cut across a visible edge, omit seams that would bridge the gap and verify the
+  silhouette in clay. Simplify repeated details before tuning texture damping.
+  Compare against the same vanilla peers at both zooms and check thin moving parts.
+
   Use the chemical plant for liquid and foam, the storage tank for level cues and the refinery
   for hierarchy. Wube's design notes are linked in [FFF notes](../../../../docs/FFF_NOTES.md).
 - Place stains below leaks, growth in damp cracks and wear on access paths. Vary plant

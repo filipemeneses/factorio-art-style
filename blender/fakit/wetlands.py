@@ -74,6 +74,75 @@ def tapered_casting(b, size, inset, corner, paint):
     data.update()
     slab = b.add("casting", data, paint, bevel=.032)
     slab["fa_vertex_bounds"] = True
+    return slab
+
+
+def chip_casting(slab, chips, seed):
+    """Bake faceted cuts in slab coordinates before beveling. Keep the attachment planes."""
+    import bmesh
+
+    def volume(data):
+        bm = bmesh.new()
+        bm.from_mesh(data)
+        # An entirely buried cutter leaves an invisible second shell. Also reject
+        # disconnected fragments that would float beside the damaged casting.
+        seen = set()
+        pending = [next(iter(bm.verts))] if bm.verts else []
+        while pending:
+            vertex = pending.pop()
+            if vertex not in seen:
+                seen.add(vertex)
+                pending.extend(e.other_vert(vertex) for e in vertex.link_edges)
+        solid = len(seen) == len(bm.verts) and all(e.is_manifold for e in bm.edges)
+        value = bm.calc_volume() if solid and seen else 0
+        bm.free()
+        return value
+
+    # Evaluate only the cut on an isolated copy, independent of assembly transforms.
+    objects = bpy.context.scene.collection.objects
+    work = bpy.data.objects.new("casting blank", slab.data)
+    objects.link(work)
+    cutter = bpy.data.objects.new("chip tool", bpy.data.meshes.new("chip"))
+    objects.link(cutter)
+    cut = work.modifiers.new("break", 'BOOLEAN')
+    cut.operation, cut.solver, cut.object = 'DIFFERENCE', 'EXACT', cutter
+    try:
+        for i, chip in enumerate(chips):
+            x, y, z = chip["at"]
+            a, b, c = chip["radii"]
+            if min(a, b, c) <= 0 or not all(map(math.isfinite, (x, y, z, a, b, c))):
+                raise ValueError("chips need finite locations and positive radii")
+            rng = random.Random(chip.get("seed", seed + i))
+            bm = bmesh.new()
+            bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1)
+            for v in bm.verts:
+                u, t, s = v.co * rng.uniform(.74, 1.16)
+                v.co = (a*(u+.25*s), b*t, c*(s-.22*u))
+            bm.to_mesh(cutter.data)
+            bm.free()
+            cutter.location = (x-slab.location.x, y-slab.location.y, z-slab.location.z)
+            graph = bpy.context.evaluated_depsgraph_get()
+            result = bpy.data.meshes.new_from_object(work.evaluated_get(graph))
+            # The cutter has no finish of its own. Keep a single valid wear target.
+            result.materials.clear()
+            result.materials.append(slab.active_material)
+            if not 0 < volume(result) < volume(work.data) - 1e-8:
+                bpy.data.meshes.remove(result)
+                raise ValueError("chips must remove material and leave a solid casting")
+            old = work.data
+            work.data = result
+            if not old.users:
+                bpy.data.meshes.remove(old)
+        old = slab.data
+        slab.data = work.data
+        if not old.users:
+            bpy.data.meshes.remove(old)
+    finally:
+        for obj in (work, cutter):
+            data = obj.data
+            bpy.data.objects.remove(obj, do_unlink=True)
+            if not data.users:
+                bpy.data.meshes.remove(data)
 
 
 def terrace(b, p):
@@ -85,17 +154,23 @@ def terrace(b, p):
         raise ValueError("rear_inset needs nonnegative setbacks and room for both chamfers")
     rng = random.Random(p.get("seed", 14))
     paint = p.get("paint", "concrete")
+    simple = p.get("plain_cast", False)
     if p.get("finish") == "limestone" and paint == "concrete":
         paint = mottled("FA_Limestone", [(.118,.107,.072),(.331,.303,.236),(.48,.455,.371)], 6, .83)
-        for i in range(1, max(1,round(d/.74))):
-            y = d*(i/round(d/.74)-.5)
+        courses = 1 if simple else max(1, round(d/.74))
+        for i in range(1, courses):
+            y = d*(i/courses-.5)
             t = (y+d/2)/d
             b.box("bed joint",(w-.19-t*(west+east),.012,.008),
                   ((west-east)*t/2,y,h),"steel",bevel=0)
     if west or east:
-        tapered_casting(b, (w,d,h), (west,east), corner, paint)
+        slab = tapered_casting(b, (w,d,h), (west,east), corner, paint)
     else:
-        b.rbox("casting", (w, d, h), (0, 0, h/2), paint, corner, bevel=.032, seg=1)
+        slab = b.rbox("casting", (w, d, h), (0, 0, h/2), paint, corner, bevel=.032, seg=1)
+    if p.get("chips"):
+        chip_casting(slab, p["chips"], p.get("seed", 14))
+    if simple:
+        return {"body": ((-w/2,-d/2,0), (w/2,d/2,h))}
     stain = mottled("FA_Seep", [(.026,.032,.014), (.078,.082,.044), (.20,.175,.115)], 8, .82)
     count = max(1, round(w/.81))
     for i in range(count):

@@ -1,0 +1,16 @@
+Region  Entity  State  p05  median  p95  p99  above-0.85  max-channel-255  bright-R-B
+header  fa-reedworks-v9  working  0.024  0.365  0.875  1.000  5.65%  1.70%  +0.288
+header  fa-reedworks-v10  working  0.035  0.369  0.867  1.000  5.45%  1.68%  +0.292
+header  fa-reedworks-v10  fluid_ingredient_shortage  0.035  0.369  0.867  1.000  5.45%  1.68%  +0.292
+vessel  fa-reedworks-v9  working  0.125  0.408  0.867  1.000  5.74%  1.27%  +0.226
+vessel  fa-reedworks-v10  working  0.149  0.408  0.855  1.000  5.39%  1.04%  +0.236
+vessel  fa-reedworks-v10  fluid_ingredient_shortage  0.149  0.408  0.855  1.000  5.39%  1.04%  +0.236
+vent  fa-reedworks-v9  working  0.071  0.318  0.835  0.914  4.91%  0.00%  +0.100
+vent  fa-reedworks-v10  working  0.098  0.329  0.824  0.902  3.52%  0.00%  +0.108
+vent  fa-reedworks-v10  fluid_ingredient_shortage  0.094  0.325  0.824  0.902  3.65%  0.00%  +0.106
+roof  fa-reedworks-v9  working  0.188  0.506  0.902  0.941  9.35%  0.00%  +0.080
+roof  fa-reedworks-v10  working  0.231  0.541  0.902  0.949  10.42%  0.00%  +0.085
+roof  fa-reedworks-v10  fluid_ingredient_shortage  0.222  0.545  0.902  0.949  10.31%  0.00%  +0.083
+pump  fa-reedworks-v9  working  0.071  0.361  0.678  0.782  0.32%  0.00%  +0.183
+pump  fa-reedworks-v10  working  0.086  0.376  0.635  0.725  0.00%  0.00%  +0.193
+pump  fa-reedworks-v10  fluid_ingredient_shortage  0.075  0.373  0.620  0.714  0.00%  0.00%  +0.203
