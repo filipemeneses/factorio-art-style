@@ -312,6 +312,9 @@ pixel-exact:
 * Models: `gemini-3.1-flash-image` (default), `gemini-3-pro-image` (best),
   `gemini-3.1-flash-lite-image` (cheapest). Image generation needs a Gemini key with billing; the
   free tier has no image quota.
+* A local alternative (FLUX.2 klein image-to-image with a vanilla-style LoRA) was tested. It works
+  but helps only a little. A clay blockout painted into a concept was more useful: see
+  [DIFFUSION.md](DIFFUSION.md).
 
 ---
 
