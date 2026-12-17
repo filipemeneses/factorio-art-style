@@ -52,6 +52,9 @@ Inspect the loop seam, cadence and noise visually. Pixel changes alone can be sh
 The still scorer excludes production-only overlays. Label the state being evaluated.
 
 Use `--map motion.png` on the motion check to see changes in red and probes in cyan.
+If every probe misses by the same amount, check capture alignment first. An odd total
+row width used to shift all samples by half a tile when the game snapped entities to
+the grid. Regenerate those captures with the grid-aligned harness before tuning probes.
 On Reedworks III the idle copy's roof ivy overlapped the plume probe, and the sloping
 waterline crossed the fall probe. Look at the idle map first. Move contaminated probes to
 the exposed part of the same feature and keep identical offsets in both states. Keep the

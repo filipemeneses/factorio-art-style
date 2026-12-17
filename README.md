@@ -16,7 +16,7 @@ materials and layers.
 
 ## From a concept image to a working purifier
 
-![Reedworks I, II and III from left to right, captured in Factorio](examples/reedworks-v3/ingame/v1-v2-v3.gif)
+![Reedworks I through IV from left to right, captured in Factorio](examples/reedworks-v4/ingame/v1-v2-v3-v4.gif)
 
 [Reedworks I](examples/reedworks/reedworks.yaml) and [Reedworks II](examples/reedworks-v2/reedworks.yaml)
 both filter 50 water per second on a 5×5 footprint. In the first design the foam moves but the pool
@@ -28,6 +28,12 @@ platform independently while the pipe mouths stay on the grid. Look for the pair
 the ribbed pressure vessel and small reflections in the settling bed.
 [Compare the three versions with the refinery and chemical plant](examples/reedworks-v3/ingame/day.png)
 or [review the working and idle checks](examples/reedworks-v3/ingame/motion.txt).
+
+[Reedworks IV](examples/reedworks-v4/README.md) keeps III’s geometry for the machinery.
+Compare [III and IV at full size](examples/reedworks-v4/ingame/v3-v4.gif) to see rust below
+the vessel straps, mineral deposits on the pool rims and ferns rooted along the water.
+The [material and planting guide](docs/REFERENCE.md#placing-wear-and-vegetation-from-a-reference)
+shows how to place the same effects on another building.
 
 The [image workflow](docs/REFERENCE.md) shows how to interpret a reference, place an outlet over a
 basin and [check motion in game](examples/reedworks-v2/ingame/motion.txt). The [first](examples/reedworks/score/scorecard.md)

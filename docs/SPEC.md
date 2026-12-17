@@ -138,6 +138,8 @@ disappears.
 | `handwheel` | `radius` .18, `height` .28, `paint` red | Horizontal valve wheel with spindle. |
 | `sight_pipe` | `radius` .21, `length` 1 (minimum .5), `fluid` clear / raw / oil | Local Y tube with two flanges and a fixed colour strip. Keep a separate grid port. Check that the cover leaves the glass visible. |
 | `climber` | `width`, `drop` .83, `seed` 1 | Moss mat and rooted ivy on a south edge. Use `playback: ambient` for a gentle breeze. |
+| `fern` | `radius` .37, `fronds` 10 (minimum 3), `leaf` divided or strap, `seed` 1 | Arching leaves with stationary roots. Use ambient playback for wind. |
+| `moss` | `size: [w,d]`, `seed` 1 | Static cushions along a damp seam. Pair with [local wear](REFERENCE.md#placing-wear-and-vegetation-from-a-reference) on the host. |
 | `solar` | `size: [w,d]` | Tilted six-by-four cell rack. Rotate on a roof. Decorative only. |
 | `garden` | `width`, `drop` .7, `size` 1, `seed` 1 | Rooted fronds, moss, trailing ivy. Use `drop: 0` for roof beds and [ambient playback](REFERENCE.md#reusing-the-reedworks-ii-parts) for wind. Leave room around edges for the leaves. |
 | `cistern` | `size: [w,d]`, `raw` false | Animated surface 0.19 m above bed. Select raw for olive settling water. |

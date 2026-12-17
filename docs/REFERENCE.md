@@ -20,6 +20,49 @@ python tools/ingame_shot.py mods/fa-reedworks --compare oil-refinery --recipe ba
 python tools/score.py examples/reedworks/reedworks.yaml --mod mods/fa-reedworks
 ```
 
+## Placing wear and vegetation from a reference
+
+[Reedworks IV](../examples/reedworks-v4/reedworks.yaml) uses the same camera, water path and
+port positions as III. To adapt another image, identify where water collects, where it flows,
+which metal touches a hand or tool, and which seams could support roots. Leave broad quiet
+surfaces between those sites. Check the result at 32 px/tile as well as full size.
+
+```yaml
+parts:
+  - id: wall
+    type: terrace
+    size: [1.8, 1.2, 1.3]
+    finish: limestone
+    wear:
+      - {target: casting, kind: runoff, at: [.51, -0.6, 1.22], radii: [.19, .13, .83]}
+      - {target: casting, kind: moss, at: [.51, -0.6, 1.3], radii: [.36, .18, .11]}
+  - {id: seam, type: moss, on: wall, at: [.46, -0.52], size: [.64, .18], seed: 5}
+  - {id: tuft, type: fern, on: wall, at: [.46, -0.48], leaf: strap, radius: .34, seed: 3, playback: ambient}
+```
+
+Each wear entry modifies colour, roughness and metallic response inside an irregular ellipsoid.
+`at` and `radii` are XYZ metres in the builder's unrotated local frame. On a terrace, Z starts
+at the bottom and the south face lies at minus half the depth. Path builders use resolved
+model coordinates before an assembly turns. For a moving object the field stays with the
+part root, so use these zones on rigid surfaces. Set optional `strength` above 0 and up to 1
+(default 0.86). Later entries overlay earlier entries. Inspect a material render, since clay
+previews omit the shader. Keep light emitters and tint masks separate.
+
+Choose `target` from the object name after `part-id/` in Blender. Leave off numeric suffixes
+such as `.001` to cover repeated objects with the same field. Useful combinations include
+
+| Surface | Target | Suggested treatment |
+|---|---|---|
+| Terrace or cistern | `casting` or `coping` | `runoff` below a leak, `scale` on the waterline, `moss` along a sheltered joint |
+| Pressure vessel | `shell`, `band`, `clamp` | `oxide` below a fastener, `polish` on an exposed ridge |
+| Kiosk or pipe | `fold` or `pipe` | `oxide` near an overlap, `patina` on exposed copper |
+| Handwheel | `wheel` | `polish` where the operator grips it |
+
+The moss finish stains the host. The moss part adds geometry. Mount a fern on the
+cistern itself to reach the coping instead of burying it under the rim. Use divided fronds
+against plain concrete and strap leaves where the background is busy. Keep a clear strip of
+water for motion checks. See the [V4 review](../examples/reedworks-v4/README.md).
+
 ## Turning a structure within the grid
 
 [Reedworks III](../examples/reedworks-v3/reedworks.yaml) keeps the reference's diagonal rooflines by turning two groups through different angles under the normal camera. Choose angles by checking clearance at the footprint corners. For example, this single-facing building fragment turns a tank and the platform below it together.

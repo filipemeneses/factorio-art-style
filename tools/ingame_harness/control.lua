@@ -134,10 +134,13 @@ script.on_init(function()
     top = math.min(top, it.top)
   end
   local width = math.max(0, x - GAP)
-  for _, it in ipairs(list) do it.left, it.right = it.left - width / 2, it.right - width / 2 end
+  -- Odd-width rows otherwise start half a tile off grid. Factorio then snaps
+  -- buildings away from the boxes used for motion probes and shadow metrics.
+  local origin = -math.floor(width / 2)
+  for _, it in ipairs(list) do it.left, it.right = it.left + origin, it.right + origin end
 
   -- Screenshot frame: room above for tall sprites, to the east for shadows.
-  local fx0, fx1 = -width / 2 - 2, width / 2 + 4
+  local fx0, fx1 = origin - 2, origin + width + 4
   local fy0 = top - math.max(2, (BOTTOM - top) * 0.5)
   local fy1 = BOTTOM + 1.5
   -- Power row sits below the frame: substations every 12 tiles, each fed by its own interface.

@@ -23,6 +23,10 @@ to map visual regions to parts, correct the projection and plan functional motio
   for a deck and its attachments. Keep grid ports separate. Check bends and occlusion after
   turning, especially when sight glasses sit under game pipe covers. Use named path anchors
   across groups. Inspect the uncovered and capped states before accepting a colour cue.
+- When the reference shows aged surfaces, use [local wear](../../../../docs/REFERENCE.md#placing-wear-and-vegetation-from-a-reference)
+  at specific joints, grips, wet rims and drain paths. Protect broad clean planes so the forms
+  survive downsampling. Place roots at the actual rim height. Mix low moss, hanging ivy and
+  arching fronds. Check for plants hiding controls or filling the water silhouette.
 - Preserve the baseline when iterating. Document what still falls short even when scores pass.
 
 ### Modeling
