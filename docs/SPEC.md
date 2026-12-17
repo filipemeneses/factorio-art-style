@@ -112,6 +112,7 @@ render: {weathering: {chips: 1.4, rust_tones: 0.2, dust: 0.6}}
 | `dust` | 0.55 | pale, desaturated dust on top faces |
 | `grain` | 0.08 | 2 cm grain: dark specks cooler, light specks warmer |
 | `hue` | 0.12 | warm/cool drift of the whole surface at about 5 cm |
+| `patches` | 0.0 | large rust, cream and blue-grey areas over the paint, about 30 cm across |
 
 Orange rust raises chroma and dust lowers it: if `score.py` says chroma is too high, lower
 `rust_tones` or raise `dust` before changing the palette.

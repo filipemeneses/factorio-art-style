@@ -36,6 +36,7 @@ import sys
 import time
 
 import bpy
+from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Euler, Vector
 
 # --------------------------------------------------------------------------------------------
@@ -446,6 +447,8 @@ WEATHERING = {
     "stains": 0.45,        # oil and soot stains, mostly on top faces
     "dust": 0.55,          # pale, desaturated dust on top faces (varies colour, lowers saturation)
     "grain": 0.08,         # grain ~2 cm (1-2 px): dark specks cooler, light specks warmer
+    "patches": 0.0,        # large rust, cream and blue-grey areas bleeding over the paint, as on the
+                           # oil refinery (features ~30 cm; 0 = off)
 }
 LAMPS = {
     "FA_Lamp_Green":  ("#2bff4a", 8.0),
@@ -628,6 +631,12 @@ def _weathered_material(name, paint, bare, rust, wear_amt, rust_amt, rough, meta
     c1 = mix_rgb(chip_rim, paint_rgb.outputs[0], scaled(rust_lin, 0.75), -150, -100)
     c1 = mix_rgb(wear, c1, hex_lin(bare), -50, -200)
     c2 = mix_rgb(rust_mask, c1, rust_col, 50, -100)
+    if wt["patches"]:
+        for off, col, k in (((7.1, 2.2, 5.5), "#a4501f", 1.0), ((1.4, 8.8, 3.3), "#b7ab8e", 0.8),
+                            ((9.6, 5.1, 0.7), "#5d6470", 0.6)):
+            patch = map_range(noise(3.0, -1000, 2200, detail=6.0, rough_=0.7, offset=off), 0.52, 0.66,
+                              -800, 2200, to_min=0.0, to_max=wt["patches"] * k)
+            c2 = mix_rgb(patch, c2, hex_lin(col), 80, 2200)
     c2 = mix_rgb(streak, c2, rust_col, 100, 500)
     c2 = mix_rgb(ground_dirt, c2, hex_lin("#3b2e22"), 150, -300)
     c2 = mix_rgb(stain, c2, hex_lin("#201e1d"), 200, 1300)
@@ -1026,6 +1035,35 @@ def layer_frames(scene, cfg, layer):
     return [int(fr[0]), int(fr[1])]
 
 
+def moving_border(scene, camera, layer, frames, margin_px=16):
+    """Canvas region (x0, y0, x1, y1 in 0..1) covering everything `layer` shows over `frames`,
+    or None to render the whole canvas. Cycles spends most of an animation frame outside it."""
+    wanted = layer.get("collections") or []
+    held = layer.get("holdout") or []
+    names = {o.name for c in wanted if c not in held for o in bpy.data.collections[c].all_objects}
+    xs, ys = [], []
+    for f in frames:
+        scene.frame_set(f)
+        for inst in bpy.context.evaluated_depsgraph_get().object_instances:
+            obj = inst.object
+            source = (inst.parent if inst.is_instance else obj).original
+            if wanted and source.name not in names:
+                continue
+            if obj.type == "VOLUME" or obj.original.particle_systems:
+                return None                  # their bounds don't cover what they draw
+            if obj.type not in ("MESH", "CURVE", "CURVES", "SURFACE", "FONT", "META", "POINTCLOUD"):
+                continue
+            for corner in obj.bound_box:
+                p = world_to_camera_view(scene, camera, inst.matrix_world @ Vector(corner))
+                xs.append(p.x)
+                ys.append(p.y)
+    if not xs:
+        return None
+    mx, my = margin_px / scene.render.resolution_x, margin_px / scene.render.resolution_y
+    return (max(min(xs) - mx, 0.0), max(min(ys) - my, 0.0),
+            min(max(xs) + mx, 1.0), min(max(ys) + my, 1.0))
+
+
 def render_entity(cfg, out_dir, only=None, scene=None):
     scene = scene or bpy.context.scene
     cfg = merged_config(cfg)
@@ -1048,6 +1086,9 @@ def render_entity(cfg, out_dir, only=None, scene=None):
     lc_state = {lc.collection.name: (lc.exclude, lc.holdout, lc.indirect_only)
                 for lc in iter_layer_collections(bpy.context.view_layer.layer_collection)}
     frame0 = scene.frame_current
+    r = scene.render
+    border0 = (r.use_border, r.use_crop_to_border, r.border_min_x, r.border_min_y,
+               r.border_max_x, r.border_max_y)
     loose = [o.name for o in scene.collection.objects if not o.name.startswith("FA_") and o.type != "EMPTY"]
     if loose:
         log(f"WARNING: objects directly in the Scene Collection are always rendered: {loose}")
@@ -1092,6 +1133,12 @@ def render_entity(cfg, out_dir, only=None, scene=None):
                             pivot.rotation_euler.z = pivot_rot - 2.0 * math.pi * k / n_dir
                         depth = cfg["tiles"][1] if (mode != "4way" or k % 2 == 0) else cfg["tiles"][0]
                         place_camera(rig["camera"], cfg, depth)
+                        # an animation only needs the part of the canvas it moves in
+                        box = (moving_border(scene, rig["camera"], layer, range(fs, fe + 1))
+                               if p == "main" and count > 1 else None)
+                        r.use_border, r.use_crop_to_border = box is not None, False
+                        if box:
+                            r.border_min_x, r.border_min_y, r.border_max_x, r.border_max_y = box
                         for i, f in enumerate(range(fs, fe + 1)):
                             scene.frame_set(f)
                             scene.render.filepath = os.path.join(out_dir, subdir, str(k), f"{i:04d}.png")
@@ -1114,6 +1161,8 @@ def render_entity(cfg, out_dir, only=None, scene=None):
             }
     finally:
         emission.restore()
+        (r.use_border, r.use_crop_to_border, r.border_min_x, r.border_min_y,
+         r.border_max_x, r.border_max_y) = border0
         for lc in iter_layer_collections(bpy.context.view_layer.layer_collection):
             if lc.collection.name in lc_state:
                 lc.exclude, lc.holdout, lc.indirect_only = lc_state[lc.collection.name]

@@ -32,7 +32,7 @@ The animation comparison shows what those scores miss.
 
 | Entity | Kind | In game, beside its vanilla peer | Scorecard |
 |---|---|---|---|
-| [Chemical works](examples/chemical-works/chemical_works.yaml) | 5×5 building: stirred reactor, distillation column, tanks, cooling fan, oil refinery pipe connections | ![](examples/chemical-works/ingame/day.png) | [17 / 17 in band](examples/chemical-works/score/scorecard.md) |
+| [Chemical works](examples/chemical-works/chemical_works.yaml) | 5×5 building: stirred reactor, distillation column, tanks, cooling fan, oil refinery pipe connections | ![](examples/chemical-works/ingame/day.png) | [16 / 17 in band](examples/chemical-works/score/scorecard.md) |
 | [Autocannon turret](examples/autocannon-turret/autocannon_turret.yaml) | 2×2 turret, 64 directions over a still pedestal | ![](examples/autocannon-turret/ingame/day.png) | [17 / 17 in band](examples/autocannon-turret/score/scorecard.md) |
 | [Ore hauler](examples/ore-hauler/ore_hauler.yaml) | 2×3 vehicle, 64 directions | ![](examples/ore-hauler/ingame/day.png) | [16 / 17 in band](examples/ore-hauler/score/scorecard.md) |
 

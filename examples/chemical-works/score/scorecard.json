@@ -34,9 +34,9 @@
     "artillery-turret"
   ],
   "closest": [
+    "centrifuge",
     "steam-engine",
-    "artillery-turret",
-    "flamethrower-turret"
+    "beacon"
   ],
   "source": "Frame 0, direction 0 (assembling-machine)",
   "game_version": "2.1.25",
@@ -51,39 +51,39 @@
     "base"
   ],
   "metrics": {
-    "value_mean": 0.29023826122283936,
-    "value_p95": 0.7607843279838562,
-    "value_p99": 0.8980392217636108,
-    "bright_pct": 2.0428158951192654,
-    "chroma": 10.629085643364467,
-    "warmth": 0.10035804659128189,
-    "detail": 0.11638990044593811,
-    "shape_contrast": 0.20884406566619873,
-    "mid_detail": 0.055108074098825455,
-    "fine_coarse": 0.6386991739273071,
-    "colour_grain": 3.87719464302063,
-    "hard_edges": 6.275476779735041,
-    "strong_pct": 8.443789163287875,
-    "cool_pct": 14.743826022852929,
-    "straight_pct": 17.776505755899002,
-    "outline_straight_pct": 30.255839822024473,
-    "pixels": 115331
+    "value_mean": 0.278353750705719,
+    "value_p95": 0.5921568870544434,
+    "value_p99": 0.7490196228027344,
+    "bright_pct": 0.2229035536463093,
+    "chroma": 10.268670433485966,
+    "warmth": 0.09772972762584686,
+    "detail": 0.09524174779653549,
+    "shape_contrast": 0.15062424540519714,
+    "mid_detail": 0.048521071672439575,
+    "fine_coarse": 0.6338813304901123,
+    "colour_grain": 4.072961807250977,
+    "hard_edges": 3.257486748522382,
+    "strong_pct": 4.1904013618804425,
+    "cool_pct": 6.791069207097493,
+    "straight_pct": 14.958802757692954,
+    "outline_straight_pct": 30.72833599149389,
+    "pixels": 117091
   },
   "rule_measures": {
-    "light": 0.6222630408075122,
-    "light_halves": 0.10965549945831299,
-    "light_shading": 0.08707690238952637,
-    "light_runs": 0.08941204845905304,
+    "light": 0.4682568046781752,
+    "light_halves": 0.06699812412261963,
+    "light_shading": 0.10341644287109375,
+    "light_runs": 0.07919344305992126,
     "size": 1.00625,
     "footprint": 0.328125,
-    "shadow_dx": 0.6028740505249464,
-    "shadow_right": 1.78125,
+    "shadow_dx": 0.7009481888061,
+    "shadow_right": 1.859375,
     "shadow_value": 0.0,
     "shadow_alpha": 1.0
   },
   "rules": {
     "light": {
-      "value": "+0.62",
+      "value": "+0.47",
       "ok": true,
       "target": "west-light index > 0"
     },
@@ -93,7 +93,7 @@
       "target": "visible separate layer"
     },
     "shadow_east": {
-      "value": "+0.60 / +1.78 tiles",
+      "value": "+0.70 / +1.86 tiles",
       "ok": true,
       "target": "centre and right edge both >= +0.10 tiles"
     },
@@ -132,7 +132,7 @@
     "highlights (p99)": [
       0.7786217954885173,
       1.0,
-      true
+      false
     ],
     "% pixels above 0.85": [
       0.0,
@@ -200,15 +200,17 @@
       true
     ]
   },
-  "palette_distance": 1.9775584654585283,
+  "palette_distance": 2.3808129495082437,
   "palette_band": [
     0.0,
     6.93340285930738,
     2.5362485000593127
   ],
   "palette_ok": true,
-  "off": [],
-  "in_band": 17,
+  "off": [
+    "value_p99"
+  ],
+  "in_band": 16,
   "of": 17,
   "rules_failed": [],
   "rules_untested": [],

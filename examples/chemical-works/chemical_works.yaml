@@ -30,8 +30,16 @@ prototype:
   crafting_categories: [chemistry]
   crafting_speed: 1
   fluid_boxes: keep
+# soft, mottled look: no contrast curve and a gentler packer clarity than the defaults, which
+# crushed shadows and hardened 1 px edges beside the oil refinery
 render:
   samples: 96
+  look: None
+  exposure: -0.3
+  world_strength: 0.68
+  edge_highlights: {amount: 0.6}
+  weathering: {chips: 1.7, chip_scale: 7, rust_tones: 1.0, streaks: 0.65, stains: 0.55, patches: 0.75}
+pack: {clarity: 0.1}
 
 parts:
   # fluid connections, as the oil refinery's: two inputs on the south side, three outputs north.
@@ -44,10 +52,13 @@ parts:
   - {id: out-e, type: port, side: north, offset: 2.0}
 
   # back row: a vessel over each output, the day tank and the column between them
-  - {id: recv-w, type: cylinder, at: [-1.95, 1.85], radius: 0.5, height: 1.35, paint: "@frame", bands: 3,
-     rims: true, top: dome, bolts: 10}
+  - {id: recv-w, type: cylinder, at: [-1.95, 1.85], radius: 0.5, height: 1.1, paint: "@frame", bands: 3,
+     rims: true, bolts: 10}
+  - {id: recv-w-head, type: cylinder, on: recv-w.top, radius: 0.46, top_radius: 0.18, height: 0.5, paint: "@metal",
+     bands: 2, z: -0.03}
+  - {id: recv-w-cap, type: cylinder, on: recv-w-head.top, radius: 0.22, height: 0.16, paint: "@frame", bolts: 6}
   - {id: day-tank, type: tank, at: [-1.05, 1.6], radius: 0.45, height: 2.0, bands: 4}
-  - {id: recv-c, type: cylinder, at: [0.0, 1.85], radius: 0.56, height: 1.6, paint: "@light", bands: 3,
+  - {id: recv-c, type: cylinder, at: [0.0, 1.85], radius: 0.56, height: 1.6, paint: "@metal", bands: 3,
      rims: true, band_paint: "@frame", top: dome, bolts: 12}
   - {id: column, type: cylinder, at: [1.0, 1.65], radius: 0.52, height: 3.1, paint: copper, bands: 6,
      rims: true, band_paint: "@metal", top: dome}
@@ -56,22 +67,32 @@ parts:
      rims: true, bolts: 8}
   - {id: recv-e, type: cylinder, at: [1.95, 1.85], radius: 0.5, height: 1.3, paint: "@paint", bands: 2,
      rims: true, top: dome, bolts: 10}
-  - {id: stack, type: chimney, at: [-1.5, 0.95], height: 3.4, radius: 0.24, glow: true}
+  - {id: stack, type: chimney, at: [-1.5, 0.95], height: 4.1, radius: 0.22, glow: true}
 
   # middle: the stirred reactor, the pump house with its cooling fan, the west tank
-  - {id: reactor, type: cylinder, at: [-0.3, 0.15], radius: 1.15, height: 1.7, paint: "@light", bands: 3,
-     rims: true, band_paint: mask, top: dome, bolts: 18}
-  - {id: reactor-neck, type: cylinder, on: reactor.top, radius: 0.55, height: 0.3, paint: "@frame", bolts: 10,
-     rims: true, z: -0.08}
-  - {id: stirrer, type: fan, on: reactor-neck.top, radius: 0.52, blades: 4, turns: 0.5, blade_paint: brass}
+  # the reactor tower: drum, coned shoulder, upper drum, flanged crown, stirrer on top
+  - {id: reactor, type: cylinder, at: [-0.3, 0.15], radius: 1.05, height: 1.5, paint: "@light", bands: 3,
+     rims: true, band_paint: mask, bolts: 18}
+  - {id: shoulder, type: cylinder, on: reactor.top, radius: 1.0, top_radius: 0.6, height: 0.45, paint: "@frame",
+     bolts: 14, z: -0.05}
+  - {id: upper, type: cylinder, on: shoulder.top, radius: 0.54, height: 1.55, paint: copper, bands: 5,
+     rims: true, band_paint: "@metal", z: -0.05}
+  - {id: crown, type: cylinder, on: upper.top, radius: 0.68, height: 0.22, paint: "@metal", rims: true, bolts: 16}
+  - {id: head, type: cylinder, on: crown.top, radius: 0.52, top_radius: 0.34, height: 0.45, paint: "@light",
+     bolts: 10}
+  - {id: stirrer, type: fan, on: head.top, radius: 0.38, blades: 4, turns: 0.5, blade_paint: brass}
   - {id: pump-house, type: cylinder, at: [1.6, 0.35], radius: 0.78, height: 1.25, paint: "@paint", rims: true,
      bands: 2, bolts: 14}
   - {id: cooling-fan, type: fan, on: pump-house.top, radius: 0.64, blades: 6, turns: 0.5, blade_paint: brass}
   - {id: west-tank, type: tank, at: [-1.9, 0.0], axis: y, radius: 0.5, height: 2.1, bands: 4, paint: "@frame"}
 
   # front row: a vessel over each input, drums in the corners, the drive behind them
-  - {id: feed-tank-w, type: cylinder, at: [-1.0, -1.85], radius: 0.55, height: 1.45, paint: "@frame", bands: 3,
-     rims: true, top: dome, bolts: 12}
+  - {id: feed-tank-w, type: cylinder, at: [-1.0, -1.85], radius: 0.55, height: 1.1, paint: "@frame", bands: 3,
+     rims: true, bolts: 12}
+  - {id: feed-w-head, type: cylinder, on: feed-tank-w.top, radius: 0.5, top_radius: 0.3, height: 0.3, paint: "@metal",
+     bolts: 10, z: -0.03}
+  - {id: feed-w-neck, type: cylinder, on: feed-w-head.top, radius: 0.24, height: 0.3, paint: copper, rims: true,
+     bolts: 6}
   - {id: feed-tank-e, type: cylinder, at: [1.0, -1.85], radius: 0.55, height: 1.55, paint: "@paint", bands: 2,
      rims: true, band_paint: "@metal", top: dome, bolts: 12}
   - {id: drum-sw, type: cylinder, at: [-1.97, -1.7], radius: 0.46, height: 0.9, paint: "@paint", bands: 3,
@@ -96,8 +117,23 @@ parts:
      [-0.55, -0.35, 1.3]]}
   - {id: feed-e, type: pipe, radius: 0.22, path: [[0.8, -1.55, 0.9], [0.6, -1.25, 1.15], [0.45, -0.75, 1.35],
      [0.25, -0.35, 1.35]]}
-  - {id: vapour, type: pipe, radius: 0.24, path: [[1.0, 1.45, 2.6], [0.8, 1.05, 2.75], [0.2, 0.7, 2.55],
-     [-0.1, 0.45, 1.9]]}
+  - {id: vapour, type: pipe, radius: 0.23, path: [[1.0, 1.45, 2.8], [0.95, 1.2, 3.85], [0.3, 0.55, 4.0],
+     [-0.1, 0.3, 3.45]]}
+  - {id: ring-low, type: pipe, radius: 0.1, paint: "@metal", flanges: false, path: [[-0.69, 0.31, 2.35], [-1.01, 0.44, 2.35], [-1.12, 0.15, 2.35], [-1.01, -0.14, 2.35], [-0.71, -0.35, 2.35], [-0.3, -0.43, 2.35], [0.11, -0.35, 2.35], [0.41, -0.14, 2.35], [0.52, 0.15, 2.35], [0.41, 0.44, 2.35], [0.09, 0.31, 2.35]]}
+  - {id: riser-a, type: pipe, radius: 0.09, paint: "@metal", path: [[-0.95, -0.2, 1.4], [-1.15, -0.35, 1.9],
+     [-1.1, -0.3, 2.9], [-0.7, -0.05, 3.15]]}
+  - {id: riser-b, type: pipe, radius: 0.09, paint: "@metal", path: [[-0.75, -0.35, 1.5], [-0.93, -0.55, 1.95],
+     [-0.88, -0.48, 2.7], [-0.55, -0.2, 2.9]]}
+  - {id: riser-c, type: pipe, radius: 0.11, paint: copper, path: [[0.35, -0.1, 1.5], [0.6, -0.3, 2.0],
+     [0.55, -0.2, 2.75], [0.1, 0.0, 2.95]]}
+  - {id: wrap0a, type: pipe, radius: 0.085, paint: copper, flanges: false, path: [[-1.17, -0.02, 1.12], [-1.4, -0.06, 1.32], [-1.32, -0.21, 1.32], [-1.19, -0.35, 1.32], [-1.03, -0.47, 1.32], [-0.84, -0.56, 1.32], [-0.63, -0.63, 1.32], [-0.4, -0.66, 1.32], [-0.38, -0.49, 1.12]]}
+  - {id: wrap0b, type: pipe, radius: 0.085, paint: "@frame", flanges: false, path: [[-1.14, -0.08, 0.8800000000000001], [-1.4, -0.15, 1.08], [-1.31, -0.28, 1.08], [-1.2, -0.39, 1.08], [-1.06, -0.49, 1.08], [-0.9, -0.57, 1.08], [-0.72, -0.63, 1.08], [-0.53, -0.67, 1.08], [-0.47, -0.48, 0.8800000000000001]]}
+  - {id: wrap1a, type: pipe, radius: 0.085, paint: "@metal", flanges: false, path: [[-0.07, -0.47, 1.12], [-0.0, -0.63, 1.32], [0.21, -0.57, 1.32], [0.41, -0.48, 1.32], [0.57, -0.37, 1.32], [0.7, -0.23, 1.32], [0.79, -0.08, 1.32], [0.84, 0.08, 1.32], [0.6, 0.09, 1.12]]}
+  - {id: wrap1b, type: pipe, radius: 0.085, paint: "@frame", flanges: false, path: [[0.02, -0.45, 0.8800000000000001], [0.12, -0.63, 1.08], [0.3, -0.57, 1.08], [0.46, -0.49, 1.08], [0.6, -0.39, 1.08], [0.72, -0.27, 1.08], [0.8, -0.15, 1.08], [0.86, -0.01, 1.08], [0.58, 0.03, 0.8800000000000001]]}
+  - {id: wrap2a, type: pipe, radius: 0.085, paint: copper, flanges: false, path: [[0.57, 0.32, 1.12], [0.8, 0.36, 1.32], [0.72, 0.51, 1.32], [0.59, 0.65, 1.32], [0.43, 0.77, 1.32], [0.24, 0.86, 1.32], [0.03, 0.93, 1.32], [-0.2, 0.96, 1.32], [-0.22, 0.79, 1.12]]}
+  - {id: wrap2b, type: pipe, radius: 0.085, paint: "@frame", flanges: false, path: [[0.54, 0.38, 0.8800000000000001], [0.8, 0.45, 1.08], [0.71, 0.58, 1.08], [0.6, 0.69, 1.08], [0.46, 0.79, 1.08], [0.3, 0.87, 1.08], [0.12, 0.93, 1.08], [-0.07, 0.97, 1.08], [-0.13, 0.78, 0.8800000000000001]]}
+  - {id: wrap3a, type: pipe, radius: 0.085, paint: "@metal", flanges: false, path: [[-0.53, 0.77, 1.12], [-0.6, 0.93, 1.32], [-0.81, 0.87, 1.32], [-1.01, 0.78, 1.32], [-1.17, 0.67, 1.32], [-1.3, 0.53, 1.32], [-1.39, 0.38, 1.32], [-1.44, 0.22, 1.32], [-1.2, 0.21, 1.12]]}
+  - {id: wrap3b, type: pipe, radius: 0.085, paint: "@frame", flanges: false, path: [[-0.62, 0.75, 0.8800000000000001], [-0.72, 0.93, 1.08], [-0.9, 0.87, 1.08], [-1.06, 0.79, 1.08], [-1.2, 0.69, 1.08], [-1.32, 0.57, 1.08], [-1.4, 0.45, 1.08], [-1.46, 0.31, 1.08], [-1.18, 0.27, 0.8800000000000001]]}
   - {id: overhead, type: pipe, radius: 0.2, path: [[-0.4, 1.7, 1.15], [-0.55, 1.45, 1.35], [-0.85, 1.45, 1.6],
      [-1.0, 1.55, 1.6]]}
   - {id: belt-west, type: pipe, radius: 0.14, paint: "@frame", path: [[-1.9, 1.6, 0.95], [-1.85, 1.0, 1.75],

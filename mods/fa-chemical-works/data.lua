@@ -33,7 +33,7 @@ for way, set in pairs(sets) do
   end
 end
 e.graphics_set = { animation = animation, working_visualisations = { glow } }
-e.drawing_box_vertical_extension = 2.1
+e.drawing_box_vertical_extension = 2.2
 
 local item = table.deepcopy(data.raw["item-with-entity-data"]["oil-refinery"] or data.raw["item"]["oil-refinery"]
                              or data.raw["item"]["assembling-machine-2"])

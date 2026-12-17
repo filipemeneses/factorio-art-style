@@ -778,7 +778,7 @@ unedited views have no ground-truth pass label for road and rail vehicles.
 ### Benchmark history
 
 The calibrated audit on Factorio 2.1.25 gives the [chemical works](../examples/chemical-works/score/scorecard.md)
-17/17, the [turret](../examples/autocannon-turret/score/scorecard.md)
+16/17 (highlights low), the [turret](../examples/autocannon-turret/score/scorecard.md)
 17/17 and the [hauler](../examples/ore-hauler/score/scorecard.md) 16/17 (bright pixel share high).
 All pass seven rules. These are the same packed assets measured with a larger reference group.
 
