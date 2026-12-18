@@ -341,8 +341,8 @@ python tools/check_motion.py examples/reedworks-v3/reedworks.yaml examples/reedw
 
 Red shows changes larger than eight RGB levels over the cycle. Cyan rectangles mark the
 sampled areas. Check the idle copy for water or ivy crossing a production-only sample.
-Set `info.auto_feed = false` in a setup callback to keep the harness from resetting a
-custom recipe or refilling a starved machine after placement. Use
+A recipe that a setup callback sets stays: `--recipe` only fills a machine that has none. Set
+`info.auto_feed = false` to keep the harness from refilling a starved machine. Use
 `motion_statuses: [working, fluid_ingredient_shortage]` in the spec to require both controls.
 See the [art review](../examples/reedworks-v3/README.md) for the visual comparison.
 

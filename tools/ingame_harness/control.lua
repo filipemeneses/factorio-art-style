@@ -66,7 +66,10 @@ local FALLBACK_RECIPE = { ["oil-refinery"] = "basic-oil-processing" }
 
 local function feed(e)
   -- Recipe, ingredients, fuel. Everything is pcall'd: entity types differ in what they accept.
-  if e.type == "assembling-machine" and cfg.recipe ~= "" then
+  -- --recipe only fills an empty machine. This runs again every 15 ticks, and setting a recipe
+  -- the machine cannot craft clears the one a --setup file chose.
+  local has, current = pcall(function() return e.get_recipe() end)
+  if e.type == "assembling-machine" and cfg.recipe ~= "" and not (has and current) then
     pcall(function() e.set_recipe(cfg.recipe) end)
   end
   if e.type == "assembling-machine" and FALLBACK_RECIPE[e.name] and not e.get_recipe() then
