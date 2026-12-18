@@ -8,6 +8,7 @@
     python tools/kit.py pack   SPEC.yaml --mod mods/my-mod
     python tools/kit.py all    SPEC.yaml --mod mods/my-mod  # build, render, pack, write the mod
     python tools/kit.py render SPEC.yaml --configs remnants   # only the corpse (spec `remnants:`)
+    python tools/kit.py verify SPEC.yaml --mod mods/my-mod  # lint, score, in game: one verify.md
 
 Everything generated goes into SPEC_DIR/build/ (ignored by git) except the packed sheets, which
 go into the mod, and the preview GIF, which goes into SPEC_DIR/preview/.
@@ -458,28 +459,53 @@ def cmd_mod(a, spec, P):
     write_mod(mod, mod_name, spec, rep, force=a.force_mod)
 
 
+def cmd_verify(a, spec):
+    """Lint, score and the in-game check of a built mod, summed up in SPEC_DIR/verify/verify.md."""
+    if not a.mod or not (Path(a.mod) / "info.json").exists():
+        sys.exit("verify: pass --mod with the mod `kit.py all SPEC --mod MOD` wrote")
+    from kit_mod import four_way                        # noqa: E402
+    from kit_verify import verify                       # noqa: E402
+    P = Paths(a.spec, spec)
+    setup = a.setup
+    if setup is None and (Path(a.spec).resolve().parent / "setup.lua").exists():
+        setup = Path(a.spec).resolve().parent / "setup.lua"
+        print(f"setup: {setup.name} next to the spec")
+    path, n = verify(a.spec, spec, a.mod, report=P.report if P.report.exists() else None, peer=a.peer,
+                     setup=setup, recipe=a.recipe, all_directions=not is_handmade(spec) and four_way(spec),
+                     game=not a.no_game)
+    head = path.read_text(encoding="utf-8").split("\n## ")[0].strip()
+    print(f"\n{head}\n\nverify: {path}")
+    sys.exit(1 if n else 0)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("command", choices=["build", "look", "render", "pack", "mod", "all"])
+    ap.add_argument("command", choices=["build", "look", "render", "pack", "mod", "all", "verify"])
     ap.add_argument("spec", help="SPEC.yaml, or the NAME.json the Blender add-on writes for a hand-made model")
     ap.add_argument("--blockout", action="store_true", help="grey clay materials, no bevels (stage 1)")
     ap.add_argument("--quick", action="store_true", help="draft render quality")
     ap.add_argument("--only", help="comma-separated layers to render")
     ap.add_argument("--configs", type=lambda v: [x for x in v.split(",") if x],
                     help="comma-separated configs to look at, render or pack: main, pedestal, remnants")
-    ap.add_argument("--mod", help="mod folder for pack / mod / all")
+    ap.add_argument("--mod", help="mod folder for pack / mod / all / verify")
     ap.add_argument("--reference", action="append", help="vanilla sprite to compare in the packer's preview")
     ap.add_argument("--force", action="store_true", help="carry on past validation errors")
-    ap.add_argument("--force-mod", action="store_true", help="overwrite an existing data.lua")
+    ap.add_argument("--force-mod", action="store_true", help="replace data.lua even when it has edits of its own")
     ap.add_argument("--no-build", action="store_true", help="render/pack without rebuilding the model")
     ap.add_argument("--verbose", action="store_true", help="list every moving loop in the build report")
     ap.add_argument("--facings", type=lambda v: [x for x in v.split(",") if x],
                     help="four-facing buildings: comma-separated facings to build or look at "
                          "(north, east, south, west; default all)")
+    ap.add_argument("--peer", help="verify: vanilla entity to stand beside (default: the one the mod copies)")
+    ap.add_argument("--setup", help="verify: Lua for ingame_shot --setup (default: setup.lua next to the spec)")
+    ap.add_argument("--recipe", help="verify: recipe for the in-game check (ingame_shot --recipe)")
+    ap.add_argument("--no-game", action="store_true", help="verify: lint and score only")
     ap.add_argument("--blender")
     a = ap.parse_args(argv)
     spec = load_spec(a.spec)
     sys.path.insert(0, str(ROOT / "tools"))
+    if a.command == "verify":
+        return cmd_verify(a, spec)
     from kit_mod import four_way                          # noqa: E402
     from rotations import DIRECTIONS, rotate_spec         # noqa: E402
     if not is_handmade(spec) and four_way(spec):

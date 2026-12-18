@@ -61,9 +61,13 @@ Use the YAML path for `SPEC`, the mod folder for `MOD` and the example folder fo
    For optional paint-over, run `python tools/paintover.py EXAMPLE/build/renders` and repack
    the `-painted` folder per [WORKFLOW](../../../../docs/WORKFLOW.md). For image-to-3D imports
    generate individual parts only and use `type: mesh`.
-4. Run `python tools/ingame_shot.py MOD --compare PEER --out EXAMPLE/ingame`. Inspect `day.png`
-   and the report for placement, brightness, detail and shadow beside the peer. Buildings must
-   be `working`. Check motion and night lighting where applicable.
-5. Follow [Audit](audit.md) for the packed kit entity. After fixes, rebuild and repeat the
-   affected checks with the same peers. Finish when the sprite reads well beside them and
+4. Run `python tools/kit.py verify SPEC --mod MOD`. It runs lint, the score and the in-game
+   check beside the peer (the prototype the mod copies; `--peer` changes it, and `setup.lua`
+   next to the spec is used), then prints what to fix and the pictures to open:
+   `ingame/pair-north.png` (beside the peer at 1:1, day over night), `ingame/facings.png` and
+   `score/where.png`. Details are in `verify/verify.md`. Buildings must be `working`. Check
+   motion and night lighting where applicable. A locked or sleeping screen skips the game check
+   and says so; lint and score still run.
+5. Follow [Audit](audit.md) for what the numbers mean. After fixes, rebuild and rerun verify
+   with the same peer. Finish when the sprite reads well beside them and
    remaining flags are explained. Deliver the spec, mod, `preview/`, `ingame/` and `score/`.

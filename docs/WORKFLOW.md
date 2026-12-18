@@ -18,7 +18,7 @@ sits. `tools/kit.py` builds the model from a parametric part library that alread
 rule in this document, then runs sections 3–6 for you:
 
 ```
- spec.yaml ──► kit.py build ──► kit.py look ──► kit.py all ──► ingame_shot.py ──► score.py
+ spec.yaml ──► kit.py build ──► kit.py look ──► kit.py all ──► kit.py verify (lint, score, ingame_shot)
                model + checks    quick PNG       render, pack,   beside vanilla     scorecard
                                                  write mod                          (+ critique)
 ```
@@ -406,6 +406,8 @@ A game window opens for about 45 s and closes by itself. You get:
 | `anim.gif` | The animation as the engine plays it. |
 | `report.md` | Brightness, chroma, fine detail, shadow darkness and shadow reach of each entity, next to the vanilla building's. |
 | `layout.json` | Where everything was placed, and each entity's status (`working`, `no_power`, `no_recipe`, …). |
+| `pair-FACING.png` | Each facing of your entity beside the first vanilla building, day over night, at 1:1 and under 1500 px wide, so it reads at full detail. With several facings, `facings.png` holds them all by day. |
+| `measures.json` | The report's numbers, for other tools (`kit.py verify` reads it). |
 | `measured.png` | Only with `--masks`: what the report counted as building (bright) and as shadow (magenta). |
 
 **Reading the report.** Building and shadow pixels are found by comparing with a bare-ground shot
@@ -425,6 +427,21 @@ taken after the entities are removed, so the ground texture doesn't skew the num
 * **Steam relaunch:** started outside Steam, Factorio relaunches itself through Steam. The script
   follows the new process, and it only ever closes game processes that use the throwaway profile.
 * **Load errors:** if your mod fails to load, it prints Factorio's error and closes the game.
+* **Screen check first:** on Windows it stops before launching when the session is disconnected,
+  the screen is locked or has no display, or Factorio is already running, and says which
+  (`--no-preflight` launches anyway).
+
+**All checks in one command.** For a kit entity, `kit.py verify` runs `lint.py`, `score.py` and
+this check beside the prototype the mod copies, with each tool's output in a log. It writes
+`verify/verify.md` next to the spec: what to fix, the in-game numbers beside the peer's, the
+metrics outside their band with the matching kit change, lint issues and the build warnings.
+
+```powershell
+.venv\Scripts\python tools/kit.py verify examples/chemical-works/chemical_works.yaml --mod mods/fa-chemical-works
+```
+
+`--peer` picks another vanilla building, `--setup` and `--recipe` pass through (a `setup.lua`
+next to the spec is used by default), and `--no-game` runs only lint and score.
 
 | Option | Default | Meaning |
 |---|---|---|

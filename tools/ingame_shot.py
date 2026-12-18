@@ -10,8 +10,9 @@ What it does:
   2. Loads a scenario (tools/ingame_harness) that places your entity in a row beside vanilla
      comparison buildings on flat ground, bottoms aligned, then powers and feeds everything so
      working animations and glows show.
-  3. Saves day.png, night.png, anim.gif (and layout.json), then closes the game. With
-     --destroyed every building dies first (the game's own death: explosion and corpse), so the
+  3. Saves day.png, night.png, anim.gif (and layout.json), then closes the game. Each facing of
+     your entity also gets pair-FACING.png: beside the comparison building, day over night, at
+     1:1. With --destroyed every building dies first (the game's own death: explosion and corpse), so the
      shots compare the remnants each one leaves.
   4. Writes report.md: brightness, chroma, fine detail, shadow darkness and shadow reach of
      each entity, measured on the in-game day shot against a bare-ground shot, next to the
@@ -427,6 +428,132 @@ def write_report(path, rows, layout, mod_name):
     return text
 
 
+# ---------------------------------------------------------------- preflight
+
+def preflight():
+    """Reasons the game cannot take screenshots now, found before launching it. Windows only: a
+    disconnected session (another account holds the screen), a locked screen, no display, or a
+    Factorio already running (Steam may refuse a second copy). Empty when nothing is wrong."""
+    if os.name != "nt":
+        return []
+    import ctypes
+    problems = []
+    try:
+        out = subprocess.run(["query", "user"], capture_output=True, text=True, timeout=15).stdout
+        me = next((ln for ln in out.splitlines() if ln.startswith(">")), "")
+        if re.search(r"\bDisc\b", me):
+            problems.append("this Windows session is disconnected (another account holds the screen): "
+                            "switch back to it first")
+    except (OSError, subprocess.SubprocessError):
+        pass                                        # no query.exe (Home editions): skip this check
+    try:
+        user32 = ctypes.windll.user32
+        if user32.GetSystemMetrics(80) == 0:        # SM_CMONITORS
+            problems.append("no display is attached (the screen may be asleep): wake it first")
+        desk = user32.OpenInputDesktop(0, False, 0x0100)    # DESKTOP_SWITCHDESKTOP
+        if desk:
+            user32.CloseDesktop(desk)
+        else:
+            problems.append("the screen is locked: unlock it first")
+    except (AttributeError, OSError):
+        pass
+    try:
+        out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq factorio.exe", "/FO", "CSV", "/NH"],
+                             capture_output=True, text=True, timeout=15).stdout
+        if "factorio.exe" in out.lower():
+            problems.append("Factorio is already running (Steam may refuse a second copy): close it, or "
+                            "wait for the other check to finish")
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return problems
+
+
+# ---------------------------------------------------------------- pair sheets
+
+PAIR_MAX = 1500     # px: wider images are shrunk before a model sees them, losing the 1:1 detail
+
+
+def pair_sheets(out, layout, rows, max_width=PAIR_MAX):
+    """pair-FACING.png for each facing of your entity: the first comparison building beside it, day
+    above night, at the screenshot's scale (1:1 with HR sprites at zoom 2), labelled; and with
+    several facings, facings.png: all of them by day, two by two. Returns the paths. A sheet larger
+    than max_width is scaled down (a pair says so)."""
+    from PIL import ImageDraw
+    shots = []
+    for k in ("day", "night"):
+        if (out / f"{k}.png").exists():
+            with Image.open(out / f"{k}.png") as im:
+                shots.append(im.convert("RGB"))
+    peer = next((r for r in rows if r["role"] == "compare" and r.get("placed")), None)
+    subjects = [r for r in rows if r["role"] == "subject" and r.get("placed")]
+    if not shots or not subjects:
+        return []
+    W, H = shots[0].size
+    ppt, (cx, _) = layout["ppt"], layout["center"]
+    east = max(1.0, min(layout.get("gap", 4) - 0.5, 3.0))        # tiles of shadow kept east of the box
+
+    def crop(r, im):
+        x0, _, x1, _ = r["box"]
+        a = int(np.clip(round((x0 - 0.5 - cx) * ppt + W / 2), 0, W))
+        z = int(np.clip(round((x1 + east - cx) * ppt + W / 2), 0, W))
+        return im.crop((a, 0, z, H))
+
+    several = len({r["name"] for r in subjects}) > 1
+    paths = []
+    for r in subjects:
+        cols = ([peer] if peer else []) + [r]
+        tiles = [[crop(c, im) for c in cols] for im in shots]
+        gap, band = 8, 20
+        width = sum(t.width for t in tiles[0]) + gap * (len(cols) - 1)
+        sheet = Image.new("RGB", (width, (H + band) * len(shots)), (40, 36, 30))
+        draw = ImageDraw.Draw(sheet)
+        for i, (row, when) in enumerate(zip(tiles, ("day", "night"))):
+            x = 0
+            for c, t in zip(cols, row):
+                sheet.paste(t, (x, i * (H + band) + band))
+                draw.text((x + 6, i * (H + band) + 4), f"{c['name']} ({c['direction']}, {c['role']}), {when}",
+                          fill=(230, 220, 200))
+                x += t.width + gap
+        if sheet.width > max_width:
+            k = max_width / sheet.width
+            sheet = sheet.resize((max_width, round(sheet.height * k)), Image.LANCZOS)
+            ImageDraw.Draw(sheet).text((6, sheet.height - 14), f"scaled to {k:.2f}x", fill=(230, 220, 200))
+        name = f"pair-{r['name']}-{r['direction']}.png" if several else f"pair-{r['direction']}.png"
+        sheet.save(out / name)
+        paths.append(out / name)
+    for ent in {r["name"] for r in subjects}:      # every facing of one entity, by day, two by two
+        ways = [r for r in subjects if r["name"] == ent]
+        if len(ways) < 2:
+            continue
+        crops = [crop(r, shots[0]) for r in ways]
+        cw, band = max(c.width for c in crops), 20
+        rows_n = (len(crops) + 1) // 2
+        sheet = Image.new("RGB", (cw * 2 + 8, (H + band) * rows_n), (40, 36, 30))
+        draw = ImageDraw.Draw(sheet)
+        for i, (r, c) in enumerate(zip(ways, crops)):
+            x, y = (i % 2) * (cw + 8), (i // 2) * (H + band)
+            sheet.paste(c, (x, y + band))
+            draw.text((x + 6, y + 4), f"{r['name']} ({r['direction']}), day", fill=(230, 220, 200))
+        if max(sheet.size) > max_width:
+            k = max_width / max(sheet.size)
+            sheet = sheet.resize((round(sheet.width * k), round(sheet.height * k)), Image.LANCZOS)
+        name = f"facings-{ent}.png" if several else "facings.png"
+        sheet.save(out / name)
+        paths.append(out / name)
+    return paths
+
+
+def _plain(v):
+    """JSON-safe copy: NaN becomes null."""
+    if isinstance(v, float):
+        return None if v != v else v
+    if isinstance(v, dict):
+        return {k: _plain(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [_plain(x) for x in v]
+    return v
+
+
 # ---------------------------------------------------------------- main
 
 def main():
@@ -465,7 +592,14 @@ def main():
                     help="also save measured.png: what the report counted as building (bright) and shadow (magenta)")
     ap.add_argument("--keep-profile", action="store_true",
                     help="keep the throwaway profile (it may hold a copy of your Steam Cloud blueprint storage)")
+    ap.add_argument("--no-preflight", action="store_true",
+                    help="launch even if the screen looks locked, asleep or taken by another session")
     args = ap.parse_args()
+    problems = [] if args.no_preflight else preflight()
+    if problems:
+        print("Cannot take screenshots now:\n" + "".join(f"  - {p}\n" for p in problems)
+              + "(--no-preflight launches anyway)")
+        return 2
     if args.destroyed:          # explosions, fire and smoke clear before the first shot
         args.warmup = max(args.warmup, 600)
 
@@ -511,7 +645,13 @@ def main():
         print()
         print(write_report(out / "report.md", rows, layout, mod_info["name"]))
         print(f"Animation: {len(frames)} frames, {moving:.1%} of pixels change over the loop.")
-        print(f"Saved day.png, night.png, anim.gif, layout.json, report.md to {out}")
+        (out / "measures.json").write_text(json.dumps(_plain({
+            "mod": mod_info["name"], "game_version": layout.get("game_version"), "rows": rows,
+            "frames": len(frames), "moving": moving, "errors": layout.get("errors")}), indent=1), encoding="utf-8")
+        pairs = pair_sheets(out, layout, rows)
+        print(f"Saved day.png, night.png, anim.gif, layout.json, report.md, measures.json to {out}")
+        if pairs:
+            print("Side by side at 1:1: " + ", ".join(p.name for p in pairs))
         errs = layout.get("errors")
         return 1 if (isinstance(errs, list) and errs) or not any(r.get("placed") for r in rows if r["role"] == "subject") else 0
     finally:
