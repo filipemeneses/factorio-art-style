@@ -179,10 +179,35 @@ def cmd_build(a, spec, P):
     if code == 2 or not P.report.exists():
         sys.exit(f"build failed (exit {code})")
     rep = json.loads(P.report.read_text(encoding="utf-8"))
+    from style_checks import check as style_check     # noqa: E402 (tools/ is on sys.path)
+    style = [{"level": lv, "part": p, "message": m} for lv, p, m in style_check(spec, rep, game_prototype)]
+    if style:                                          # rejected looks, caught before any render
+        rep["issues"] += style
+        P.report.write_text(json.dumps(rep, indent=2), encoding="utf-8")
     print_report(rep, verbose=getattr(a, "verbose", False), seen=getattr(a, "seen_issues", None))
     if code == 3 and not a.force:
         sys.exit("validation errors: fix the spec (or pass --force to carry on anyway)")
     return rep
+
+
+_GAME = {}
+
+
+def game_prototype(copy):
+    """The prototype that `copy` ('type/name') names, from the game's own data (tools/gamedata.py,
+    cached), or None when the game is missing or its data stage fails. Space Age is tried second."""
+    ptype, _, pname = copy.partition("/")
+    for enable in (None, ("space-age",)):
+        try:
+            if enable not in _GAME:
+                import gamedata                     # noqa: E402
+                _GAME[enable] = gamedata.dump(enable=enable)
+        except (Exception, SystemExit):
+            return None
+        hit = (_GAME[enable].get(ptype) or {}).get(pname)
+        if hit:
+            return hit
+    return None
 
 
 def print_report(rep, verbose=False, seen=None):

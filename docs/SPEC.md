@@ -388,6 +388,14 @@ the compiler checks the result:
   float (touching neither the ground nor another part), loops that don't close or strobe;
 * **warnings**: parts on a north wall (hidden from the camera), spinning parts seen edge-on, no
   lamp, no mask;
+* **style warnings** for buildings ([style_checks.py](../tools/style_checks.py)): looks rejected in
+  review, with limits measured on the accepted buildings. `fluid_boxes: keep` without
+  `directions: 4` or `layout: tiles`; ports that don't match the pipe connections of
+  `prototype.copy` (read from the game's data when it is installed; the message gives the port
+  line to add); a port with nothing standing over its inner end; more than 30% of the footprint
+  with nothing at least 0.45 m tall over it (accepted buildings: 16-24%); more than three large
+  square-cornered boxes (`box` defaults to square corners). They are heuristics: leave one
+  standing when the design calls for it;
 * the motion table, object count per tile, height, canvas, smoke points and part boxes (use the
   boxes to place things precisely).
 

@@ -715,6 +715,7 @@ Moved to [BENCHMARKS.md](BENCHMARKS.md).
 | In-game shadow darkness lighter than vanilla's 0.50 | The shadow sprite has partial alpha. Keep it solid black and let `draw_as_shadow` set the opacity. |
 | `kit.py`: every part ends up on the ground | Use `kit.py` to load YAML specs: plain YAML 1.1 reads the key `on:` as `true`. The kit's loader treats only `true`/`false` as booleans. |
 | `kit.py`: "floats" or "sticks out of the footprint" | Read the part boxes in `build/NAME.report.json` and adjust `at`, `z` or the size. A part must touch the ground or another part. |
+| `kit.py`: a style warning (ports, bare footprint, square boxes) | It is a look already rejected in review, caught before a render. [Validation](SPEC.md#validation-build-report) lists them. Fix it, or leave it standing when the design calls for it. |
 | `kit.py`: a gear or fan "will strobe" | It moves half its tooth or blade spacing per frame or more. Lower `turns` or raise `loop`. |
 | Mod fails to load: "Incompatible Factorio version" | `kit.py mod` reads the version from your game; pass `factorio_version:` in the spec to override. |
 | `lint.py`: "the data stage did not finish" | The mod fails to load; the message ends with the game's log. Load its dependencies with `--extra-mod PATH` or `--enable space-age`. |

@@ -53,7 +53,8 @@ Use the YAML path for `SPEC`, the mod folder for `MOD` and the example folder fo
 
 1. Run `python tools/kit.py look SPEC --blockout`. Open the PNG it prints last: with
    `directions: 4` that is one sheet of all four facings. Fix all validation errors
-   (footprint, floating parts, loop closure, strobing) and relevant warnings. Check the
+   (footprint, floating parts, loop closure, strobing) and relevant warnings, style warnings
+   included (ports, bare footprint, square boxes: looks already rejected). Check the
    silhouette and occlusion in every facing. `--facings east,west` narrows a rerun.
 2. Run `python tools/kit.py look SPEC`. Inspect the palette and light/dark balance.
 3. Run `python tools/kit.py all SPEC --mod MOD` in the background and verify completion.
