@@ -6,7 +6,7 @@ Use the rows that match visible issues in the [audit](audit.md). Test related ch
 |---|---|
 | mean brightness / p95 low | Lighten large surfaces with `roof_paint: "@light"` or `bare_steel`, `deck: concrete`, cream tanks or `metal: bare_steel` on turrets and vehicles. |
 | mean brightness high | Darken `roof_paint` or break up a dominant roof with `greebles`. |
-| highlights (p99) / bright pixels low | Face `bare_steel` up on barrels, roofs and bumpers. Round out a `cylinder` with `bands`, `rims` and `top: dome`. Thin bevels add only lines. Then tune `pack.highlights` (defaults 0.4 for buildings, 0.9 for turrets and vehicles). |
+| highlights (p99) / bright pixels low | Face `bare_steel` up on barrels, roofs and bumpers. Round out a `cylinder` with `bands`, `rims` and `top: dome`. Thin bevels add only lines. Then tune `pack.highlights` (defaults 0.78 for buildings, 0.9 for turrets and vehicles). |
 | warmth low (too blue or grey) | Try `frame: iron`, cream, rust, copper or brass fittings. Reduce blue areas. |
 | chroma low (too grey) | Use mostly warm surfaces (`frame: iron`, cream, rust), some olive `green` or `blue` paint and bright brass, copper or red accents. Weathering alone cannot supply this mix. See [STYLE_GUIDE §5](../../../../docs/STYLE_GUIDE.md). |
 | chroma high | Use a plain body (`paint: steel` under brass trim), less rusty iron and small colourful accents. |

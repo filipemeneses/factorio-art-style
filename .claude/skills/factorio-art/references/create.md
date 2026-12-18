@@ -35,7 +35,9 @@ For an existing entity, start at the affected step and repeat downstream checks 
 - Spins close when `turns × symmetry` is whole. Move less than half a symmetry period per frame,
   ideally under a quarter. For strobing gears lower `turns` or raise `loop`.
 - Keep the 45° orthographic camera, 64 px/tile scale and west sun fixed across frames.
-  Adjust the model or palette to change the look.
+  Adjust the model or palette to change the look. Buildings already start from exposure and
+  packer settings measured against vanilla ([SPEC](../../../../docs/SPEC.md#kinds-and-what-gets-rendered));
+  override `render:` or `pack:` only for a gap the peer comparison shows.
 - For a frozen (Aquilo) look, add `frozen:` to a building spec, or make a variant that
   `extends` it ([Frozen patch](../../../../docs/SPEC.md#frozen-patch)). Inspect
   `preview/NAME-frozen.png` at 64 and 32 px/tile beside vanilla's frozen refinery, then run
@@ -49,9 +51,10 @@ For an existing entity, start at the affected step and repeat downstream checks 
 
 Use the YAML path for `SPEC`, the mod folder for `MOD` and the example folder for `EXAMPLE`.
 
-1. Run `python tools/kit.py look SPEC --blockout`. Open the PNG. Fix all validation errors
+1. Run `python tools/kit.py look SPEC --blockout`. Open the PNG it prints last: with
+   `directions: 4` that is one sheet of all four facings. Fix all validation errors
    (footprint, floating parts, loop closure, strobing) and relevant warnings. Check the
-   silhouette and occlusion.
+   silhouette and occlusion in every facing. `--facings east,west` narrows a rerun.
 2. Run `python tools/kit.py look SPEC`. Inspect the palette and light/dark balance.
 3. Run `python tools/kit.py all SPEC --mod MOD` in the background and verify completion.
    For optional paint-over, run `python tools/paintover.py EXAMPLE/build/renders` and repack

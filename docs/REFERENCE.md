@@ -350,7 +350,7 @@ See the [art review](../examples/reedworks-v3/README.md) for the visual comparis
 
 Inspect the [v2 spec](../examples/reedworks-v2/reedworks.yaml) and [in-game comparison](../examples/reedworks-v2/ingame/v1-v2.gif). Both machines can run together and share the same fluid. The two 5×5 designs use the same front connections. V2 keeps a decorative solar array and still needs grid power.
 
-For another image, identify a support, a receiving surface and the process linking them. Model them in that order. This smaller example uses metre coordinates, without `layout: tiles`. Paste these parts into a single-facing building spec with `loop: 24` and `animation_speed: 0.2`.
+For another image, identify a support, a receiving surface and the process linking them. Model them in that order. This smaller example uses metre coordinates. Paste these parts into a single-facing building spec with `layout: metres`, `loop: 24` and `animation_speed: 0.2`.
 
 ```yaml
 parts:

@@ -3,6 +3,7 @@ title: Reedworks water purifier
 kind: building
 tiles: [5, 5]
 layout: tiles
+pack: {highlights: 0.4, cavity: 1.0, edges: 0.25, clarity: 0.3}
 loop: 32
 animation_speed: 0.25
 keywords: [brutalist, reclaimed, cascading]
@@ -11,7 +12,7 @@ prototype:
   copy: assembling-machine/oil-refinery
   fluid_boxes: keep
   crafting_speed: 1
-render: {samples: 16, supersample: 1}
+render: {exposure: -0.2, samples: 16, supersample: 1}
 
 # Normalized regions in the original 1120 x 922 concept. Paint swatches are sRGB.
 reference:

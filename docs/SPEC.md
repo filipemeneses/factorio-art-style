@@ -19,15 +19,15 @@ tiles: [5, 5]                  # footprint, east-west x north-south
 loop: 32                       # frames in the animation loop
 animation_speed: 0.4
 directions: 1                  # building: 1 or 4. turret / vehicle: 64 (or 32, 16...)
-layout: tiles                  # building: optional; lay out on the game's grid (below)
+layout: tiles                  # building: the default, on the game's grid; or metres (below)
 keywords: [heavy, industrial]  # mood; score.py --critique reads it (paintover: --prompt-extra)
 palette: {paint: blue, light: cream, accent: red, frame: iron, metal: steel, deck: steel}
 prototype:                     # what the generated mod copies from vanilla
   copy: assembling-machine/assembling-machine-2
   crafting_categories: [crafting, advanced-crafting]
   crafting_speed: 1
-render: {samples: 96}          # any factorio_rig config key (see WORKFLOW.md)
-pack: {highlights: 0.4}        # packer options: highlights, cavity, edges, contrast_radius,
+render: {samples: 96}          # any factorio_rig config key (see WORKFLOW.md); buildings start at exposure 0.12
+pack: {edges: 0.1}             # packer options: highlights, cavity, edges, contrast_radius,
                                # clarity, sharpen, vapor_glow (see below)
 frozen: {snow: 0.65}           # buildings: also render Space Age's frozen patch (below)
 remnants: true                 # buildings: also render the corpse it leaves when destroyed
@@ -44,12 +44,16 @@ y = north, z = up.** The camera looks north from the south, 45° down, and the s
 west. Buildings face south (their best side faces the camera). Turret heads and vehicles face
 **north**: direction 0 is north and directions go clockwise.
 
-With `layout: tiles` (buildings), `at` and path points are **tile positions as the game sees
-them**: x east, n north. Heights stay in metres. The camera shows depth at sin 45, so the compiler
-places n at y = 1.41 n (front edge fixed) and a building fills its whole tile square, as vanilla's
-do. A part's own size stays in metres: a cylinder of radius r covers 0.7 r tiles north-south.
+Buildings use `layout: tiles` by default: `at` and path points are **tile positions as the game
+sees them**, x east, n north. Heights stay in metres. The camera shows depth at sin 45, so the
+compiler places n at y = 1.41 n (front edge fixed) and a building fills its whole tile square, as
+vanilla's do. A part's own size stays in metres: a cylinder of radius r covers 0.7 r tiles
+north-south. `layout: metres` places everything in metres instead, so a model N m deep fills only
+0.71 N tiles of its square; older examples written that way say so.
 Add `directions: 4` and each facing is its own model, the ground plan and the `port`s turned a
 quarter at a time ([`tools/rotations.py`](../tools/rotations.py)); the mod joins the four.
+`kit.py look` then shows every facing on one sheet (`build/NAME-facings-look.png`); pass
+`--facings east,west` to look at fewer.
 
 ## Placing parts
 
@@ -399,11 +403,11 @@ the compiler checks the result:
 
 | Option | What it does | building | turret | vehicle |
 |---|---|---|---|---|
-| `cavity` | Multiply into pixels darker than their surroundings (gaps, undersides) | 1.0 | 1.0 | 0.6 |
-| `edges` | Screen onto pixels lighter than their surroundings (rims, lit edges) | 0.25 | 0.5 | 0.3 |
+| `cavity` | Multiply into pixels darker than their surroundings (gaps, undersides) | 0.84 | 1.0 | 0.6 |
+| `edges` | Screen onto pixels lighter than their surroundings (rims, lit edges) | 0.14 | 0.5 | 0.3 |
 | `contrast_radius` | scale of those two masks, in px | 3 | 3 | 3 |
-| `clarity` | local contrast at about 6 px | 0.3 | 0.3 | 0.15 |
-| `highlights` | Screen pass on bright local peaks (the paint-over's highlight strokes) | 0.4 | 0.9 | 0.9 |
+| `clarity` | local contrast at about 6 px | 0.05 | 0.3 | 0.15 |
+| `highlights` | Screen pass on bright local peaks (the paint-over's highlight strokes) | 0.78 | 0.9 | 0.9 |
 | `sharpen` | 1 px unsharp mask | 0 | 0 | 0 |
 | `vapor_glow` | [Cool light scattered by working plumes](REFERENCE.md#hammered-metal-and-lit-mist), 0–1 | 0 | — | — |
 
@@ -411,6 +415,12 @@ They match vanilla's measured pixel feel ([STYLE_GUIDE.md](STYLE_GUIDE.md#pixel-
 buildings reach p99 value 0.84–0.98 while the gun turret, laser turret, car and tank all reach 1.0;
 turrets carry the most structure at 2–4 px and vehicles the least; nothing in vanilla has a 1 px
 sharpening halo. Override any of them in the spec's `pack:` block.
+
+Buildings also start from render `exposure: 0.12` (the rig's own default, −0.2, still serves
+turrets, vehicles and hand-made models). Together with the building column above it measured
+closest to the oil refinery and assembling machine 2 in brightness, near-black share and hard
+1 px steps ([STYLE_GUIDE §3](STYLE_GUIDE.md#3-lighting-measured)). Older examples written
+before 2026-12-18 pin the previous values in their `render:` and `pack:` blocks.
 
 The canvas is sized automatically from the model, its rotation and its shadow. The mod's
 `factorio_version` comes from your installed game; set `factorio_version:` in the spec to

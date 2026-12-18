@@ -3,6 +3,7 @@
 
     python tools/kit.py build  SPEC.yaml [--blockout]      # model + validation report
     python tools/kit.py look   SPEC.yaml [--blockout]      # + one quick still (PNG) to review
+    python tools/kit.py look   SPEC.yaml --facings east    # directions: 4 shows all unless narrowed
     python tools/kit.py render SPEC.yaml [--quick] [--only base,anim]
     python tools/kit.py pack   SPEC.yaml --mod mods/my-mod
     python tools/kit.py all    SPEC.yaml --mod mods/my-mod  # build, render, pack, write the mod
@@ -30,6 +31,13 @@ ROOT = Path(__file__).resolve().parent.parent
 BUILD_PY = ROOT / "blender" / "fakit" / "build.py"
 RIG_PY = ROOT / "blender" / "factorio_rig.py"
 PACKER = ROOT / "tools" / "spritesheet.py"
+LAYOUTS = ("tiles", "metres")
+# Render settings a building starts from, before its spec's `render:` block. The rig's exposure
+# (-0.2) was tuned on the demo machine before the colour and wear passes; with today's materials
+# it left buildings darker and harder than vanilla. +0.12 with the building packer defaults below
+# measured closest to the oil refinery and assembling machine 2 (docs/STYLE_GUIDE.md section 3).
+# Turrets, vehicles and hand-made models keep the rig's own defaults.
+BUILDING_RENDER = {"exposure": 0.12}
 
 
 # ---------------------------------------------------------------------------------------------
@@ -57,6 +65,12 @@ def load_spec(path, _seen=()):
         sys.exit(f"{path}: a spec is a mapping with at least name, tiles and parts "
                  "(or the entity file of a hand-made model, which has handmade: true)")
     spec.setdefault("name", path.stem.replace("_", "-"))
+    if spec.get("kind", "building") == "building" and "parts" in spec:
+        # buildings sit on the game's tile grid unless the spec says `layout: metres`
+        spec.setdefault("layout", "tiles")
+        if spec["layout"] not in LAYOUTS:
+            sys.exit(f"{path}: layout must be {' or '.join(LAYOUTS)}, not {spec['layout']!r}")
+        spec["render"] = {**BUILDING_RENDER, **(spec.get("render") or {})}
     for part in spec.get("parts", []):                 # mesh files are relative to the spec
         if isinstance(part, dict) and part.get("file"):
             f = Path(part["file"])
@@ -165,13 +179,15 @@ def cmd_build(a, spec, P):
     if code == 2 or not P.report.exists():
         sys.exit(f"build failed (exit {code})")
     rep = json.loads(P.report.read_text(encoding="utf-8"))
-    print_report(rep, verbose=getattr(a, "verbose", False))
+    print_report(rep, verbose=getattr(a, "verbose", False), seen=getattr(a, "seen_issues", None))
     if code == 3 and not a.force:
         sys.exit("validation errors: fix the spec (or pass --force to carry on anyway)")
     return rep
 
 
-def print_report(rep, verbose=False):
+def print_report(rep, verbose=False, seen=None):
+    """seen: issues already printed for an earlier facing of the same building. They are counted,
+    not repeated, and this report's issues are added to it."""
     print(f"\n{rep['name']}: {rep['parts']} parts, {rep['objects']} objects "
           f"({rep['objects_per_tile']}/tile), height {rep['height_m']} m, canvas {rep['canvas']} tiles")
     loops = rep.get("loops", [])
@@ -191,8 +207,17 @@ def print_report(rep, verbose=False):
             elif "max_step" in r:
                 extra = f"  max {r['max_step']} m/frame"
             print(f"  {'ok ' if r['closes'] else 'BAD'} {r['object']}: {r['motion']}{extra}")
+    repeated = 0
     for i in rep["issues"]:
+        key = (i["level"], i["part"], i["message"])
+        if seen is not None and key in seen:
+            repeated += 1
+            continue
+        if seen is not None:
+            seen.add(key)
         print(f"  {i['level'].upper():7s} {i['part'] or '-'}: {i['message']}")
+    if repeated:
+        print(f"  ({repeated} more, as in the facings above)")
     if not rep["issues"]:
         print("  no issues")
 
@@ -295,6 +320,37 @@ def cmd_look(a, spec, P):
     return path
 
 
+def facing_sheet(looks, out, margin=12):
+    """One image of a four-facing building's looks, {facing: png} -> out: two by two in the
+    order north, east / south, west, each labelled. Each facing has its own canvas, centred on the
+    footprint, so they are lined up on their centres and cut to one box, the union of what was
+    drawn in any of them: heights and positions compare directly."""
+    from PIL import Image, ImageChops, ImageDraw
+    ims = {way: Image.open(p).convert("RGB") for way, p in looks.items()}
+    bg = next(iter(ims.values())).getpixel((0, 0))
+    box = None                                      # relative to the footprint centre
+    for im in ims.values():
+        b = ImageChops.difference(im, Image.new("RGB", im.size, bg)).getbbox() or (0, 0, *im.size)
+        cx, cy = im.width // 2, im.height // 2
+        b = (b[0] - cx, b[1] - cy, b[2] - cx, b[3] - cy)
+        box = b if box is None else (min(box[0], b[0]), min(box[1], b[1]),
+                                     max(box[2], b[2]), max(box[3], b[3]))
+    box = (box[0] - margin, box[1] - margin, box[2] + margin, box[3] + margin)
+    w, h = box[2] - box[0], box[3] - box[1]
+    cols = 2 if len(ims) > 1 else 1
+    rows = (len(ims) + cols - 1) // cols
+    sheet = Image.new("RGB", (w * cols + (cols - 1) * 4, h * rows + (rows - 1) * 4), (40, 36, 30))
+    draw = ImageDraw.Draw(sheet)
+    for i, (way, im) in enumerate(ims.items()):
+        x, y = (i % cols) * (w + 4), (i // cols) * (h + 4)
+        tile = Image.new("RGB", (w, h), bg)
+        tile.paste(im, (-(im.width // 2 + box[0]), -(im.height // 2 + box[1])))
+        sheet.paste(tile, (x, y))
+        draw.text((x + 6, y + 4), way, fill=(235, 225, 200))
+    sheet.save(out)
+    return out
+
+
 def mod_paths(a, spec):
     mod = Path(a.mod).resolve()
     mod_name = mod.name
@@ -308,8 +364,12 @@ def mod_paths(a, spec):
 # * cavity / edges (contrast masks at 2-4 px): turrets carry the most structure at that scale
 #   (mid detail 0.08-0.10), vehicles the least (0.067-0.077).
 # * sharpen stays off (packer default): vanilla has no 1 px halo.
+# * buildings: softer masks and clarity than the packer's own defaults, with stronger highlights.
+#   With exposure +0.12 (BUILDING_RENDER) they kept the near-black share, hard 1 px steps and
+#   p95/p99 of the chemical works and composter within a few points of the oil refinery and
+#   assembling machine 2 (docs/STYLE_GUIDE.md section 3).
 PACK_DEFAULTS = {
-    "building": {"highlights": 0.4, "cavity": 1.0, "edges": 0.25},
+    "building": {"highlights": 0.78, "cavity": 0.84, "edges": 0.14, "clarity": 0.05},
     "turret": {"highlights": 0.9, "cavity": 1.0, "edges": 0.5},
     "vehicle": {"highlights": 0.9, "cavity": 0.6, "edges": 0.3, "clarity": 0.15},
 }
@@ -388,6 +448,9 @@ def main(argv=None):
     ap.add_argument("--force-mod", action="store_true", help="overwrite an existing data.lua")
     ap.add_argument("--no-build", action="store_true", help="render/pack without rebuilding the model")
     ap.add_argument("--verbose", action="store_true", help="list every moving loop in the build report")
+    ap.add_argument("--facings", type=lambda v: [x for x in v.split(",") if x],
+                    help="four-facing buildings: comma-separated facings to build or look at "
+                         "(north, east, south, west; default all)")
     ap.add_argument("--blender")
     a = ap.parse_args(argv)
     spec = load_spec(a.spec)
@@ -399,20 +462,36 @@ def main(argv=None):
             sys.exit("angled assemblies need a single-facing building")
         if any(p.get("playback") is not None for p in spec["parts"]):
             sys.exit("independent playback needs a single-facing building")
-        facings = DIRECTIONS[:1] if a.command == "look" else DIRECTIONS
+        facings = DIRECTIONS
+        if a.facings:
+            if a.command not in ("build", "look"):
+                sys.exit("--facings is for build and look: render, pack and the mod need every facing")
+            unknown = set(a.facings) - set(DIRECTIONS)
+            if unknown:
+                sys.exit(f"--facings: unknown {', '.join(sorted(unknown))} ({', '.join(DIRECTIONS)})")
+            facings = [way for way in DIRECTIONS if way in a.facings]
+        a.seen_issues = set()                             # report each issue once, not per facing
         P0 = Paths(a.spec, spec)
+        looks = {}
         for way in facings:                               # one model and set of sheets per facing
             turned = rotate_spec(spec, way)
-            run_stages(a, turned, Paths(a.spec, turned))
+            look = run_stages(a, turned, Paths(a.spec, turned))
+            if look:
+                looks[way] = look
             if way != "north":                            # one icon and preview per entity
                 extra = [*P0.preview.glob(turned["name"] + "-preview.*")]
                 if a.mod:
                     extra += [Path(a.mod) / "graphics" / "entity" / spec["name"] / (turned["name"] + "-icon.png")]
                 for f in extra:
                     f.unlink(missing_ok=True)
+        if len(looks) > 1:
+            path = facing_sheet(looks, P0.build / f"{P0.name}-facings-look.png")
+            print(f"look, every facing: {path}")
         if a.command in ("mod", "all"):
             cmd_mod(a, spec, Paths(a.spec, spec))
         return
+    if a.facings:
+        sys.exit("--facings is for buildings with directions: 4")
     P = Paths(a.spec, spec)
     run_stages(a, spec, P)
     if a.command in ("mod", "all"):
@@ -429,12 +508,12 @@ def run_stages(a, spec, P):
             sys.exit(f"{P.blend} is missing: render once from Blender's Factorio panel, which saves it")
     elif c in ("build", "look", "render", "all") and not (a.no_build and P.blend.exists()):
         cmd_build(a, spec, P)
-    if c == "look":
-        cmd_look(a, spec, P)
+    look = cmd_look(a, spec, P) if c == "look" else None
     if c in ("render", "all"):
         cmd_render(a, spec, P)
     if c in ("pack", "all"):
         cmd_pack(a, spec, P)
+    return look
 
 
 if __name__ == "__main__":

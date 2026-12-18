@@ -93,7 +93,8 @@ in shade.** Contact AO is heavy. Every crevice is near-black, which is a big par
 look.
 
 Rig defaults: Sun rotation `(0°, -40°, 3°)` gives 50° elevation, light towards east and slightly
-north. Colour management is Standard with "Medium High Contrast" and a slight negative exposure.
+north. Colour management is Standard with "Medium High Contrast" and a slight negative exposure
+(kit buildings start at +0.12, below).
 Filmic and AgX render too flat and washed out compared with vanilla.
 
 **Calibrated values.** These were tuned on the demo machine, together with the edge highlights
@@ -117,6 +118,30 @@ p99 +0.03 and 0.95× its fine detail, with an identical shadow.
 
 Contact AO is rendered as its own pass on purpose. A sky-lit shadow catcher records faint
 occlusion far across the ground, which made sprites fill their whole canvas.
+
+**Kit building defaults (measured 2026-12-18).** The exposure above was tuned before the colour
+and wear passes changed the material library. Every later building raised it and softened the
+packer by eye. A controlled test rendered two buildings with their own `render:` and `pack:`
+tuning removed (the chemical works with one facing, the composter), packed them with each
+candidate and scored the main sprite beside its vanilla peer. Near-black is the share of opaque
+pixels with value under 0.10; hard steps are 1 px steps over 25 L*.
+
+| Main sprite | Mean | p95 | p99 | Chroma | Hard steps | Near-black |
+|---|---|---|---|---|---|---|
+| Oil refinery | 0.30 | 0.73 | 0.85 | 11.8 | 3.6 % | 20 % |
+| Chemical works, rig defaults (exposure −0.2, packer clarity 0.3) | 0.26 | 0.65 | 0.85 | 10.3 | 6.2 % | 23 % |
+| Chemical works, no contrast look, exposure −0.3, sky 0.68, clarity 0.1 | 0.28 | 0.60 | 0.75 | 10.1 | 3.7 % | 14 % |
+| **Chemical works, new defaults** | 0.30 | 0.70 | 0.90 | 11.8 | 5.0 % | 16 % |
+| Assembling machine 2 | 0.32 | 0.78 | 0.92 | 11.6 | 11.8 % | 16 % |
+| Composter, rig defaults | 0.27 | 0.69 | 0.84 | 12.2 | 9.3 % | 25 % |
+| Composter, no contrast look, exposure −0.3, sky 0.68, clarity 0.1 | 0.29 | 0.64 | 0.76 | 11.7 | 5.8 % | 16 % |
+| **Composter, new defaults** | 0.31 | 0.73 | 0.90 | 13.8 | 7.6 % | 19 % |
+
+`tools/kit.py` therefore starts buildings at exposure +0.12 with packer highlights 0.78,
+cavity 0.84, edges 0.14 and clarity 0.05. Dropping the contrast look removed near-black pixels
+but flattened the highlights below every peer. An even softer packer (clarity 0.035, edges 0.10,
+cavity 0.72) measured about the same on the chemical works and left the composter with too few
+near-black pixels (11 %). Turrets, vehicles and hand-made models keep the rig defaults.
 
 ---
 
@@ -231,8 +256,8 @@ graphics into both when the pipes went high-res):
 
 * **Fill the tile square.** At 45 degrees a metre of depth shows as 0.71 tiles, so a machine
   modelled N m deep leaves its connections stranded. The oil refinery's sprite spans its whole
-  5 x 5 square in every facing. Lay out in the game's tiles with `layout: tiles` (a tile of depth
-  is 1.41 m).
+  5 x 5 square in every facing. Kit buildings are laid out in the game's tiles (`layout: tiles`,
+  the default: a tile of depth is 1.41 m).
 * **The pipe comes out from under the machine.** A short plain length of the game's pipe (`port`)
   runs from the edge of the tile square in under a vessel, as the oil refinery's do. No big end
   flange: the game's pipe has its own.

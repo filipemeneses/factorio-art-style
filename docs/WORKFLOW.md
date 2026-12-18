@@ -233,7 +233,7 @@ in the anim pass, so anything in front of a moving part correctly hides it.
 | `target_offset` | `[0,0,0]` | nudge the camera target (metres) |
 | `sun_rotation_deg`, `sun_strength`, `sun_angle_deg`, `sun_color` | `[0,-40,3]`, `3.6`, `1.0`, warm white | lighting |
 | `world_color`, `world_strength` | cool grey, `0.55` | sky ambient |
-| `view_transform`, `look`, `exposure` | `Standard`, `Medium High Contrast`, `-0.2` | colour management. Calibrated with the edge highlights so values match vanilla buildings. |
+| `view_transform`, `look`, `exposure` | `Standard`, `Medium High Contrast`, `-0.2` | colour management. Calibrated with the edge highlights on the demo machine. `tools/kit.py` starts buildings at exposure `0.12` ([STYLE_GUIDE §3](STYLE_GUIDE.md#3-lighting-measured)). |
 | `edge_highlights` | see [Material library](#material-library) | used by the `materials` command, not by `render` |
 | `contact_ao`, `contact_ao_distance` | `true`, `0.45` m | dark skirt around the base |
 | `integration_distance` | `1.2` m | radius for the `integration` pass |
