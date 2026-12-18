@@ -841,6 +841,7 @@ def main(argv=None):
                          "cropped from the same day.png, so ground and light are identical")
     ap.add_argument("--rounds", type=int, default=6, help="blind-test rounds (sides shuffled)")
     ap.add_argument("--model", default="gemini-3.5-flash", help="Gemini vision model for critique/blind test")
+    ap.add_argument("--full", action="store_true", help="print the full scorecard markdown to stdout")
     a = ap.parse_args(argv)
     if a.image and (a.entity or a.mod):
         ap.error("--image cannot be combined with --entity or --mod")
@@ -1062,8 +1063,43 @@ def audit(a):
     (out_dir / "scorecard.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     payload = json.dumps(result, indent=2, default=float, allow_nan=False)
     (out_dir / "scorecard.json").write_text(payload + "\n", encoding="utf-8")
-    print("\n".join(lines))
-    print(f"\nwrote {out_dir / 'scorecard.md'} and where.png")
+    if a.full:
+        print("\n".join(lines))
+    else:
+        brief_lines = [
+            f"# Style audit of {name}",
+            f"{summary}" + (f" ({len(rules_na)} rules untested)" if rules_na else ""),
+            f"{source}. Kind {kind}{size}. {len(peers)} {reference} {peer_label} (Factorio {version}). Closest: {', '.join(near)}.",
+        ]
+        if a.image and mine.getchannel("A").getextrema()[0] == 255:
+            brief_lines.append("WARNING: Opaque canvas — use a transparent frame for reliable measurements.")
+        if rules_bad:
+            brief_lines.append("Failed rules:")
+            for k in rules_bad:
+                val, _ = rules[k]
+                brief_lines.append(f"  - {RULES[k][0]}: {val} (target {targets[k]}) — {RULES[k][1]}")
+        if off:
+            brief_lines.append("Off metrics:")
+            for k in off:
+                if k == "palette":
+                    hi = bands["palette"][1]
+                    brief_lines.append(f"  - palette distance: {pal:.1f} (max {hi:.1f}) — {FIX['palette'][1]}")
+                else:
+                    lo, hi, _ = bands[k]
+                    v = rec["metrics"][k]
+                    state = "low" if v < lo else "high"
+                    brief_lines.append(f"  - {METRICS[k]}: {v:.3f} ({state}, band {lo:.3f} to {hi:.3f}) — {FIX[k][0 if v < lo else 1]}")
+        if spec and not a.image and kitrep:
+            brief_lines.append(
+                f"Structure: loops {'ok' if loops_ok else 'BAD'} ({len(kitrep.get('loops', []))}), "
+                f"{len(errors)} error(s), {len(warns)} warning(s), {kitrep.get('objects', '?')} objects"
+            )
+        if a.critique:
+            brief_lines.append(f"Critique ({a.model}): {c.get('style_score')} / 10")
+        if pairs:
+            brief_lines.append(f"Blind test ({a.model}): {picked_ours}/{n} ({rate:.0%})")
+        print("\n".join(brief_lines))
+    print(f"\nwrote {out_dir / 'scorecard.md'}, scorecard.json, and where.png" + ("" if a.full else " (pass --full for full report)"))
 
 
 if __name__ == "__main__":

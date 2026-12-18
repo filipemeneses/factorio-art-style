@@ -1147,6 +1147,7 @@ def main():
     ap.add_argument("--seam-ratio", type=float, default=3.0,
                     help="loop-seam threshold: last->first change over the median frame change (default 3)")
     ap.add_argument("--strict", action="store_true", help="exit 2 when there are warnings")
+    ap.add_argument("--full", action="store_true", help="print all issues (including info notes) to stdout")
     ap.add_argument("--factorio", help="path to the factorio executable (default: auto-detect)")
     args = ap.parse_args()
 
@@ -1220,7 +1221,25 @@ def main():
             "no_pixels": args.no_pixels, "seconds": round(time.time() - t0, 1), "extents": extents}
     text, counts = write_reports(out, report.issues, meta)
     print()
-    print(text)
+    if args.full:
+        print(text)
+    else:
+        header = text.splitlines()
+        print(header[0])
+        print(header[2])
+        if counts["error"] or counts["warning"]:
+            actionable = [i for i in sorted(merge_issues(report.issues),
+                                            key=lambda i: (SEVERITIES.index(i["severity"]), i["entity"], i["rule"], i["key"] or ""))
+                          if i["severity"] in ("error", "warning")]
+            print("")
+            print("| Severity | Rule | Entity | Key | File | Problem | Fix |")
+            print("|---|---|---|---|---|---|---|")
+            for i in actionable:
+                f = i["file"] or ""
+                print(f"| {i['severity']} | {i['rule']} | {md_cell(i['entity'])} | {key_cell(i['keys'])} | "
+                      f"{('`' + md_cell(f) + '`') if f else ''} | {md_cell(i['message'])} | {md_cell(i['hint'])} |")
+        if counts["info"]:
+            print(f"({counts['info']} info note(s) written to lint.md; pass --full to print all)")
     print(f"Saved lint.md and lint.json to {out} ({meta['seconds']} s)")
     if counts["error"]:
         return 1

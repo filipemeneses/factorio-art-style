@@ -110,7 +110,7 @@ def cmd_render(a, spec, P):
            "--blend", str(P.blend)]
     if a.quick:
         cmd.append("--quick")
-    code = run(cmd)
+    code = run(cmd, quiet_prefixes=("[creature]", "[factorio-rig]", "Traceback", "Error", "SpecError"))
     if code != 0:
         sys.exit(f"render failed (exit {code})")
 

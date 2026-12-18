@@ -10,6 +10,9 @@ Choose the matching input. Add `--out DIR` to keep runs separate.
 | Game entity | `python tools/score.py --entity NAME` |
 | Sprite definitions of any mod | `python tools/lint.py MOD` (folder, zip or built-in name) |
 
+Both `score.py` and `lint.py` print compact summaries to stdout by default while writing full
+reports to disk; pass `--full` to print the full markdown report.
+
 For PNGs use the actual kind and tile size, 64 px/tile, no glow, tint or baked shadow.
 Add `--shadow FILE.png` for a separate same-canvas shadow. Bundled numeric peers work offline.
 Placement requires a prototype. For trusted mods repeat `--mod` for dependencies. Factorio
@@ -70,8 +73,9 @@ check whether the rails and seams compete with the silhouette at 32 px/tile. Try
 over 8192 px, frame grids that miss the image, scale and shift off the pixel grid, shadow and
 glow flags, masks, icon sizes, loop seams and oversize sprites. Run it on a mod before scoring
 it. Read `lint/NAME/lint.md` and fix errors first. Warnings are likely bugs and notes are
-choices to check. Vanilla `base` and `space-age` report no errors and no warnings. Rules, sources and
-calibration are in [WORKFLOW](../../../../docs/WORKFLOW.md#lint-the-sprite-definitions).
+choices to check. Stdout prints a compact summary plus errors/warnings; pass `--full` for
+all notes too. Vanilla `base` and `space-age` report no errors and no warnings. Rules, sources
+and calibration are in [LINT](../../../../docs/LINT.md).
 
 Optional `--critique` sends the sprite and brief to Gemini. `--blind-ingame DIR` also shares
 a vanilla peer crop from the in-game comparison.

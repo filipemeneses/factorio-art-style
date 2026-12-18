@@ -155,7 +155,7 @@ def cmd_render(a, spec, P):
            str(P.json), "--out", str(P.renders), "--only", a.only or ",".join(TARGETS)]
     if a.quick:
         cmd.append("--quick")
-    code = run(cmd, quiet_prefixes=("[resource]", "[factorio-rig]", "Traceback", "  File", "    ", "Error"))
+    code = run(cmd, quiet_prefixes=("[resource]", "[factorio-rig]", "Traceback", "Error", "SpecError"))
     if code != 0:
         sys.exit(f"render failed (exit {code})")
 

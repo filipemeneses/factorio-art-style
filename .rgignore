@@ -1,0 +1,18 @@
+# Keep agent and ripgrep searches focused on active source, tools, and canonical examples.
+# Pass --no-ignore to search archived, generated, or older example directories explicitly.
+
+# Nested git worktrees
+.claude/worktrees/
+
+# Generated / packed mod outputs
+mods/
+
+# Large reference data dumps
+docs/peers.json
+docs/archive/
+
+# Superseded example iterations (keep latest reedworks-v10, -destroyed, -frozen, composter-v3)
+examples/reedworks/
+examples/reedworks-v[1-9]/
+examples/composter/
+examples/composter-v2/

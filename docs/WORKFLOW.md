@@ -443,92 +443,7 @@ taken after the entities are removed, so the ground texture doesn't skew the num
 
 ## Lint the sprite definitions
 
-[`tools/lint.py`](../tools/lint.py) checks how a mod defines its sprites: the files, sizes,
-frame grids, flags and icons the engine reads. It works on any Factorio 2.x mod, not only kit
-output. It needs Factorio installed but opens no window.
-
-```powershell
-.venv\Scripts\python tools/lint.py mods/fa-chemical-works
-.venv\Scripts\python tools/lint.py path\to\some-mod_1.2.3.zip --extra-mod path\to\its-dependency
-.venv\Scripts\python tools/lint.py base --entity assembling-machine-2 --entity gun-turret
-.venv\Scripts\python tools/lint.py space-age --no-pixels
-```
-
-The tool runs the game's data stage through `tools/gamedata.py` (`factorio --dump-data`, cached
-in `.cache/gamedata/`), once with the mod and once without it. It sees the final prototypes
-after every `data-updates` and `data-final-fixes`, and it knows which entities the mod adds. It
-also checks vanilla entities whose graphics use the mod's files, as in a reskin. `--entity NAME`
-checks only the named entities. A built-in mod works as the target too. For `base` there is no
-run without it, so the tool picks the entities that use `__base__` files. Use trusted mods: the
-game runs their data-stage Lua.
-
-For each entity it walks every sprite, animation and icon definition: `graphics_set`, working
-visualisations, turret states, vehicle animations, pictures, water reflections and the icons of
-the entity and its item. It writes `lint/NAME/lint.md` and `lint.json` (or `--out DIR`). The
-Markdown is a table of severity, rule, entity, key path, file, problem and fix. A problem found
-at several keys is one line. The JSON lists every key, plus how far each entity's visible sprite
-reaches past its selection box (`extents`, in tiles). The exit code is 1 on any error, 2 with
-`--strict` and any warning, and 3 if the data stage fails. `--no-pixels` skips the checks that
-decode images: `base` then takes seconds instead of about two minutes.
-
-Severities: an **error** means the game refuses the sprite or draws it plainly wrong. A
-**warning** is a likely bug. A **note** (info) is a choice to check, or something vanilla also
-does. The art rules (pixel grid, flags judged by content, masks, size) apply only to player-built
-entities on the grid and to vehicles, and only to body layers. Reflections, circuit connectors,
-connection tilesets, integration patches, remnants, UV maps and light textures are left out.
-
-Frame layouts follow the prototype docs and were checked against vanilla sheets. Rotated
-animations with `line_length` 0 put one direction per row (gun turret raising). Rotated stripes
-tile frames × directions in bands (car, character). With `filenames`, each file holds
-`lines_per_file` lines of `slice` (else `line_length`) pictures, and the game opens only the
-files those reach. A `frame_sequence` reads only the frames it names, so the sheet may hold
-fewer than `frame_count` (cryogenic plant), but `frame_count` stays the stride between
-directions (worms read 9 of 10 frames each). `duplicate_first_direction` is not in the docs:
-vanilla's railgun turret uses it on sheets that hold one direction's frames, so every
-direction reads those.
-
-| Rule | Severity | Checks | Source |
-|---|---|---|---|
-| `missing-file`, `unknown-mod`, `unreadable-file` | error | Every image a sprite or icon names opens. | |
-| `frame-size` | error | Frame width and height within 0–4096 px. | Prototype docs, `SpriteSource` |
-| `image-too-wide` | error | Image width at most 8192 px. | Prototype docs, `line_length`: the engine limits input files to 8192 px wide |
-| `image-too-tall` | warning | Image height at most 8192 px. | The docs state the limit for width only. No vanilla sheet is taller than 8192 px (rails are exactly that). |
-| `animation-length` | error | `frame_sequence` at most 255 frames. | Prototype docs, `AnimationFrameSequence` |
-| `flag-conflict` | note | More than one of `draw_as_shadow`, `draw_as_glow` and `draw_as_light`. | Prototype docs: shadow wins over glow, glow over light |
-| `outside-image` | error | Every frame that `frame_count`, `frame_sequence`, `line_length`, `direction_count`, `variation_count`, `stripes`, `filenames`, `slice` and `lines_per_file` address lies inside its image. | The game refuses to load such a sprite. |
-| `filenames` | error, note | With `filenames`: `lines_per_file` is set and there are files for every frame (error). Files past the last one read are never opened (note). | Prototype docs, `Animation::filenames`. Vanilla's big volcanic rock lists a 17th file for 16 variations, and the file doesn't exist. |
-| `grid-mismatch` | warning, note | The image is a whole number of frames. A warning when the leftover pixels split evenly over the columns or rows read: the frames are really wider or taller and the animation drifts. Otherwise a margin (note). | |
-| `unused-frames` | note | The sheet holds more frames than the definitions read. A short `frame_count` that cuts a loop also shows as `loop-seam`. | Vanilla has two (rocket silo steam, belt reader). |
-| `scale-grid` | warning | `scale` gives 32, 64 or 128 sprite px per tile, so pixels land on the screen's grid. | |
-| `low-res` | note | Scale 1, 32 px per tile. | Vanilla grid entities: scale 0.5 on 1524 body layers, 0.25 on 36, 1 on 17 |
-| `shift-grid` | note | The frame's top-left corner lands on the 64 px/tile grid. The fix gives the corrected `util.by_pixel`. | Vanilla: 1504 of 1524 HR body layers (98.7 %). Wube offsets odd sizes by half pixels. |
-| `shadow-flag` | warning, note | An all-black layer drawn as a normal sprite. A warning when its mean alpha is above 0.5 or the file is named like a shadow; soft black (an overlay) is a note. | All 427 vanilla shadow layers are all black, mean alpha median 0.94 (5th percentile 0.56). Darkening overlays: 0.14–0.38. |
-| `light-flag` | error, warning | A mostly opaque black layer with bright pixels, drawn with the normal blend: a black box. An error when the file is named like a light or glow. | Vanilla additive layers are opaque rectangles, 81 % black. |
-| `no-alpha`, `empty-layer` | warning, note | A body layer without alpha (a warning when the frame border is a flat background), or with no visible pixel. | Vanilla's oil refinery has an opaque patch (note). |
-| `layer-cycle`, `layer-speed` | warning, note | Layers of one animation cover the same cycle (`frame_count` × `variation_count` × `repeat_count`); `animation_speed` is set once. | Prototype docs, `Animation::layers`: only the first layer's speed is used |
-| `mipmap-animation` | note | `mipmap_count` on an animation. | Prototype docs: only loaded for icons |
-| `loop-seam` | warning | The step from the last frame to the first is at most 3× the median step between frames (`--seam-ratio`). One-shot and state animations (opening, raising, warm-up, connections, indicators), flickers between two pictures, direction sheets and shadows are skipped. | |
-| `no-mask` | warning | No `apply_runtime_tint` layer where at least half the vanilla entities of the same type have one. | |
-| `oversize` | warning | The visible sprite reaches past the selection box (left, right or below) by more than 1.6 tiles or half the box's shorter side. Vehicles are compared with the circle round their box, and `east` and `west` pictures with the turned box. Rails, turret heads, pipe pictures (drawn at each pipe connection), effect textures, shadows, glows and shadows baked into the picture are left out. | Vanilla `base`: at most 1.52 (train stop, over its track), then 1.06 (steam engine) |
-| `sprite-offset` | error | The visible sprite overlaps the selection box. | |
-| `gui-crop` | note | The sprite rises above the box by more than `drawing_box_vertical_extension` + 1 tile, so the entity GUI and tooltip crop it. | Prototype docs. Vanilla sets the extension on only 41 entities. |
-| `icon-missing` | error | A placeable entity has `icon` or `icons`. | Prototype docs |
-| `icon-size` | error, warning | The file is `icon_size` tall and `icon_size` wide, plus half as much for each mipmap level (error). `icon_size` is what the GUI expects: 64 for most prototypes (warning). | Prototype docs, `IconData` |
-| `icon-mipmaps` | note | No custom mipmap levels. | The game generates them. Vanilla icons carry 4 levels (120×64). |
-| `inherited-graphics` | note | Another mod's graphics (`__core__` aside), probably kept from a copied prototype: check connector offsets and reflection size. | |
-| `unused-file` | note | Images next to the referenced sprites that nothing references. | |
-
-**Results.** Factorio 2.1.25 `base`, 548 entities in about 100 s: 0 errors, 0 warnings and 61
-notes. The notes are 19 `shift-grid`, 16 `unused-frames`, 10 `icon-mipmaps` (dummy rail and
-valve entities), `low-res` (loaders, market), `grid-mismatch` margins (lab, pump, heat
-interface), `layer-speed` (car, tank, electric furnace), `gui-crop` (oil refinery, train stop,
-cargo landing pad), the solar panel's soft overlay and the oil refinery's opaque patch. `space-age`, 487
-entities in about 75 s: 0 errors, 0 warnings and 60 notes, among them `filenames` past the last
-read file (demolisher corpses, big volcanic rocks). The repo's mods report no errors or warnings.
-Their notes are missing custom icon mipmaps, base circuit connectors and water reflections kept
-from a copied prototype, and unused files (the ore hauler's two glow PNGs, the turret's pedestal
-icon). [`tests/test_lint.py`](../tests/test_lint.py) builds a synthetic mod with one broken
-entity per rule, plus the vanilla layouts above, and runs offline.
+Moved to [LINT.md](LINT.md).
 
 ---
 
@@ -696,7 +611,7 @@ can still survive a local edit elsewhere. Low-contrast clean art retains the nor
 See `interior_calibration` in the JSON for the measured step and whether the adjustment
 applied. Cardinal headings keep `vehicle-v1` and explicit peers keep `range-v1`.
 
-The [outline adjustment](DIRECTION_VALIDATION.md) reduced clean flags from 109 to 99.
+The [outline adjustment](archive/DIRECTION_VALIDATION.md) reduced clean flags from 109 to 99.
 The [interior regression report](INTERIOR_VALIDATION.md) compares v2 against that baseline.
 Interior misses fell from 19 to 9 on 20 diagonals. Across 34 held-out reference views,
 total flags fell to 89 and full passes rose from 2 to 4. No previously detected edit was
@@ -720,7 +635,7 @@ with the north baseline.
 
 ### Validate additional vehicle views
 
-[Vehicle validation](VEHICLE_VALIDATION.md) compares `range-v1` and `vehicle-v1` on frames outside the calibration
+[Vehicle validation](archive/VEHICLE_VALIDATION.md) compares `range-v1` and `vehicle-v1` on frames outside the calibration
 set. **Use north-facing frames for comparable scores.** The improvement from 1/6 to 5/6 clean
 north frames did not carry over to new headings. With each design held out, only 2/34 other
 views passed all 17 metrics under either profile. Individual misses fell from 128 to 109.
@@ -757,7 +672,7 @@ their Lua. The hauler uses the game's data dump. The report contains numbers onl
 
 ```powershell
 $mods = Join-Path $env:APPDATA 'Factorio\mods'
-.venv\Scripts\python tools/validate_vehicles.py --out docs/VEHICLE_VALIDATION.md `
+.venv\Scripts\python tools/validate_vehicles.py --out docs/archive/VEHICLE_VALIDATION.md `
   --hovercraft "$mods\Hovercrafts_1.2.2.zip" `
   --capsule "$mods\space-exploration-graphics_0.6.15.zip" `
   --hauler mods/fa-ore-hauler
@@ -780,180 +695,7 @@ unedited views have no ground-truth pass label for road and rail vehicles.
 
 ### Benchmark history
 
-The calibrated audit on Factorio 2.1.25 gives the [chemical works](../examples/chemical-works/score/scorecard.md)
-16/17 (highlights low), the [turret](../examples/autocannon-turret/score/scorecard.md)
-17/17 and the [hauler](../examples/ore-hauler/score/scorecard.md) 16/17 (bright pixel share high).
-All pass seven rules. These are the same packed assets measured with a larger reference group.
-
-The chemical works replaced the first building benchmark, a 5×5 stamp mill, which ended at 15/17
-(straight lines and outline high); its files are in the git history.
-
-Earlier results for the 5×5 stamp mill. Until the pixel-feel pass the card had 9 metrics; that
-pass made it 13, the colour pass 15 (strong and cool colour) and the form pass 17 (straight lines,
-straight outline). Scores are on the card of their time; the version before the colour pass
-scores 11 / 15, and the versions before the form pass score 14 / 17 (mill, turret) and 13 / 17
-(hauler).
-
-| Version | Metrics in band | In-game vs oil refinery (mean / p99) | Critique | Blind test |
-|---|---|---|---|---|
-| steel deck, blue roof | 4 / 9 (too dark, too cool) | −0.09 / −0.08 | | |
-| concrete deck, cream roof | **9 / 9** | −0.02 / +0.01 | 6 / 10: too clean, boxy | 0 / 6 picked as vanilla |
-| same, with the bare-steel library and highlight pass 0.4 | **9 / 9** | −0.02 / +0.07 | 4 / 10: too clean, blocky, tan roof | 0 / 5 |
-| same, pixel-feel pass (weathering with hue, contrast masks, no 1 px sharpen) | **12 / 13** (colour grain) | −0.02 / +0.04 | | |
-| same, scored with chroma instead of HSV saturation; rust tones 0.7 | **11 / 13** (chroma 8.16, just under 8.19; colour grain) | −0.02 / +0.04 | | |
-| colour pass: bluer paint, oranger rust, brass gears and fan blades, copper riser | **14 / 15** (colour grain 3.65, band from 3.81) | −0.01 / +0.05 | | |
-| form pass: chamfered, leaning hall, lying roof tank, pipe over the corner, rounded deck inside the footprint | **14 / 17** (colour grain; straight lines 41.7 and outline 64.5, from 52.9 and 80.8) | not shot | | |
-
-The turret and the vehicle. Rows marked * were scored against one peer, drawn head only (the gun
-turret, the car), so their bands were narrower; the rest use gun turret + laser turret and
-car + tank.
-
-| Entity, version | Metrics in band | In game vs peer (mean / p99) | Critique | Blind test |
-|---|---|---|---|---|
-| turret, green box head * | 3 / 9 | −0.06 / +0.00 | 7 / 10 | |
-| turret, brass roof * | 4 / 9 | −0.04 / +0.00 | 6 / 10: blocky, too clean | 0 / 6 |
-| turret, rust drum head, bare-steel guns, no hazard trim | **9 / 9** | −0.05 / −0.03 | 7 / 10: too clean, wants cables and feeds | 0 / 5 |
-| hauler, blue paint * | 1 / 9 | −0.03 / −0.15 | | |
-| hauler, warm grey paint, cream roof * | 5 / 9 | +0.02 / −0.12 | | |
-| hauler, steel body, bare-steel roof, no hazard trim | **8 / 9** (detail: the ore load) | +0.00 / +0.00 | 5 / 10: roof reads as concrete, ore as loose cubes | 0 / 5 |
-| turret, pixel-feel pass | **12 / 13** (colour grain) | −0.04 / −0.03 | | |
-| hauler, pixel-feel pass, steel frame, rounded ore, `highlights: 1.2` | **10 / 13** (fine / coarse, colour grain, hard edges) | +0.00 / −0.03 | | |
-| turret, chroma scoring, rust tones 0.7 | **12 / 13** (colour grain) | −0.04 / −0.03 | | |
-| hauler, chroma scoring, rusty-iron frame again, rust tones 0.7 | **10 / 13** (fine / coarse, colour grain, hard edges) | +0.01 / −0.02 | | |
-| turret, colour pass: steel head, brass rims, brass ammo belt, olive ammo drum, `pack: {edges: 0.3}` | **14 / 15** (colour grain 3.80, band from 4.02) | −0.04 / −0.03 | | |
-| hauler, colour pass: brass rams and red tail lamps on the tailgate | **13 / 15** (fine / coarse: the ore load; colour grain 2.69, band from 2.84) | +0.01 / −0.02 | | |
-| turret, form pass: legged pedestal with a toothed slewing ring, `pack: {edges: 0.15}` | **14 / 17** (straight lines now in band; fine / coarse 0.84, colour grain 4.00, outline 27.8) | not shot | | |
-| hauler, form pass: rounded chassis, fenders, cab (narrowing to the roof) and bed; staggered tyre tread | **14 / 17** (colour grain now in band; fine / coarse; straight lines 37.4 and outline 56.4, from 53.1 and 64.9) | not shot | | |
-
-On the 13-metric card the versions before the pixel-feel pass score 10 / 13 (turret) and 9 / 13
-(hauler).
-
-What moved the numbers, in order of effect:
-
-1. **Light bare steel** (`bare_steel`) for barrels, roofs and bumpers. Vanilla's brightest pixels
-   on small entities are worn, unpainted metal facing the sun. Wider bevels only added edge lines.
-2. **The packer's highlight pass** (`--highlights`), standing in for the paint-over's Screen
-   strokes: every vanilla turret and vehicle reaches p99 = 1.0, and renders alone stop near 0.9.
-3. **No hazard stripes on small entities.** One striped band on the turret pedestal was the
-   largest source of saturation and fine detail.
-4. **Round forms** (banded, domed `cylinder`) instead of a box head.
-
-The pixel-feel pass (2026-12-16) moved the remaining "looks different up close" metrics:
-
-| | stamp mill before → after | turret | hauler |
-|---|---|---|---|
-| fine / coarse detail | 1.14 → 0.84 | 1.03 → 0.74 | 1.49 → 0.99 |
-| mid detail (2–4 px) | 0.056 → 0.066 | 0.060 → 0.079 | 0.080 → 0.079 |
-| colour grain | 3.10 → 3.11 | 2.44 → 2.50 | 2.17 → 1.94 |
-| hard 1 px edges | 12.7 → 10.3 % | 12.5 → 12.3 % | 22.2 → 15.6 % |
-
-5. **No 1 px sharpening; contrast at the scale of parts.** With no post at all, the raw render
-   already has vanilla's fine/coarse ratio but too little mid detail. The old 1 px unsharp mask
-   added energy only at 1 px: outlines and noise. The contrast masks (`--cavity`, `--edges`) use a
-   band-pass (1 px blur minus 3 px blur) as their mask, so they deepen gaps and lift rims at
-   2–4 px without touching single pixels. A plain high-pass mask still sharpened at 1 px.
-6. **Rounded ore lumps** instead of boxes: every box edge drew a 1 px highlight line.
-7. **Weathering with hue** (chips to rust-brown and bare metal, rust tones, stains, dust, coloured
-   grain). It brings surfaces close to vanilla's baseline colour grain (median 2.7 against the gun
-   turret's 3.3), but the averages barely move: half of vanilla's colour grain comes from small
-   parts in contrasting materials (brass ammo, a rusty gear ring, rust against grey steel). That is
-   composition work for the parts library. The hauler lost some by trading its rusty-iron bed for
-   steel, to fix a saturation reading that turned out to be wrong (item 9).
-8. **Lanczos downsampling stays.** A bilinear (triangle) downsample softened the hauler toward the
-   car but made the turret softer than the gun turret.
-
-The chroma pass (2026-12-16) looked for changes that help every entity, not one benchmark:
-
-9. **Chroma replaces HSV saturation** in `score.py`, the in-game report and the packer's style
-   check. HSV saturation counts near-black pixels as colourful, and half of ours came from pixels
-   darker than 0.15. Measured as perceptual chroma, all three benchmarks sit at or below vanilla,
-   which agrees with colour grain; HSV had called the hauler too saturated, and the steel frame
-   chosen to fix that made it greyer than the car and tank. The stamp mill now shows one more miss
-   (chroma 8.16 against a band from 8.19): the sprite did not change, the measurement did. In game,
-   the stamp mill is 3.3 chroma below the oil refinery and the turret 5.1 below the gun turret;
-   the hauler matches the car.
-10. **The hauler's rusty-iron frame is back**: chroma 3.55 → 4.07 (car 4.1, tank 4.7), colour
-    grain 1.94 → 2.25.
-11. **Rust tones 0.35 → 0.7** (more brown-to-orange variation in rust): colour grain +0.1 on all
-    three, nothing else moved.
-
-Tried on all three benchmarks and dropped, because none helped all of them:
-
-| Change | Result |
-|---|---|
-| more sky light (0.8) or a fill light from the camera | brighter p95/p99 and more hard edges on all three |
-| keep the contrast passes from crushing blacks to 0 | brought the stamp mill's pure-black share into vanilla's range but pushed the turret and hauler below theirs (vanilla turrets and cars have more pure black than buildings) |
-| a per-object tint or per-object rust amount | colour grain unchanged |
-| brass or rusty bolts and rivets (a separate role) | they cover 0.4 % of the stamp mill's pixels: no change |
-| less dust and fewer stains | chroma +0.1, colour grain unchanged |
-| no denoiser (512 samples), or another downsample filter | no change: the render keeps what the scene has |
-
-So the render, denoise, downsample and post steps keep the scene's colour. The remaining gap is
-in the scene itself: vanilla pairs a warm majority with a second hue family and strong accents
-([STYLE_GUIDE.md](STYLE_GUIDE.md#colour-composition-measured)), and our sprites were almost one
-warm hue (the turret had no strongly coloured pixels; the gun turret has 7–8 %).
-
-The colour pass (2026-12-16) composed for that, measured by two new metrics (% strong colour,
-% cool colour):
-
-| | stamp mill before → after | turret | hauler |
-|---|---|---|---|
-| chroma | 8.16 → 9.33 | 6.49 → 7.46 | 4.07 → 4.56 |
-| colour grain | 3.18 → 3.65 | 2.60 → 3.80 | 2.25 → 2.69 |
-| % strong colour | 5.1 → 6.9 | 0.0 → 6.3 | 0.2 → 1.8 |
-| % cool colour | 0.8 → 3.0 | 0.0 → 3.3 | 0.1 → 0.3 |
-| in game, chroma vs peer | −3.3 → −2.2 | −5.1 → −4.3 | +0.0 → +0.7 |
-
-12. **Polished brass and copper keep their colour.** The edge highlight blended every convex edge
-    toward one neutral metal colour. Small parts are nearly all edge, so brass cartridges and
-    fittings rendered grey. The highlight now takes the bare metal's colour as far as the
-    material is metallic; painted edges still wear to grey steel.
-13. **Library paints that render like vanilla's.** Blue paint went nearly grey on lit faces (dust,
-    warm light): it is now `#2e5a82` and renders close to assembling machine 2's blue (L* 31,
-    C* 14 against 35 and 16). Rusty iron is a little lighter and oranger, so its rust patches
-    reach vanilla's orange. Across the three benchmarks these two changes raised colour grain by
-    0.4–0.8 before any spec change.
-14. **Accents where the camera looks.** The gun turret's strong colour is its brass ammo belt (new
-    part `ammo_belt`), the car's its springs. Brass hoses hidden behind the hauler's bed added
-    nothing; brass rams and red lamps on the tailgate did. A green cupola inside rims didn't
-    register; an olive ammo drum did.
-15. **Concentrated colour.** A rusty head plus brass trim pushed the turret's chroma over the gun
-    turret's; a plain dark-steel head under brass rims put it in band, with the colour in the
-    accents as on vanilla.
-
-Colour grain is still a little short on all three. More chipping, rust tones 1.0 and 16 roof
-greebles each moved the stamp mill by 0.05 or less. Vanilla's is spread over more mixed-material
-parts than ours.
-
-The form pass (2026-12-16) measured what reads as a "CAD look": the share of edges on long
-horizontal or vertical runs, and of the outline on straight runs
-([STYLE_GUIDE.md](STYLE_GUIDE.md#form-measured)). Clay and painted renders of the stamp mill gave
-the same 45 %, and removing any one part (press, belt, panels, railing, tank, chimney) moved it by
-a point at most: the whole vocabulary was boxes aligned to the grid. What changed:
-
-16. **Rounded and chamfered bodies.** `housing`, `box`, `plinth` and `hopper` take `corner`;
-    housings round their corners by default (`corner_style: chamfer` for assembling-machine
-    corners), and `batter` leans walls in. Parts mounted on a leaning wall follow it.
-17. **Pipes bend** (default radius 2.5 × the pipe's), with collars at the bends. Vents are rounded;
-    greebles turn to random angles and include small drums; tanks can lie on saddles.
-18. **Turrets stand on legs** under a toothed slewing ring. Fine teeth read as pixel noise, so the
-    ring has 12–20 chunky ones. The legged base has less plain area than the old slab, which
-    raises the turret's density metrics (fine / coarse, hard edges) for the same detail.
-19. **Tyres with staggered tread.** Full-width tread blocks drew a stack of horizontal lines;
-    this alone took the hauler's straight-line share from 50 to 41 %.
-
-The stamp mill ended at 42 % against at most 27 % for vanilla buildings: its press gantry,
-belt and roof plane kept long lines. The chemical works that replaced it is at 28 %. Closing the gap is composition: denser, overlapping
-machinery at more angles, as in vanilla's assembling machines and refinery.
-
-Light has matched vanilla for all three since the bare-steel pass. Before the
-pixel-feel pass, Gemini picked the base-game sprite every time, and its critiques agreed on what
-was left: surfaces too clean (no oil, soot, grime streaks), no loose cables, hoses or feeds, loads
-that read as loose cubes rather than a pile, and big flat light roofs that read as concrete. The
-pixel-feel pass answers the grime and the cubes, and the colour pass adds feeds (`ammo_belt`)
-and mixed-material accents; loose cables and denser parts are still to do. Critique scores also move by ±2 between runs of the same sprite, so
-compare trends, not single scores.
-
+Moved to [BENCHMARKS.md](BENCHMARKS.md).
 
 ---
 

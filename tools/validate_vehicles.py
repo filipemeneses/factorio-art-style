@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check frozen vehicle profiles on other headings and designs without refitting.
 
-    python tools/validate_vehicles.py --out docs/VEHICLE_VALIDATION.md
+    python tools/validate_vehicles.py --out docs/archive/VEHICLE_VALIDATION.md
     python tools/validate_vehicles.py --hovercraft PATH.zip --capsule PATH.zip --hauler mods/fa-ore-hauler
 
 Only read the optional legacy mod archives as sprite sheets. No legacy Lua runs.

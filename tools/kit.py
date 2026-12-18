@@ -132,11 +132,23 @@ class Paths:
 
 
 def run(cmd, quiet_prefixes=()):
-    """Run a command, stream its useful lines, return the exit code."""
+    """Run a command, stream its useful lines (and Python tracebacks), return the exit code."""
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+    in_trace = False
     for line in p.stdout:
-        if quiet_prefixes and not line.startswith(quiet_prefixes):
-            continue
+        if quiet_prefixes:
+            if line.startswith(("Traceback", "Error", "SpecError")):
+                in_trace = True
+            elif in_trace and line.startswith(("  File", "    ", "During handling", "The above exception")):
+                pass
+            elif in_trace and line.strip() and not line.startswith(" "):
+                sys.stdout.write(line)
+                in_trace = False
+                continue
+            elif line.startswith(quiet_prefixes):
+                in_trace = False
+            else:
+                continue
         sys.stdout.write(line)
     return p.wait()
 
@@ -149,22 +161,30 @@ def cmd_build(a, spec, P):
            str(P.json), "--blend", str(P.blend), "--config", str(P.config), "--report", str(P.report)]
     if a.blockout:
         cmd.append("--blockout")
-    code = run(cmd, quiet_prefixes=("[fakit]", "Traceback", "  File", "    ", "Error", "SpecError"))
+    code = run(cmd, quiet_prefixes=("[fakit]", "Traceback", "Error", "SpecError"))
     if code == 2 or not P.report.exists():
         sys.exit(f"build failed (exit {code})")
     rep = json.loads(P.report.read_text(encoding="utf-8"))
-    print_report(rep)
+    print_report(rep, verbose=getattr(a, "verbose", False))
     if code == 3 and not a.force:
         sys.exit("validation errors: fix the spec (or pass --force to carry on anyway)")
     return rep
 
 
-def print_report(rep):
+def print_report(rep, verbose=False):
     print(f"\n{rep['name']}: {rep['parts']} parts, {rep['objects']} objects "
           f"({rep['objects_per_tile']}/tile), height {rep['height_m']} m, canvas {rep['canvas']} tiles")
-    if rep["loops"]:
-        print("motions:")
-        for r in rep["loops"]:
+    loops = rep.get("loops", [])
+    if loops:
+        bad = [r for r in loops if not r["closes"]]
+        if verbose:
+            print("motions:")
+            shown = loops
+        else:
+            ok_n = len(loops) - len(bad)
+            print(f"motions: {ok_n}/{len(loops)} loops close" + (" (pass --verbose to list all)" if ok_n and not bad else ""))
+            shown = bad
+        for r in shown:
             extra = ""
             if "period_fraction" in r:
                 extra = f"  {r['per_frame_deg']} deg/frame, {r['period_fraction']} of symmetry period"
@@ -367,6 +387,7 @@ def main(argv=None):
     ap.add_argument("--force", action="store_true", help="carry on past validation errors")
     ap.add_argument("--force-mod", action="store_true", help="overwrite an existing data.lua")
     ap.add_argument("--no-build", action="store_true", help="render/pack without rebuilding the model")
+    ap.add_argument("--verbose", action="store_true", help="list every moving loop in the build report")
     ap.add_argument("--blender")
     a = ap.parse_args(argv)
     spec = load_spec(a.spec)

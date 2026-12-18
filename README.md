@@ -106,14 +106,14 @@ Open `score/NAME/scorecard.md` for the measurements, suggested changes and `wher
 kit specs and unavailable checks. The [calibration report](docs/CALIBRATION.md) shows how
 32 vanilla sprites, 384 deliberate edits and 48 additional mild vehicle edits scored.
 Five of six north-facing vehicles pass every metric when held out. In a separate
-[validation on new views and unseen sprites](docs/VEHICLE_VALIDATION.md), just 2 of 34
+[validation on new views and unseen sprites](docs/archive/VEHICLE_VALIDATION.md), just 2 of 34
 other headings passed with their design held out. Use `--heading NE` or another compass direction
 for vehicles. [Direction-aware scoring](docs/INTERIOR_VALIDATION.md) reduced diagonal interior
 straightness flags from 19 to 9 without losing edit detections. Compare matching headings.
 
 To check how any mod defines its sprites (missing files, sheet sizes, frame grids, flags,
 icons, loop seams), run `tools/lint.py PATH` with Factorio installed. See
-[lint the sprite definitions](docs/WORKFLOW.md#lint-the-sprite-definitions).
+[lint the sprite definitions](docs/LINT.md).
 
 ## What's here
 

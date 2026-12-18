@@ -1,18 +1,18 @@
 # Vehicle validation beyond the north frames
 
-Factorio 2.1.25. Compared `vehicle-v1` (old) and `vehicle-direction-v1` (new) on 66 distinct frames and 1320 edits. Frozen [measurements](peers.json) have SHA-256 prefix `f7fc81be621fdddb` after sorting JSON keys.
+Factorio 2.1.25. Compared `vehicle-v1` (old) and `vehicle-direction-v1` (new) on 66 distinct frames and 1320 edits. Frozen [measurements](../peers.json) have SHA-256 prefix `f7fc81be621fdddb` after sorting JSON keys.
 
 ## How to read the results
 
 * North frames of all six references reproduce the 16 scalar measurements within 0.00001. They are excluded from the test. The first comparison also removes the entire tested design from the reference pool. The second uses the same views with all six peers, as for a PNG.
 * Rotating vehicles use frame zero at 45° steps. Cargo and fluid wagons repeat after 180°. The cargo pod is static. The capsule uses direction slots for launch phases, so the eight samples are every third frame of 24, starting at zero. Views of one design are correlated. The two reference tables reuse the same observations.
-* A clean pass requires all 17 metrics in band. An edit counts only if it adds a failed metric or west-light check relative to that exact view under the same profile. Lost and gained compare individual cases. Both [edit suites](CALIBRATION.md) were used in calibration. The frames are held out for regression testing.
+* A clean pass requires all 17 metrics in band. An edit counts only if it adds a failed metric or west-light check relative to that exact view under the same profile. Lost and gained compare individual cases. Both [edit suites](../CALIBRATION.md) were used in calibration. The frames are held out for regression testing.
 * Only main layers are compared, with the same approximations as the reference extraction. Runtime effects, masks, shadow and footprint checks are excluded. Train wheels and moving doors are omitted. The artillery wagon uses sprite shifts without dynamic layer offsets, leaving a visible gap in some views. Spidertron omits procedural legs. Its torso and the detached pod test transfer outside the road and rail sample.
 * Mod art has no vanilla pass label. Treat its clean flags as differences to review. The hovercraft resembles the car, so visual independence is uncertain. The kit hauler's north view was reviewed earlier. Only its other directions are tested.
 
 The west-light check flagged 4 unedited views (fluid-wagon SE, artillery-wagon E, artillery-wagon SE, Ore hauler SE).
 
-Diagonal floors use [off-compass frames](vehicle-directions.json) (sorted vehicles SHA-256 prefix `c26b5cefdf95bcce`). Each peer contributes the average of the two frames 1/64 turn either side of the diagonal. The lower of the north floor and the smallest peer average sets the straight outline floor. The validation checks for duplicate artwork against training hashes. Cardinal, static and launch views retain the original bands.
+Diagonal floors use [off-compass frames](../vehicle-directions.json) (sorted vehicles SHA-256 prefix `c26b5cefdf95bcce`). Each peer contributes the average of the two frames 1/64 turn either side of the diagonal. The lower of the north floor and the smallest peer average sets the straight outline floor. The validation checks for duplicate artwork against training hashes. Cardinal, static and launch views retain the original bands.
 
 The regression gate rejected a candidate that also lowered the interior straight-line floor because it lost mild blur and contrast detections. The final model changes only the outline floor and median. The edit suites do not test silhouette redesigns.
 
