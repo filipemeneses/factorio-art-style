@@ -11,7 +11,7 @@ concept: |
   hooked fangs between short palps. Fine glowing filaments rise from the shell, arcs
   jumping between them. The fangs only ever stab cable. They never bite: they stalk to the nearest
   live electric pole, sink their fangs in and drink the current. They hatch from mounds of slate
-  eggs capped with copper and glued in amber resin.
+  brood sacs fed by charged veins beneath a living copper-red membrane.
   Mood: menacing, parasitic, crackling.
   Peers: small biter (size, gait speed), small wriggler (a small pest), biter spawner (the nest).
 
@@ -113,10 +113,16 @@ death:
 
 # The spawn mound: rendered at 64 px per tile like a building, four variations.
 nest:
-  # Generated from the reference by Hunyuan3D-2, cleaned and labelled (resin, beads, egg tips) by
-  # tools/creature_mesh.py mound. Caps, cracks, splats and arcs are the kit's.
-  mesh:
-    file: meshes/arc-mite-nest.ply
+  form: brood
+  palette:
+    hide: "#50242a"
+    hide_light: "#bc7950"
+    root: "#261a16"
+    root_light: "#805139"
+    egg: "#373945"
+    egg_light: "#819184"
+    cap: "#ad633e"
+  canvas: [4.6, 4.2]
   frames: 16
   variations: 4
   radius: 1.12         # model units: 1.85 tiles at size 1.65

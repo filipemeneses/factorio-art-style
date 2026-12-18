@@ -68,9 +68,9 @@ could have evolved on Earth.
   direction becomes a variation of a `simple-entity-with-force`; the script picks the one that faces
   the pole and places it so the wall meets the pole's side.
 - **Death** spasms, drops, rolls and curls the legs; its last frame is the corpse.
-- **Nest** is rendered at 64 px per tile like a building, in 4 turned variations: big slate eggs
-  with copper caps, amber resin, dark beads in the hollows, drips on the ground and arcs crawling over
-  it. It carries no creatures: hatchlings are units the script creates.
+- **Nest** renders at 64 px per tile in four orientations. The Arc Mite's mantle breathes
+  above fixed roots. Brood sacs swell in sequence and cracks flash as current passes
+  between copper spines. The script creates hatchlings as separate units.
 - **Size**: the spec's lengths are model units; `render.size` scales the whole scene (creature and
   nest) to tiles, so proportions stay put while the creature grows. The arc mite uses 1.65.
   Its small tier has a 1.35-tile body, with the legs extending beyond it on both sides.
@@ -124,6 +124,10 @@ See [arc_mite.yaml](../examples/arc-mite/arc_mite.yaml); every key left out take
   `death.frames`, `nest.frames`, `nest.variations`, `nest.radius`, `nest.health`.
 - `tiers`: `name`, `scale`, `health`, `speed` (tiles per tick), `drain` (`300kW`, `1.2MW`),
   `shell_tint` and `shell_alpha` (the mask layer), `glow_tint`, `min_evolution`.
+- Set `nest.form: brood` for the living dome. Set `hide`, `hide_light`, `root`, `root_light`,
+  `egg`, `egg_light` and `cap` in `nest.palette`. The roots extend beyond the collision
+  box, so check clearance and shadow edges in all four orientations. Omit `form` for
+  resin-bound eggs or an imported mound.
 - `nest.mesh`: `file` (a mound PLY from `creature_mesh.py mound`, with its `.json` beside it) and
   `fit` (share of `nest.radius` its widest half spans).
 - `behavior.type` picks `tools/creature_behaviors/<type>.lua`; the other keys go to its
@@ -132,8 +136,8 @@ See [arc_mite.yaml](../examples/arc-mite/arc_mite.yaml); every key left out take
 ## Generated parts
 
 When the lofted body cannot match a reference, generate the rigid parts locally and let the kit
-rig, light and animate them. The arc mite's shell and nest were made this way from its
-reference images:
+rig, light and animate them. The arc mite's shell and original egg mound were made this way.
+The current nest is procedural. The original mound remains a test fixture.
 
 1. **Image to mesh.** Cut the reference out onto white (`examples/local-3d/whiteout.py`). Paint out
    anything that must not be in the mesh (the mound's reference had small bugs on it: an inpaint

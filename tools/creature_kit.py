@@ -408,7 +408,7 @@ def motion_previews(spec, P, gfx):
         if not layers:
             continue
         n = info[clip]["frames"]
-        size = 512 if is_nest else 288
+        size = 608 if is_nest else 288
         headings = [0] if is_nest else ([1, 2, 3] if dirs == 4 else [4, 6, 8])
         frames = []
         for f in range(n):

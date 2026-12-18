@@ -105,6 +105,7 @@ DEFAULTS = {
              "splats": 8, "arcs": [2, 4], "cracked": 2, "canvas": [4.0, 4.0], "px_per_tile": 64,
              "mesh": None,          # {file: nest.ply (tools/creature_mesh.py mound), fit: 1.0}
              "palette": {"egg": "#363e47", "egg_light": "#5c6672", "crack": "#121417",
+                         "hide": "#50242a", "hide_light": "#bc7950", "root": "#261a16", "root_light": "#805139",
                          "resin": "#3d1d07", "resin_light": "#b5651c", "bead": "#111712",
                          "cap": "#b06c44"}},
     "render": {"size": 1.0, "canvas": [1.7, 1.7], "px_per_tile": 128, "samples": 64, "directions": 16,
@@ -1686,13 +1687,198 @@ def build_nest_mesh(spec, coll, root, mats, rng):
     return shells, glows, on_surface
 
 
+def brood_skin(name, dark, light, gloss):
+    """Mottled tissue with fine wrinkles and darker folds at contact points."""
+    mat = bpy.data.materials.new(name)
+    N = Nodes(mat)
+    co = N.new("ShaderNodeTexCoord").outputs["Object"]
+    grain = N.noise4(co, 2.7, 24, detail=3)
+    shade = N.noise4(co, 4.3, 4.5, detail=5, rough=0.62)
+    base = N.ramp(shade, [(0.36, lin(dark)), (0.64, lin(light))])
+    noise = N.new("ShaderNodeTexNoise")
+    N.link(co, noise.inputs["Vector"])
+    noise.inputs["Scale"].default_value = 6.0
+    warp = N.new("ShaderNodeVectorMath", operation="SCALE")
+    N.link(noise.outputs["Color"], warp.inputs[0])
+    warp.inputs["Scale"].default_value = 0.23
+    warped = N.new("ShaderNodeVectorMath", operation="ADD")
+    N.link(co, warped.inputs[0])
+    N.link(warp.outputs[0], warped.inputs[1])
+    cells = voronoi(N, warped.outputs[0], 5.4, feature="DISTANCE_TO_EDGE")
+    folds = N.map_range(cells.outputs["Distance"], 0.0, 0.047, 0.63, 0)
+    base = N.mix(folds, base, lin(dark))
+    b = N.bsdf()
+    N.feed(b, "Base Color", crevices(N, base, distance=0.11, low=0.22))
+    N.feed(b, "Roughness", 0.55 - gloss)
+    N.feed(b, "Coat Weight", gloss)
+    N.feed(b, "Coat Roughness", 0.28)
+    bump = N.new("ShaderNodeBump")
+    N.feed(bump, "Height", N.math("SUBTRACT", grain, N.math("MULTIPLY", folds, 0.35)))
+    N.feed(bump, "Strength", 0.51)
+    N.feed(bump, "Distance", 0.024 * SIZE)
+    N.feed(b, "Normal", bump.outputs["Normal"])
+    return mat
+
+
+def build_brood(spec, coll, root, mats):
+    """One breathing mantle over a fixed bed of fleshy roots. All positions are
+    fractions of the nest radius, including the live ends of the conductors."""
+    nd = spec["nest"]
+    pal = nd["palette"]
+    rng = random.Random(413)
+    skin = brood_skin("CR_Hide", pal["hide"], pal["hide_light"], 0.10)
+    sinew = brood_skin("CR_Sinew", pal["root"], pal["root_light"], 0.06)
+    sac = brood_skin("CR_Sac", pal["egg"], pal["egg_light"], 0.22)
+    blood = brood_skin("CR_Fold", "#34191b", pal["hide"], 0.16)
+    nerve = glow_material("CR_Nerve", "#33545a", spec["palette"]["glow"], spec["glow_strength"] * 0.55)
+    root.scale = (nd["radius"],) * 3
+    lung = empty("CR_Mantle", coll, root)
+    sacs, glows, tips = [], [], []
+
+    def part(name, me, mat, parent=lung):
+        return new_obj(name, fix_normals(me), mat, coll, parent)
+
+    def cord(name, path, radii, mat, parent=lung):
+        return part(name, tube(name, path, radii, ring=10), mat, parent)
+
+    def radial(a):
+        return Vector((math.cos(a), math.sin(a), 0))
+
+    def surface(a, v):
+        # Irregular skirt flutes grow deeper at the foot of the dome.
+        r = math.sin(v) * (0.94 + 0.054 * math.sin(3*a + v) + 0.031 * math.sin(5*a - 2*v)
+                           + 0.025 * v * math.cos(12*a + v) + 0.012 * math.sin(21*a - v))
+        return Vector((r * math.cos(a) + 0.09 * math.cos(v), 0.89 * r * math.sin(a),
+                       0.155 + 0.84 * math.cos(v) + r * 0.038 * math.sin(4*a + 2*v)))
+
+    rings = [[surface(math.tau * j / 144, 1.73 - i * 1.72 / 64) for j in range(144)] for i in range(65)]
+    part("CR_Brood", loft("CR_Brood", rings), skin)
+    # Keep the outer tips on the ground while the upper ribs ride the mantle.
+    for i in range(27):
+        a = math.tau * (i + rng.uniform(-0.23, 0.23)) / 27
+        d, side = radial(a), radial(a + math.pi / 2)
+        major = i in (1, 6, 12, 16, 23)
+        length = rng.uniform(1.38, 1.57) if major else rng.uniform(1.02, 1.29)
+        w = 0.195 if major else rng.uniform(0.08, 0.14)
+        bend = rng.uniform(-0.27, 0.27)
+        path, radii = [], []
+        for j in range(18):
+            t = j / 17
+            r = w * (1 - t**(1.8 if major else 3.6)) * (1 + 0.14 * math.sin(26*t + a)) + 0.009
+            p = d * lerp(0.64, length, t) + side * (bend * t*t + 0.04 * math.sin(t * 6 + a))
+            p.y *= 0.91
+            p.z = r * 0.76 + 0.27 * (1-t)**3
+            path.append(p)
+            radii.append(r)
+        cord("CR_Root", path, radii, sac if major else (sinew if i % 3 else blood), root)
+        if major:
+            cord("CR_Sheath", path[:11], [r * (1.2 - 0.018*j) for j, r in enumerate(radii[:11])], blood, root)
+        # Buried nodules close gaps between the large roots.
+        for k in range(3):
+            size = rng.uniform(0.055, 0.122)
+            pos = d * rng.uniform(0.94, 1.16) + side * (0.075*k)
+            pos.y *= 0.91
+            pos.z = 0.35*size
+            part("CR_Nodule", sphere_mesh("CR_Nodule", size, 14, 9, squash=0.78),
+                 sinew if k else blood, root).location = pos
+        if i % 3 == 1:
+            spur = [p + side * (0.02*j) - UP * (0.06 * (1-j/9)) for j, p in enumerate(path[5:15])]
+            cord("CR_Rootlet", spur, [0.065 * (1 - j/10) for j in range(10)], blood, root)
+
+    # Uneven clutches emerge through folded lips. Cracks follow the swelling sacs.
+    sites = [(0.0, 0.08, 0.235), (0.32, 0.66, 0.195), (1.66, 0.73, 0.24),
+             (2.81, 0.64, 0.19), (4.08, 0.72, 0.255), (5.35, 0.69, 0.175)]
+    for j in range(7):
+        sites.append((0.65 + j * math.tau/7 + rng.uniform(-0.11, 0.11),
+                      rng.uniform(1.15, 1.37), rng.uniform(0.125, 0.205)))
+    for i, (a, v, r) in enumerate(sites):
+        p = surface(a, v)
+        n = radial(a) * math.sin(v) + UP * math.cos(v)
+        node = empty("CR_Follicle", coll, lung)
+        node.location = p - n * (r * 0.18)
+        node.rotation_euler = (n.to_track_quat("Z", "Y").to_matrix() @
+                               Matrix.Rotation(rng.uniform(-0.6, 0.6), 3, "Z")).to_euler()
+        # Roll the lip back into the dome instead of laying a ring on top.
+        rings = []
+        for width, z in [(1.46, -0.86), (1.33, -0.34), (1.18, 0.11), (1.01, 0.23),
+                         (0.91, 0.24), (0.83, 0.16), (0.79, -0.18)]:
+            row = []
+            for j in range(36):
+                t = math.tau * j/36
+                w = r * width * (1 + 0.055 * math.cos(3*t+a) + 0.035 * math.sin(5*t-v))
+                row.append(Vector((0.82*w*math.cos(t), w*math.sin(t), r*(z+0.105*math.sin(2*t+a)))))
+            rings.append(row)
+        lip = loft("CR_Lip", rings, cap=False)
+        for poly in lip.polygons:
+            poly.material_index = int(poly.index >= 4*36)
+        new_obj("CR_Lip", lip, [skin, blood], coll, node)
+        egg = part("CR_BroodSac", loft("CR_BroodSac", ellipsoid_rings(Vector(), (r*0.735, r*0.91, r*0.67),
+                                                                  32, 18)), sac if i % 4 else sinew, node)
+        sacs.append(egg)
+        if i in (1, 3, 4, 7, 11):
+            for angle in (0.0, 2.25, 4.45):
+                seam = []
+                for j in range(7):
+                    t = 0.14*j
+                    theta = angle + rng.uniform(-0.22, 0.22)
+                    seam.append(Vector((0.735*t*math.cos(theta), 0.91*t*math.sin(theta),
+                                        0.67*math.sqrt(1-t*t))) * r)
+                line = cord("CR_SacSeam", seam, [r * (0.051 - 0.006*j) for j in range(7)], nerve, egg)
+                glows.append(no_spill(line))
+
+    # Pairs of curved copper spines on vascular ridges conduct the discharges.
+    for i, a in enumerate((1.02, 2.24, 3.45, 4.80, 5.98)):
+        path = [surface(a + 0.105*math.sin(j*0.46+a), 1.64 - 0.068*j) for j in range(19)]
+        cord("CR_Ridge", path, [0.067 - j*0.0028 for j in range(19)], blood)
+        vein = [p + (p - UP*0.15).normalized() * (0.063 - j*0.0028) for j, p in enumerate(path)]
+        glows.append(no_spill(cord("CR_Channel", vein, [0.010] * len(vein), nerve)))
+        if i in (0, 2, 3):
+            pair = []
+            for j, sign in ((10, 1), (17, -1)):
+                p = path[j]
+                n = (p - UP*0.15).normalized()
+                spine = [p + n*(0.23*t) + radial(a)*(sign*0.105*t*t) for t in (0, .2, .5, .8, 1)]
+                cord("CR_Conductor", spine, [0.10, 0.092, 0.063, 0.037, 0.014], mats["cap"])
+                pair.append(spine[-1])
+            tips.append(pair)
+    mats["brood"] = lung, tips
+    return root, sacs, glows, mats
+
+
+def pulse_brood(nd, sacs, glows, mats, coll, start):
+    lung, tips = mats["brood"]
+    rng = random.Random(59)
+    for f in range(nd["frames"]):
+        frame = start + f
+        phase = math.tau * f / nd["frames"]
+        breath = math.sin(phase) - 0.18 * math.sin(2 * phase)
+        lung.scale = (1 + 0.008*breath, 1 + 0.012*breath, 1 + 0.055*breath)
+        lung.keyframe_insert("scale", frame=frame)
+        for j, egg in enumerate(sacs):
+            egg.scale.z = 1 + 0.19 * math.sin(phase - j*0.67)
+            egg.keyframe_insert("scale", frame=frame)
+        for j, line in enumerate(glows):
+            charge = 0.045 + 0.72 * (0.5 + 0.5 * math.cos(phase - j*1.1))**4
+            line.color = (charge, charge, charge, 1)
+            line.keyframe_insert("color", frame=frame)
+        for j, (a, b) in enumerate(tips):
+            if (f - round(j * nd["frames"] / len(tips))) % nd["frames"] >= 2:
+                continue
+            path = bolt(a, b, rng, 0.15, lift=0.075)
+            arc = new_obj("CR_NestArc", tube("CR_NestArc", path, [0.008]*len(path), ring=5),
+                          mats["arc"], coll, lung)
+            no_spill(arc)
+            arc.visible_shadow = False
+            key_visible_on(arc, frame)
+    return {"frames": nd["frames"]}
+
+
 def build_nest(spec, coll, pivot, arc_mat):
-    """The spawn mound: big slate eggs heaped in two layers, each with a copper cap, glued in
-    amber resin with small dark beads in the hollows and drips on the ground; one or two eggs
-    cracked open with light inside. Arcs crawl over it (one set per frame). With nest.mesh the
-    heap is a generated mesh instead (build_nest_mesh)."""
+    """Build a living brood dome, imported mound or cluster of resin-bound eggs."""
     nd = spec["nest"]
     mats = nest_materials(nd, spec["palette"]["glow"], spec["glow_strength"], arc_mat)
+    if nd.get("form") == "brood":
+        return build_brood(spec, coll, empty("CR_NestRoot", coll, pivot), mats)
     if nd.get("mesh"):
         root = empty("CR_NestRoot", coll, pivot)
         shells, glows, snap = build_nest_mesh(spec, coll, root, mats, random.Random(42))
@@ -1778,6 +1964,8 @@ def build_nest(spec, coll, pivot, arc_mat):
 
 
 def clip_nest(nd, shells, glows, mats, coll, root, start):
+    if "brood" in mats:
+        return pulse_brood(nd, shells, glows, mats, coll, start)
     n = nd["frames"]
     rng = random.Random(9)
     lo, hi = nd["arcs"]

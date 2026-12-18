@@ -37,6 +37,24 @@ The [Arc Mite spec](../../../../examples/arc-mite/arc_mite.yaml) and
    peers and the in-game report for appearance. The building and vehicle score bands do not
    cover units.
 
+#### Organic nests
+
+Use `nest.form: brood` for a living dome like the [Arc Mite nest](../../../../examples/arc-mite/preview/nest.gif).
+
+- Shape one continuous mantle first. Recess sacs into folds of skin and vary their size,
+  tilt and spacing. Identical slits read as eyes. Split a few sacs along branching cracks
+  and leave others intact.
+- Anchor the base with uneven clusters of thick roots, tapering offshoots and small nodules
+  that fill gaps at ground level. Keep roots planted as the mantle breathes. Stagger the
+  swelling of individual sacs so the whole mound doesn't expand in unison.
+- Let the anatomy carry the creature's theme. On the Arc Mite, current travels along raised
+  veins and flashes between pairs of copper spines. Parent the arcs to the moving mantle,
+  check both ends against the tips on every active frame and leave quiet frames between bursts.
+- Check all four orientations for clipped roots and shadows. Increase `nest.canvas` for render
+  margins. Changing `nest.radius` also changes collision and selection boxes. Compare ground
+  contact, silhouette and glow beside a spawner in [daylight](../../../../examples/arc-mite/ingame/nest.png)
+  and [darkness](../../../../examples/arc-mite/ingame/nest-night.png). Confirm hatching in the game report.
+
 ### Lessons from Reedworks
 
 - For damaged concrete, check the [chip placement guide](../../../../docs/REFERENCE.md#chipped-silhouettes-and-quieter-surfaces).

@@ -203,6 +203,7 @@ script.on_event(defines.events.on_tick, function(e)
     shot("close.png", { -9, -3, 1, 4 }, 4, 0)
     shot("close-night.png", { -9, -3, 1, 4 }, 4, 0.5)
     shot("nest.png", { -16, NEST_Y - 5, 10, NEST_Y + 4 }, 2, 0)
+    shot("nest-night.png", { -16, NEST_Y - 5, 10, NEST_Y + 4 }, 2, 0.5)
   elseif t == T.drain then
     -- six seconds without new latches, so the five-second window holds only steady feeding
     check("drain", { flow = drain_flow(storage.polesA[3]) })

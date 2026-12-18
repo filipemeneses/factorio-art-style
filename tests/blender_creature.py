@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT / "blender"))
 from fakit import creature
 
 MESHES = ROOT / "examples" / "arc-mite" / "meshes"
-CREATURE_PARTS = ("CR_L", "CR_Plate", "CR_Head", "CR_Whisker", "CR_Antenna", "CR_Eye", "CR_Body", "CR_Probe",
+CREATURE_PARTS = ("CR_Plate", "CR_Head", "CR_Whisker", "CR_Antenna", "CR_Eye", "CR_Body", "CR_Probe",
                   "CR_Arc", "CR_Shell", "CR_Node", "CR_Palp", "CR_Fangs", "CR_Socket")
 
 
@@ -86,7 +86,8 @@ def check(user_spec, label):
     # the nest: eggs, resin, beads and arcs only
     nest = bpy.data.collections[creature.NEST_COLL]
     names = [o.name for o in nest.all_objects]
-    assert not [x for x in names if x.startswith(CREATURE_PARTS)], [x for x in names if x.startswith(CREATURE_PARTS)]
+    legs = {s.name for leg in cr.legs for s in leg["segs"] + leg["joints"]}
+    assert not [x for x in names if x.startswith(CREATURE_PARTS) or x in legs], names
     assert not set(nest.all_objects) & set(bpy.data.collections[creature.COLL].all_objects)
     return spec, cr, info, names
 
@@ -129,10 +130,38 @@ for leg in cr.legs:                       # hips under the shell, inside its out
 tips = json.loads((MESHES / "arc-mite-nest.json").read_text(encoding="utf-8"))["tips"]
 caps = [x for x in names if x.startswith("CR_Cap") and not x.startswith("CR_CapRim")]
 assert "CR_Mound" in names and len(caps) == len(tips) >= 4, (len(caps), len(tips))
+
+
+def check_brood(frames):
+    nest = bpy.data.collections[creature.NEST_COLL]
+    roots = [o for o in nest.all_objects if o.name.startswith("CR_Root")]
+    sacs = [o for o in nest.all_objects if o.name.startswith("CR_BroodSac")]
+    horns = [o for o in nest.all_objects if o.name.startswith("CR_Conductor")]
+    bolts = [o for o in nest.all_objects if o.name.startswith("CR_NestArc")]
+    assert roots and len(sacs) > 1 and horns and bolts
+    heights, flashes = [], []
+    for f in range(frames):
+        bpy.context.scene.frame_set(creature.CLIP_START["nest"] + f)
+        if f == 0:
+            planted = [o.matrix_world.copy() for o in roots]
+        assert all(o.matrix_world == m for o, m in zip(roots, planted))
+        heights.append(sacs[0].matrix_world.to_scale().z)
+        active = [o for o in bolts if not o.hide_render]
+        flashes.append(bool(active))
+        tips = [h.matrix_world @ h.data.vertices[-1].co for h in horns]
+        for arc in active:
+            for k in (-2, -1):
+                p = arc.matrix_world @ arc.data.vertices[k].co
+                assert min((p - tip).length for tip in tips) < 1e-5, (f, p)
+    assert any(flashes) and not all(flashes)
+    assert max(heights) > 1.15 * min(heights)
+
+
 if "--" in sys.argv:
     source = Path(sys.argv[sys.argv.index("--") + 1])
     spec, cr, info, names = check(json.loads(source.read_text(encoding="utf-8")), "arc-mite")
     assert len(cr.legs) == 8
+    check_brood(spec["nest"]["frames"])
     assert abs(cr.shape.W - spec["body"]["mesh"]["width"]) < 1e-3
     assert abs(cr.shape.floor - spec["body"]["clearance"]) < 1e-5
     for side in (-1, 1):

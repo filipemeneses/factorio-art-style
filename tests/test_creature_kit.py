@@ -30,9 +30,14 @@ class SpecTests(unittest.TestCase):
 
     def test_mesh_files_resolve_beside_the_spec(self):
         spec = ck.load_spec(Path(__file__).resolve().parents[1] / "examples" / "arc-mite" / "arc_mite.yaml")
-        for part in ("body", "nest"):
-            f = Path(spec[part]["mesh"]["file"])
-            self.assertTrue(f.is_absolute() and f.exists(), f)
+        self.assertEqual(spec["nest"]["form"], "brood")
+        self.assertTrue(Path(spec["body"]["mesh"]["file"]).is_file())
+        with tempfile.TemporaryDirectory() as tmp:
+            example = Path(tmp) / "mesh.yaml"
+            example.write_text("tiers: []\nbody: {mesh: {file: shell.ply}}\nnest: {mesh: {file: mound.ply}}\n")
+            spec = ck.load_spec(example)
+            for part in ("body", "nest"):
+                self.assertEqual(Path(spec[part]["mesh"]["file"]).parent, example.parent.resolve())
 
 
 class LuaTests(unittest.TestCase):

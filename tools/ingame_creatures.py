@@ -11,7 +11,7 @@ the mod's own counters and the network's power statistics. Frozen vanilla peers 
 medium biter, small wriggler with Space Age) stand beside your tiers, and your nest beside a
 biter spawner.
 
-Saves day.png, night.png, close.png, close-night.png, nest.png, fed.png, refuge.png,
+Saves day.png, night.png, close.png, close-night.png, nest.png, nest-night.png, fed.png, refuge.png,
 turret.png, peers.png and report.md (pass or fail per check, the numbers behind it, and the
 peers' brightness against bare ground).
 """
@@ -32,7 +32,7 @@ import ingame_shot as ig  # noqa: E402
 from creature_kit import load_spec  # noqa: E402
 
 PEERS = ["small-biter", "medium-biter", "small-wriggler-pentapod"]
-SHOTS = ("day.png", "night.png", "close.png", "close-night.png", "nest.png", "fed.png", "refuge.png",
+SHOTS = ("day.png", "night.png", "close.png", "close-night.png", "nest.png", "nest-night.png", "fed.png", "refuge.png",
          "turret.png", "peers.png")
 PPT = 64          # zoom 2
 
