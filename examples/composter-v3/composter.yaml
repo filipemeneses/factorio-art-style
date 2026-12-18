@@ -1,0 +1,83 @@
+name: fa-composter
+title: Composter
+kind: building
+tiles: [5, 5]
+loop: 24
+animation_speed: 0.25
+keywords: [weathered, agricultural, rotary]
+palette: {paint: green, frame: iron, metal: steel, accent: red, trim: hazard}
+prototype:
+  copy: assembling-machine/assembling-machine-2
+  crafting_categories: [composting]
+  crafting_speed: 1
+render: {device: cpu, samples: 12, supersample: 1, exposure: .16, weathering: {chips: .95, streaks: .9, grain: .07, hue: .19, dust: .32}}
+pack: {texture_damping: .35, edges: .17, highlights: .68, cavity: .58}
+reference:
+  regions:
+    - {feature: Feed hopper, box: [.18,.17,.4,.39], parts: [hopper, shredder], decision: Raise the timber charge above the rear grinder.}
+    - {feature: Aeration, box: [.12,.29,.51,.61], parts: [air, return_line, valve], decision: Return air through twin elbows on the west.}
+    - {feature: Exhaust, box: [.45,.01,.59,.33], parts: [separator, stack, steam], decision: Vent only during production.}
+    - {feature: Rotary drum, box: [.31,.29,.71,.66], parts: [drum, wheel], decision: Run the drum northeast with the drive exposed southwest.}
+    - {feature: Drive, box: [.22,.51,.45,.78], parts: [motor, left, right], decision: Mount the bearing above a braced foot.}
+    - {feature: Discharge, box: [.54,.48,.83,.83], parts: [chute, discharge, bin, mulch, walk], decision: Pass mulch through a gap in the service deck.}
+parts:
+  - {id: deck, type: plinth, size: [4.44,4.28], height: .15, plates: 0, corner: .8, trim: null}
+  - {id: bed, type: housing, size: [2.04,3.12,.54], at: [.25,0], z: .15, rot: -53, paint: iron}
+  - {id: shredder, type: housing, size: [1.32,1.26,1.42], at: [-1.34,1.21], rot: 28, z: .15, mask: true, louvres: [{face: south, at: [0,.79], size: [.84,.46]}]}
+  - {id: hopper, type: chipper, on: shredder, rot: 24, size: [1.72,1.58,1.07], shake: .021, sticks: 14, seed: 43}
+  - {id: cutter, type: gears, on: shredder.south, at: [-0.18,.78], teeth: [16,12], module: .039, turns: .75, plate: false}
+  - {id: feeder, type: pipe, path: [[-1.26,1.24,1.1],[.74,1.24,1.1],[.74,.44,1.1]], radius: .28, bend: .34}
+  - {id: separator, type: pressure_vessel, radius: .5, height: 2.13, at: [.46,1.77], z: .15}
+  - {id: stack, type: chimney, on: separator, radius: .21, height: .72, cap: false, bands: 2}
+  - {id: steam, type: mist, on: stack, profile: plume, playback: working, height: 1.55, density: 1.48, width: .64, wind: [.23,0]}
+  - {id: breather, type: tank, radius: .34, height: 1.42, paint: brass, at: [1.54,1.77], z: .15}
+  - {id: bypass, type: pipe, path: [[.46,1.77,1.82],[1.54,1.77,1.82],[1.54,1.77,1.36]], radius: .092}
+  - {id: air, type: pipe, path: [[-1.96,-0.78,.15],[-1.96,-0.78,1.48],[-1.96,.49,1.48],[-1.31,.49,1.48]], radius: .185}
+  - {id: return_line, type: pipe, path: [[-1.48,-0.55,.15],[-1.48,-0.55,1.19],[-1.48,.16,1.19],[-0.38,.16,1.19]], radius: .16}
+  - {id: valve, type: valve, at: [-1.96,-1,.69], radius: .16}
+  - id: drum
+    type: rotary_drum
+    rotating_straps: true
+    finish: rust_orange
+    at: [.25,0]
+    z: .4
+    rot: -53
+    wear:
+      - {target: hoop, kind: oxide, at: [-0.42, -1.31, 1.99], radii: [.33,.2,.23]}
+      - {target: hoop, kind: oxide, at: [.41,1.31,2], radii: [.24,.2,.25]}
+  - {id: wheel, type: flywheel, radius: .85, at: [-1,-0.94], z: .43, rot: -53, stand: false, spokes: 8, turns: .125, paint: pipe}
+  - {id: hub, type: cylinder, axis: y, at: [-1.17,-1.07], z: 1.18, radius: .22, height: .34, rot: -53, rims: true, paint: brass}
+  - {id: left, type: beam, from: [-1.62,-0.57,.16], to: [-1.22,-1.1,1.4], size: .17, paint: green}
+  - {id: right, type: beam, from: [-0.82,-1.63,.16], to: [-1.22,-1.1,1.4], size: .17, paint: green}
+  - {id: motor, type: motor, at: [-1.57,-1.69], radius: .29, length: .83, z: .15, rot: 37, paint: blue}
+  - {id: belt, type: beam, from: [-1.34,-1.2,1.44], to: [-1.73,-1.8,.42], size: .09, paint: rubber}
+  - {id: walk, type: catwalk, size: [.97,.55], rails: [south, east], at: [1.86,-0.77], z: .93, rot: 25}
+  - {id: pier, type: box, at: [1.89,-0.77], size: [.26,.37,.84], z: .15, paint: steel}
+  - {id: ladder, type: ladder, at: [2.02,-1.09], height: 1.07, rot: 25}
+  - {id: chute, type: housing, at: [1.08,-1.15], z: .34, size: [1,.89,1.32], paint: iron, roof_paint: pipe}
+  - {id: mouth, type: box, at: [1.08,-1.61], size: [.85,.076,.74], paint: rubber, z: .83}
+  - {id: brow, type: box, at: [1.08,-1.68], size: [.98,.24,.092], paint: pipe_flange, z: 1.55}
+  - {id: cheek_l, type: beam, from: [.645,-1.62,1.36], to: [.645,-1.92,.66], size: .094, paint: iron}
+  - {id: cheek_r, type: beam, from: [1.515,-1.62,1.36], to: [1.515,-1.92,.66], size: .094, paint: iron}
+  - {id: discharge, type: granular_fall, at: [1.08,-1.67], z: .72, width: .79, reach: .45, height: .78, count: 100, playback: working}
+  - {id: bin, type: hopper, at: [1.08,-1.91], top: [1.53,1.15], bottom: [1.35,1.06], height: .43, legs: 0, z: .14, paint: green, load: null}
+  - {id: mulch, type: mulch_heap, at: [1.08,-1.94], size: [1.40,1,.39], z: .478, seed: 18, clods: 285}
+  - {id: cabinet, type: housing, size: [.64,.55,.94], at: [-0.17,-1.84], z: .15, rot: -16, paint: cream, mask: true}
+  - {id: run, type: lamp, on: cabinet.south, at: [.11,.56], color: green, size: .2}
+  - {id: heat, type: lamp, on: cabinet.south, at: [.11,.29], color: orange, size: .14}
+
+  - {id: coupling, type: pipe, path: [[-0.81,-1.54,.33],[-0.81,-2.14,.33],[-0.81,-2.14,.04]], radius: .154, bend: .21}
+  - {id: guard, type: railing, length: .73, height: .43, at: [.13,-1.42], z: 1.06, rot: 23, paint: hazard}
+  - {id: ledge, type: catwalk, size: [.82,.41], at: [.1,-1.26], z: .94, rot: 23, rails: []}
+
+motion_statuses: [working, item_ingredient_shortage]
+motion_checks:
+  wood: {box: [-109,-156,-63,-139], playback: working}
+  rim: {box: [-146,-164,-112,-140], playback: working}
+  knives: {box: [-104,-133,-54,-110], playback: working}
+  spokes: {box: [-89,12,-64,43], playback: working}
+  front_strap: {box: [-13,-56,-7,-50], playback: working}
+  rear_strap: {box: [36,-82,42,-76], playback: working}
+  seams: {box: [1,-72,40,-36], playback: working}
+  steam: {box: [23,-212,55,-184], playback: working}
+  outlet: {box: [52,45,85,73], playback: working}

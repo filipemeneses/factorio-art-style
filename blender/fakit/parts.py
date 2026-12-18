@@ -18,7 +18,7 @@ import random
 import zlib
 
 from mathutils import Vector
-from . import living, wetlands, reclamation, understory
+from . import living, wetlands, reclamation, understory, organics
 
 from .geo import add_bevel, add_solidify, resolve_material, rrect, set_smooth
 
@@ -30,6 +30,10 @@ def resolve(b, key):
 # Defaults per part type. The compiler merges these under the spec's own keys.
 # ---------------------------------------------------------------------------------------------
 DEFAULTS = {
+    "rotary_drum": {"radius": 1, "length": 2.84, "turns": -.125, "sectors": 8, "teeth": 48, "paint": "@paint"},
+    "chipper": {"size": [1.6, 1.5, 1], "sticks": 12, "seed": 1, "turns": .5, "paint": "@paint"},
+    "mulch_heap": {"size": [1.3, .9, .38], "clods": 175, "seed": 1},
+    "granular_fall": {"width": .7, "height": .65, "reach": .48, "cycles": 3, "count": 46, "seed": 1},
     "plinth":    {"size": None, "height": 0.16, "paint": "@deck", "trim": "@trim", "bolts": True, "plates": 0.0,
                   "corner": 0.3},
     "housing":   {"size": [2.0, 2.0, 1.2], "paint": "@paint", "frame": "@frame", "roof_paint": "@paint", "panels": "riveted",
@@ -80,7 +84,8 @@ DEFAULTS = {
     "rocker":    {"length": 1.0, "angle": 18.0, "cycles": 1, "phase": 0.0, "paint": "@accent"},
 }
 
-MOVING_TYPES = {"fan", "flywheel", "gears", "crank_press", "piston", "conveyor", "rocker"}
+MOVING_TYPES = {"fan", "flywheel", "gears", "crank_press", "piston", "conveyor", "rocker",
+                "rotary_drum", "chipper", "granular_fall"}
 
 
 def _rng(p):
@@ -1222,6 +1227,8 @@ def pedestal(b, p):
 
 
 BUILDERS = {
+    "rotary_drum": organics.rotary_drum, "chipper": organics.chipper,
+    "mulch_heap": organics.mulch_heap, "granular_fall": organics.granular_fall,
     "pressure_vessel": reclamation.pressure_vessel, "catwalk": reclamation.catwalk,
     "climber": reclamation.climber, "handwheel": reclamation.handwheel,
     "sight_pipe": reclamation.sight_pipe, "kiosk": reclamation.kiosk,

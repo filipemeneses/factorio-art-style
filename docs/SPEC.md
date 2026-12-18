@@ -323,6 +323,37 @@ crusher head, a bin, a pump), not the whole building, and assemble them with kit
 
 ### Moving parts
 
+#### Rotary equipment and organic material
+
+These independent building parts are used together in [Composter V2](../examples/composter-v2/composter.yaml).
+Dimensions are metres. Each part can also be used on its own.
+
+| Part | Options and defaults | Placement and motion |
+|---|---|---|
+| `rotary_drum` | `radius: 1`, `length: 2.84`, `sectors: 8`, `teeth: 48`, `turns: -0.125`, `paint: "@paint"` | Runs along local Y, axle at Z = radius. Three overlapping courses, the two inner straps and their bolts turn with the toothed rim. Set `rotating_straps: false` for the fixed V2 straps. Stationary bearing hoops support localized wear on `hoop`, `lip` and `bolt`. |
+| `chipper` | `size: [1.6,1.5,1]`, `sticks: 12`, `seed: 1`, `turns: 0.5`, `paint: "@paint"` | Open hopper with a rear grate, split timber and a front roller. Leave a sight line to the blades across the shaft. |
+| `mulch_heap` | `size: [1.3,0.9,0.38]`, `clods: 175`, `seed: 1` | Static loose material. Set the bottom slightly below the rim of an empty hopper with `load: null`. Leave space for the irregular edge. |
+| `granular_fall` | `width: 0.7`, `height: 0.65`, `reach: 0.48`, `cycles: 3`, `count: 46`, `seed: 1` | Emits at local [0, 0, height] and lands near [0, -reach, 0]. Use `playback: working` to hide the flow when starved. Choose a positive integer number of cycles per loop. |
+
+Set `finish: rust_orange` on a `rotary_drum` for orange oxide, exposed steel and
+circumferential scratches. The default `steel` finish preserves the original grey
+plates. The `paint` option still controls the outer hoops. Each course uses a
+different wear pattern in local coordinates so the finish turns with the plates.
+
+On a `chipper`, `shake` controls feed vibration in metres (0–0.04, default 0).
+Try `shake: 0.021` at 64 px/tile. The feed throat rocks around the fixed shaft
+and each stick lifts, settles and tilts at a seeded phase. Use at least 24 frames
+to show the four lateral oscillations and three hops per loop. Keep the chipper
+in the main animation so it remains visible when idle.
+See [Composter V3](../examples/composter-v3/composter.yaml) for both settings.
+
+Choose at least four drum sectors and a tooth count divisible by the sector count,
+with at least two teeth per sector. One sector per loop gives an exact repeat.
+For a six-sector drum use 36 teeth and `turns: -0.16666666666666666`.
+An optional kit flywheel with a matching spoke count uses the opposite sign for
+`turns` because the flywheel builder reverses its spin. The chipper repeats every
+sixth of a turn. Keep bolt heads and blades large enough to resolve at gameplay zoom.
+
 | Type | Parameters (defaults) | Motion |
 |---|---|---|
 | `fan` | `radius` 0.45, `blades` 6, `turns` 0.5 | Rotor spins in a shroud. Mount it on a top face. |

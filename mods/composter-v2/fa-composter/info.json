@@ -1,0 +1,11 @@
+{
+  "name": "fa-composter",
+  "version": "0.2.0",
+  "title": "Composter",
+  "author": "factorio-art-style kit",
+  "factorio_version": "2.1",
+  "dependencies": [
+    "base >= 2.1", "? space-age"
+  ],
+  "description": "Turn organic waste and crushed coal into enriched soil for pollution-absorbing woodland buffers."
+}

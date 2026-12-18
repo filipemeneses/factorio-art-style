@@ -1,0 +1,81 @@
+name: fa-composter
+title: Composter
+kind: building
+tiles: [5, 5]
+loop: 24
+animation_speed: 0.25
+keywords: [weathered, agricultural, rotary]
+palette: {paint: green, frame: iron, metal: steel, accent: red, trim: hazard}
+prototype:
+  copy: assembling-machine/assembling-machine-2
+  crafting_categories: [composting]
+  crafting_speed: 1
+render: {device: cpu, samples: 12, supersample: 1, exposure: .16, weathering: {chips: .95, streaks: .9, grain: .07, hue: .19, dust: .32}}
+pack: {texture_damping: .35, edges: .17, highlights: .68, cavity: .58}
+reference:
+  regions:
+    - {feature: Feed hopper, box: [.18,.17,.4,.39], parts: [hopper, shredder], decision: Raise the timber charge above the rear grinder.}
+    - {feature: Aeration, box: [.12,.29,.51,.61], parts: [air, return_line, valve], decision: Return air through twin elbows on the west.}
+    - {feature: Exhaust, box: [.45,.01,.59,.33], parts: [separator, stack, steam], decision: Vent only during production.}
+    - {feature: Rotary drum, box: [.31,.29,.71,.66], parts: [drum, ribs, wheel], decision: Run the drum northeast with the drive exposed southwest.}
+    - {feature: Drive, box: [.22,.51,.45,.78], parts: [motor, left, right], decision: Mount the bearing above a braced foot.}
+    - {feature: Discharge, box: [.54,.48,.83,.83], parts: [chute, bin, walk], decision: Pass mulch through a gap in the service deck.}
+parts:
+  - {id: deck, type: plinth, size: [4.44,4.28], height: .15, plates: 0, corner: .8, trim: iron}
+  - {id: bed, type: housing, size: [2.04,3.12,.54], at: [.25,0], z: .15, rot: -53, paint: iron}
+  - {id: shredder, type: housing, size: [1.32,1.26,1.42], at: [-1.34,1.21], rot: 28, z: .15, mask: true, louvres: [{face: south, at: [0,.79], size: [.84,.46]}]}
+  - {id: hopper, type: hopper, on: shredder, rot: 24, top: [1.57,1.44], bottom: [.88,.8], height: .92, legs: 0, load: iron, fill: .53, chunks: 46, heap: .18, paint: green}
+  - {id: cutter, type: gears, on: shredder.south, at: [-0.18,.78], teeth: [16,12], module: .039, turns: .75, plate: false}
+  - {id: feeder, type: pipe, path: [[-1.26,1.24,1.1],[.74,1.24,1.1],[.74,.44,1.1]], radius: .28, bend: .34}
+  - {id: separator, type: pressure_vessel, radius: .5, height: 2.13, at: [.46,1.77], z: .15}
+  - {id: stack, type: chimney, on: separator, radius: .21, height: .72, cap: false, bands: 2}
+  - {id: steam, type: mist, on: stack, profile: plume, playback: working, height: 1.55, density: .82, width: .52, wind: [.23,0]}
+  - {id: breather, type: tank, radius: .34, height: 1.42, paint: brass, at: [1.54,1.77], z: .15}
+  - {id: bypass, type: pipe, path: [[.46,1.77,1.82],[1.54,1.77,1.82],[1.54,1.77,1.36]], radius: .092}
+  - {id: air, type: pipe, path: [[-1.96,-0.78,.15],[-1.96,-0.78,1.48],[-1.96,.49,1.48],[-1.31,.49,1.48]], radius: .185}
+  - {id: return_line, type: pipe, path: [[-1.48,-0.55,.15],[-1.48,-0.55,1.19],[-1.48,.16,1.19],[-0.38,.16,1.19]], radius: .16}
+  - {id: valve, type: valve, at: [-1.96,-1,.69], radius: .16}
+  - {id: drum, type: cylinder, axis: y, at: [.25,0], z: .4, radius: 1, height: 2.84, rot: -53, paint: iron, bands: 0, rims: true}
+  - {id: ribs, type: mesh, file: flights.obj, size: 2.10, at: [.25,0], z: .35, rot: -53, paint: steel, spin: {axis: y, turns: -0.125, symmetry: 8, pivot: center}}
+  - {id: front, type: cylinder, axis: y, at: [-0.79,-0.782], z: .33, radius: 1.07, height: .22, rims: false, rot: -53}
+  - {id: back, type: cylinder, axis: y, at: [1.29,.782], z: .33, radius: 1.07, height: .22, rims: false, rot: -53}
+  - {id: recess, type: cylinder, axis: y, at: [-0.89,-0.86], z: .51, radius: .89, height: .08, rot: -53, paint: rubber}
+  - {id: wheel, type: flywheel, radius: .91, at: [-1,-0.94], z: .37, rot: -53, stand: false, spokes: 8, turns: .125, paint: pipe}
+  - {id: hub, type: cylinder, axis: y, at: [-1.17,-1.07], z: 1.18, radius: .22, height: .34, rot: -53, rims: true, paint: brass}
+  - {id: left, type: beam, from: [-1.62,-0.57,.16], to: [-1.22,-1.1,1.4], size: .17, paint: green}
+  - {id: right, type: beam, from: [-0.82,-1.63,.16], to: [-1.22,-1.1,1.4], size: .17, paint: green}
+  - {id: motor, type: motor, at: [-1.57,-1.69], radius: .29, length: .83, z: .15, rot: 37, paint: blue}
+  - {id: belt, type: beam, from: [-1.34,-1.2,1.44], to: [-1.73,-1.8,.42], size: .09, paint: rubber}
+  - {id: walk, type: catwalk, size: [.97,.55], rails: [south, east], at: [1.86,-0.77], z: .93, rot: 25}
+  - {id: pier, type: box, at: [1.89,-0.77], size: [.26,.37,.84], z: .15, paint: steel}
+  - {id: ladder, type: ladder, at: [2.02,-1.09], height: 1.07, rot: 25}
+  - {id: chute, type: housing, at: [1,-1.1], z: .33, size: [.84,.86,1.03], paint: iron, roof_paint: pipe}
+  - {id: mouth, type: box, on: chute.south, at: [0,.15], size: [.66,.09,.7], paint: rubber}
+  - {id: discharge, type: conveyor, length: .84, width: .59, height: .24, at: [1,-1.66], z: .58, rot: -90, load: coal, spacing: .21, pitches: 1}
+  - {id: bin, type: hopper, at: [1,-1.97], top: [1.24,.99], bottom: [1.06,.89], height: .43, legs: 0, z: .14, paint: green, fill: .87, heap: .22, chunks: 165, load: coal}
+  - {id: cabinet, type: housing, size: [.64,.55,.94], at: [-0.17,-1.84], z: .15, rot: -16, paint: cream, mask: true}
+  - {id: run, type: lamp, on: cabinet.south, at: [.11,.56], color: green, size: .2}
+  - {id: heat, type: lamp, on: cabinet.south, at: [.11,.29], color: orange, size: .14}
+
+
+
+
+  - {id: strap1, type: cylinder, axis: y, at: [-0.125,-0.282], z: .352, radius: 1.048, height: .098, rot: -53, paint: pipe}
+  - {id: strap2, type: cylinder, axis: y, at: [.625,.282], z: .352, radius: 1.048, height: .098, rot: -53, paint: pipe}
+  - {id: grate1, type: beam, from: [-1.93,1.21,2.24], to: [-0.95,1.65,2.24], size: .045, paint: steel}
+  - {id: grate2, type: beam, from: [-1.84,1.01,2.24], to: [-0.86,1.45,2.24], size: .045, paint: steel}
+  - {id: grate3, type: beam, from: [-1.75,.81,2.24], to: [-0.77,1.25,2.24], size: .045, paint: steel}
+  - {id: grate4, type: beam, from: [-1.75,1.56,2.24], to: [-1.31,.58,2.24], size: .045, paint: steel}
+  - {id: grate5, type: beam, from: [-1.49,1.68,2.24], to: [-1.05,.70,2.24], size: .045, paint: steel}
+  - {id: grate6, type: beam, from: [-1.23,1.8,2.24], to: [-0.79,.82,2.24], size: .045, paint: steel}
+  - {id: coupling, type: pipe, path: [[-0.81,-1.54,.33],[-0.81,-2.14,.33],[-0.81,-2.14,.04]], radius: .154, bend: .21}
+  - {id: guard, type: railing, length: .73, height: .43, at: [.13,-1.42], z: 1.06, rot: 23, paint: hazard}
+  - {id: ledge, type: catwalk, size: [.82,.41], at: [.1,-1.26], z: .94, rot: 23, rails: []}
+
+
+motion_statuses: [working, item_ingredient_shortage]
+motion_checks:
+  spokes: {box: [-89,12,-64,43], playback: working}
+  seams: {box: [1,-72,40,-36], playback: working}
+  steam: {box: [23,-212,55,-184], playback: working}
+  outlet: {box: [42,78,80,100], playback: working}
