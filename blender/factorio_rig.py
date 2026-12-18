@@ -104,11 +104,18 @@ def canvas_tiles(cfg):
     return [m + 4.0, m + 4.0]          # room for tall parts above and the east-falling shadow
 
 
+def px_per_tile(cfg):
+    """Sheet pixels per tile. Buildings use 64 (scale 0.5). Small units are drawn from sheets
+    with more pixels per tile, like vanilla's small biter, which shows the big biter's sheet at
+    scale 0.25 (128 px per tile)."""
+    return int(cfg.get("px_per_tile") or PX_PER_TILE)
+
+
 def canvas_px(cfg):
     cw, ch = canvas_tiles(cfg)
     ss = int(cfg["supersample"])
-    w = int(round(cw * PX_PER_TILE)) * ss
-    h = int(round(ch * PX_PER_TILE)) * ss
+    w = int(round(cw * px_per_tile(cfg))) * ss
+    h = int(round(ch * px_per_tile(cfg))) * ss
     return w + (w % 2), h + (h % 2)
 
 
@@ -1168,7 +1175,7 @@ def render_entity(cfg, out_dir, only=None, scene=None):
         "version": 1,
         "entity": cfg["name"],
         "tiles": cfg["tiles"],
-        "px_per_tile": PX_PER_TILE,
+        "px_per_tile": px_per_tile(cfg),
         "supersample": int(cfg["supersample"]),
         "canvas_px": [w_px, h_px],
         "center_px": [w_px / 2.0, h_px / 2.0],

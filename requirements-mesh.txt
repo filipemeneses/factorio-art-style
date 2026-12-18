@@ -1,0 +1,4 @@
+trimesh>=4
+scipy>=1.10
+scikit-image>=0.21
+fast-simplification>=0.1

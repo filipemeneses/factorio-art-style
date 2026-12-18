@@ -1,6 +1,6 @@
 ---
 name: factorio-art
-description: Create or improve vanilla-style Factorio buildings, turrets and vehicles, audit existing sprites or mods, or develop this repo's Python and Blender tools and scoring calibration.
+description: Create or improve vanilla-style Factorio buildings, turrets, vehicles and creatures, audit existing sprites or mods, or develop this repo's Python and Blender tools and scoring calibration.
 ---
 
 # Factorio art

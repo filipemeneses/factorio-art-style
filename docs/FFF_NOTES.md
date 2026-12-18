@@ -24,6 +24,7 @@ Add to this file whenever a post is read. Keep notes in your own words, with a l
 | Shadows are separate, solid sprites; overlaps merge in the engine. | 227, 281 | `shadow` layer |
 | Block compression turns frame-to-frame noise into shimmer. | 281 | Seeded, static noise in materials |
 | Terrain stays low-saturation so entities stand out; night is a colder, desaturated colour grade. | 320 | Check sprites on dark ground and at night |
+| Creatures: the walk loop matches the in-game speed so feet don't slide, legs bend at hip and knee instead of stretching, one shell sheet serves every tier through tint masks, and anatomy stays close to what could have evolved on Earth. | 268, 279, 424, 425 | `tools/creature_kit.py` (docs/CREATURES.md) |
 
 ## Pipeline and pixels
 
@@ -126,6 +127,17 @@ Add to this file whenever a post is read. Keep notes in your own words, with a l
   turrets, car, tank) keep their colour mask in the remnant.
 * **[FFF-425 Behind the legs](https://factorio.com/blog/post/fff-425)** (2024). Legs bend at knee and
   hip instead of stretching; leg sprites change with orientation to keep the lighting consistent.
+* **[FFF-268 The modern Biter](https://factorio.com/blog/post/fff-268)** (2018). One artist modelled,
+  textured, rigged, animated and rendered the new biter. Longer legs and bigger eyes made it more
+  insect-like, with a cockroach's gait; the walk loop was tuned to the in-game speed so the feet
+  don't slide.
+* **[FFF-279 Train GUI & Modern Spitter](https://factorio.com/blog/post/fff-279)** (2019). The
+  spitter keeps the biter's modular shell, which is what the tier tints recolour, and leans toward a
+  woodlouse or small centipede.
+* **[FFF-424 Gleba Pentapod Enemies](https://factorio.com/blog/post/fff-424)** (2024). Pentapods are
+  loosely based on sea stars, and their long legs reuse the spidertron's leg system. A "not too alien"
+  rule keeps creatures close to things that could have evolved on Earth. Wrigglers use classic
+  sprite sheets like biters, animated by hand rather than procedurally.
 * **[FFF-417 Space Age development](https://www.factorio.com/blog/post/fff-417)** (2024). Gameplay
   first, with temporary graphics; a vertical slice to iterate early. The graphics team grew from 2 to
   8; most machines were final and animated during 2023.

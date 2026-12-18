@@ -1,0 +1,167 @@
+# Arc mite: a Nauvis parasite that feeds on live electric networks.
+# Build: python tools/creature_kit.py all examples/arc-mite/arc_mite.yaml --mod mods/fa-arc-mite
+# Format: docs/CREATURES.md. Anything left out takes the default in blender/fakit/creature.py.
+
+name: arc-mite
+title: Arc mite
+concept: |
+  Arc mites drain power from electric poles, multiply as they feed and flee when the grid goes dark.
+  Dog-sized mites with high oval bodies and eight slim legs: a domed gunmetal shell
+  with copper rims and patches of verdigris, a hood over a heavy face, and under it a pair of
+  hooked fangs between short palps. Fine glowing filaments rise from the shell, arcs
+  jumping between them. The fangs only ever stab cable. They never bite: they stalk to the nearest
+  live electric pole, sink their fangs in and drink the current. They hatch from mounds of slate
+  eggs capped with copper and glued in amber resin.
+  Mood: menacing, parasitic, crackling.
+  Peers: small biter (size, gait speed), small wriggler (a small pest), biter spawner (the nest).
+
+# Model (model units: render.size turns them into tiles, at tier scale 1). The shell is the
+# tintable part (mask layer).
+body:
+  # Generated from the reference image by Hunyuan3D-2 (local, through ComfyUI), then stripped of
+  # its legs and hairs and given a flat belly by tools/creature_mesh.py shell (docs/CREATURES.md).
+  # Legs, filaments, eyes, palps and fangs are the kit's, so they can move.
+  mesh:
+    file: meshes/arc-mite-shell.ply
+    length: 0.82       # head to tail
+    width: 0.59
+    height: 0.48
+  clearance: 0.395     # high belly leaves the tapered shins visible below the skirt
+head:
+  eyes: fangs          # small beads either side of the fangs' roots, as in the reference
+  eye: 0.010
+  antenna: 0           # none: a mite has none, nor does the reference
+  mouth: fangs         # a pair of crab-like chelicerae; they stab the pole while feeding
+  probe: 0.19
+  probe_radius: 0.035
+  palp: 0.205          # short palps flanking the mouth, clear of the front legs
+  palp_style: armoured
+  palp_radius: 0.019
+  palp_at: [0.074, 0.048]
+legs:
+  pairs: 4             # an adult mite's, as in the reference
+  at: [0.94, 0.56, -0.04, -0.40]  # clustered forelegs, gap before the hind pairs
+  spread: [121, 99, -60, -65]     # forefeet converge under the face
+  reach: [0.241, 0.205, 0.15, 0.214]
+  knee_spread: [85, 68, -59, -68] # bend outward even as a foot crosses under its hip
+  ankle_inset: [0.052, 0.038, 0.01, 0.004]
+  # The front pair close together, the hind pairs bowed, each with six
+  # segments: coxa, trochanter, femur, genu (the knee cap), tibia, and a tarsus that tapers to a
+  # dark point. A few long pale bristles.
+  coxa: 0.035
+  trochanter: 0.03
+  femur: 0.165
+  genu: 0.036
+  tibia: 0.206
+  tarsus: 0.115
+  radius: 0.023
+  knee_up: -0.12
+  hair: 1.65
+  claw: point
+  talon: 1.2
+filaments:
+  plates: [1, 2, 3, 4]            # plates (from the front) that carry filaments
+  per_plate: 3                    # in a row across each plate
+  offset: 0.55                    # the row's ends, out from the midline: share of the half width
+  length: 0.115
+  radius: 0.003
+  tail: 0
+  bulb: 0                         # none: the reference's simply glow to their tips
+# Dark gunmetal with copper on the rims and highlights, verdigris in patches, as in the reference
+# (and within vanilla's value and chroma: the packer's style check).
+palette:
+  copper_dark: "#141211"
+  copper: "#623c27"
+  copper_light: "#ca8052"
+  tarnish: "#30383a"
+  verdigris: "#35584f"
+  verdigris_light: "#5b857a"
+  belly: "#141110"
+  joint: "#1a1513"
+  hair: "#b3ad9f"
+  talon: "#16110e"
+  filament: "#6f939c"   # dull teal by day: the glow layer lights them
+  glow: "#8fe0ff"
+tarnish: 0.65
+verdigris: 0.22
+wear: 0.85            # copper rubbed bright on every rim
+roughen: 0.13
+crevice: 0.14
+crevice_reach: 0.06   # seams and the band under the plate skirts go dark
+glow_strength: 3.8
+whisker_glow: 0.75    # the filaments glow faintly by day too
+arcs:
+  run: [0, 1]          # arcs per frame, fewest and most
+  feed: [2, 4]
+
+# The model above is in model units; size scales it (and the nest) to tiles. 1.65 makes the small
+# tier about a small biter, and the tiers below about a medium and a big biter.
+render:
+  size: 1.65
+  px_per_tile: 96
+  samples: 24
+  canvas: [3.2, 2.4]  # long shadows cast by the high abdomen
+
+gait:
+  frames: 16
+  stride: 0.28         # keep the forelegs under the body during the swing
+  lift: 0.032
+feed:
+  frames: 16
+death:
+  frames: 12
+
+# The spawn mound: rendered at 64 px per tile like a building, four variations.
+nest:
+  # Generated from the reference by Hunyuan3D-2, cleaned and labelled (resin, beads, egg tips) by
+  # tools/creature_mesh.py mound. Caps, cracks, splats and arcs are the kit's.
+  mesh:
+    file: meshes/arc-mite-nest.ply
+  frames: 16
+  variations: 4
+  radius: 1.12         # model units: 1.85 tiles at size 1.65
+  health: 350
+  glow_tint: "#7fd8ff"
+
+# Tiers share the sheets, like vanilla's biters: scale, shell tint and glow tint differ.
+tiers:
+  - name: small-arc-mite
+    scale: 1.0
+    health: 30
+    speed: 0.05          # tiles per tick (small biter 0.2, player 0.15)
+    drain: 300kW
+    shell_tint: "#d08850"  # bright copper
+    shell_alpha: 0.2
+    glow_tint: "#7fd8ff"
+  - name: medium-arc-mite
+    scale: 1.35
+    health: 120
+    speed: 0.06
+    drain: 1.2MW
+    shell_tint: "#5e9c88"  # verdigris
+    shell_alpha: 0.32
+    glow_tint: "#9ab8ff"
+    min_evolution: 0.3
+  - name: big-arc-mite
+    scale: 1.8
+    health: 450
+    speed: 0.07
+    drain: 3.5MW
+    shell_tint: "#4a5878"  # blue-black tarnish
+    shell_alpha: 0.38
+    glow_tint: "#c7a8ff"
+    min_evolution: 0.6
+
+# What the mod's script does (tools/creature_behaviors/power-parasite.lua).
+behavior:
+  type: power-parasite
+  spawn_interval: 180    # average seconds between nest eruptions near attractive poles
+  max_mites: 60
+  split_after: 120       # seconds of uninterrupted feeding before a split or a new nest
+  egg_chance: 0.5        # share of those that lay a nest instead of splitting
+  hatch_after: 240       # average seconds between broods from a nest
+  brood_min: 1
+  brood_max: 3
+  nests_per_area: 2      # at most this many nests within 24 tiles of a pole
+  seek_radius: 48        # how far a mite looks for a live pole
+  per_pole: {small-electric-pole: 3, medium-electric-pole: 4, big-electric-pole: 6, substation: 6}

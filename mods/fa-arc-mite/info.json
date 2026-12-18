@@ -1,0 +1,11 @@
+{
+  "name": "fa-arc-mite",
+  "version": "0.1.0",
+  "title": "Arc mite",
+  "author": "factorio-art-style",
+  "factorio_version": "2.1",
+  "description": "Arc mites drain power from electric poles, multiply as they feed and flee when the grid goes dark.",
+  "dependencies": [
+    "base >= 2.0"
+  ]
+}
