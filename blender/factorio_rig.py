@@ -955,6 +955,22 @@ class MaskSwap:
             data.materials.pop()
 
 
+class GroundShadowSwap:
+    """Shadow pass: objects tagged `fa_no_ground_shadow` stop blocking the sun. Only for this
+    pass: turning visible_shadow off for good also hides an object from the contact-AO rays.
+    A fluid connection stub (blender/fakit/parts.py `port`) carries the tag. It stands south of
+    where it shows, so its shadow would fall past the tile edge, where vanilla's shadows end."""
+
+    def __init__(self, objects):
+        self.objects = [o for o in objects if o.get("fa_no_ground_shadow") and o.visible_shadow]
+        for o in self.objects:
+            o.visible_shadow = False
+
+    def restore(self):
+        for o in self.objects:
+            o.visible_shadow = True
+
+
 # --------------------------------------------------------------------------------------------
 # Frozen pass (blender/frost.py): Factorio's frozen_patch, lit like the main pass
 # --------------------------------------------------------------------------------------------
@@ -1209,6 +1225,7 @@ def render_entity(cfg, out_dir, only=None, scene=None):
                 if frozen:
                     frozen.enter(p)
                 mask_swap = MaskSwap(list(scene.objects)) if p == "mask" else None
+                casters = GroundShadowSwap(list(scene.objects)) if p == "shadow" else None
                 try:
                     for k in range(n_dir):
                         if pivot is not None:
@@ -1230,6 +1247,8 @@ def render_entity(cfg, out_dir, only=None, scene=None):
                 finally:
                     if mask_swap:
                         mask_swap.restore()
+                    if casters:
+                        casters.restore()
                     if frozen and subdir == subpasses[-1][1]:
                         frozen.close()
             entries[layer["name"]] = {

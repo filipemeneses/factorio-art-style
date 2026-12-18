@@ -649,10 +649,17 @@ def port(b, p):
     coming out from under a vessel to the edge of the tile square, where the game's pipe carries on
     (or its pipe cover caps it). Keep it plain: the game's sprite brings its own flange. Put a body
     over its inner end. Built running north from the end face at the origin; the compiler turns it
-    to `side` and puts it where the game's pipe arrives."""
+    to `side` and puts it where the game's pipe arrives.
+
+    It casts nothing in the shadow layer (the rig honours `fa_no_ground_shadow`). The compiler
+    stands it south of where it shows by its axis height, so its ground shadow would land past the
+    tile edge, under the game's pipe: a hard strip beside each front connection with lit ground
+    between them. Vanilla's shadows end at the tile edge under their mouths, and the game's pipes
+    bring no shadow of their own. It still darkens the contact AO, which seats it on the ground."""
     L, r, h = p["length"], p["radius"], p["height"]
     paint = "pipe_ew" if p["side"] in ("east", "west") else "pipe_ns"     # lit like the game's pipe
-    b.cyl("mouth", r, L + 0.1, (0, (L - 0.1) / 2, h), paint, axis="y", verts=48)     # 0.1 laps the joint
+    o = b.cyl("mouth", r, L + 0.1, (0, (L - 0.1) / 2, h), paint, axis="y", verts=48)     # 0.1 laps the joint
+    o["fa_no_ground_shadow"] = True
     return {"body": ((-r * 1.2, -0.1, 0), (r * 1.2, L, h + r * 1.2))}
 
 
