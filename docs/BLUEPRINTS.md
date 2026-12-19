@@ -244,9 +244,12 @@ scale is the sheet's graphic bar, 0–5 ft over 267.5 px.
     arch.
   - **Fire:** the fire holes are `furnace_mouth`s on brick firebox housings (`box`) at the
     diagonals. On the sheet the fireboxes sit inside the thick wall. Here they stand out of it, to
-    fill the footprint's corners and put the fire at the front. The spec's `light:` key (new,
-    in `tools/kit_mod.py`) makes the glow flicker and lights the ground at each mouth at night,
-    as the stone furnace's fire does.
+    fill the footprint's corners and put the fire at the front. Flames rise and flicker in the
+    holes: `furnace_mouth` now adds an animated glow layer that loops seamlessly
+    (`blender/fakit/fire.py`). The holes are 0.30 x 0.24 m, so the flame reads at the game's
+    zoom; the slots drawn first, at 0.24 x 0.14, showed it as a few pixels. The spec's `light:`
+    key (`tools/kit_mod.py`) makes the steady embers flicker and lights the ground at each mouth
+    at night, as the stone furnace's fire does.
   - **Stack:** a downdraft kiln draws through its floor to a stack, which the sheet leaves out
     below grade. It stands in the back corner (`chimney` on a brick base), where the smoke rises.
   - **Brick:** the `brick` material (coursed, `docs/SPEC.md`). The crown lays its courses in rings
@@ -263,11 +266,10 @@ scale is the sheet's graphic bar, 0–5 ft over 267.5 px.
   - **In game:** it works beside the stone furnace (`kit.py verify`), and lint is clean. By day it
     reads as a round brick kiln with a brick dome and stack, its bricks near the scale of the stone
     furnace's stones. It is darker and less saturated than the stone furnace's yellow stone (mean
-    0.38 against 0.46, chroma 15 against 30): the brick is held to vanilla buildings' usual range.
-    By night the two fire holes light the ground in front.
+    0.39 against 0.48, chroma 15 against 31): the brick is held to vanilla buildings' usual range.
+    Its flames play in the holes at 1:1, and by night the two fire holes light the ground in front.
   - **Still off:**
     - The ground dirt darkens the lower wall, so its courses read only near the top.
-    - The fire is a steady glow that flickers, where the stone furnace has an animated flame.
     - Form masks, the kit's default, flatten the dome's sunlit side, so it keeps image masks.
   - **Missing:** a `lathe` kit part, so that a spec could give a profile without a drawing.
 

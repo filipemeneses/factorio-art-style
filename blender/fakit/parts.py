@@ -966,7 +966,11 @@ def furnace_mouth(b, p):
     b.box("cavity", (mw, 0.04, mh), (0, -0.07, (mh + 0.16) / 2), "rubber", bevel=0.0)
     b.box("fire", (mw * 0.8, 0.02, mh * 0.45), (0, -0.09, mh * 0.3 + 0.08), "lamp_" + p["color"], bevel=0.0)
     b.box("lintel", (mw + 0.26, 0.16, 0.08), (0, -0.04, mh + 0.2), "@metal", bevel=0.012)
-    return {"body": ((-mw / 2 - 0.08, -0.1, 0), (mw / 2 + 0.08, 0.04, mh + 0.24))}
+    out = {"body": ((-mw / 2 - 0.08, -0.1, 0), (mw / 2 + 0.08, 0.04, mh + 0.24))}
+    if not b.blockout:      # flames over the embers: the compiler animates them (fakit/fire.py)
+        from .fire import flame_card
+        out["flames"] = [flame_card(b, "flame", mw, mh, (0, -0.102, (mh + 0.16) / 2))]
+    return out
 
 
 def mask_panel(b, p):

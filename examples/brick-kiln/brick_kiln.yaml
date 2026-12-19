@@ -75,13 +75,16 @@ parts:
 
   # four fireboxes at the diagonals, where the drawing's plan has them. There they sit inside the
   # thick wall; here they stand out of it as brick housings, which fill the footprint's corners and
-  # put the fire at the front. The two in front show their fire in the glow layer.
-  - {id: firebox_se, type: box, at: [0.658, -0.755], rot: 45, size: [0.48, 0.26, 0.46], paint: "@paint", batter: 0.04}
-  - {id: firebox_sw, type: box, at: [-0.658, -0.755], rot: -45, size: [0.48, 0.26, 0.46], paint: "@paint", batter: 0.04}
-  - {id: firebox_ne, type: box, at: [0.658, 0.175], rot: 135, size: [0.48, 0.26, 0.46], paint: "@paint", batter: 0.04}
-  - {id: firebox_nw, type: box, at: [-0.658, 0.175], rot: -135, size: [0.48, 0.26, 0.46], paint: "@paint", batter: 0.04}
-  - {id: fire_e, type: furnace_mouth, at: [0.75, -0.82], rot: 45, size: [0.24, 0.14], z: 0.03, paint: "@frame"}
-  - {id: fire_w, type: furnace_mouth, at: [-0.75, -0.82], rot: -45, size: [0.24, 0.14], z: 0.03, paint: "@frame"}
+  # put the fire at the front. The two in front have fire holes near the stone furnace's in size,
+  # so their animated flame (furnace_mouth, fakit/fire.py) reads at the game's zoom. They sit
+  # 7.5 cm further in than the back pair, to keep the mouths' lintels in the footprint, and each
+  # mouth sits on its housing's front face.
+  - {id: firebox_se, type: box, at: [0.605, -0.718], rot: 45, size: [0.6, 0.3, 0.56], paint: "@paint", batter: 0.04}
+  - {id: firebox_sw, type: box, at: [-0.605, -0.718], rot: -45, size: [0.6, 0.3, 0.56], paint: "@paint", batter: 0.04}
+  - {id: firebox_ne, type: box, at: [0.658, 0.175], rot: 135, size: [0.6, 0.3, 0.56], paint: "@paint", batter: 0.04}
+  - {id: firebox_nw, type: box, at: [-0.658, 0.175], rot: -135, size: [0.6, 0.3, 0.56], paint: "@paint", batter: 0.04}
+  - {id: fire_e, type: furnace_mouth, at: [0.711, -0.793], rot: 45, size: [0.3, 0.24], z: 0.03, paint: "@frame"}
+  - {id: fire_w, type: furnace_mouth, at: [-0.711, -0.793], rot: -45, size: [0.3, 0.24], z: 0.03, paint: "@frame"}
 
   # the stack in the back corner, on a square brick base: the stone furnace's smoke rises from its top
   - {id: stack_base, type: box, at: [0.6, 0.66], size: [0.6, 0.6, 0.55], paint: "@paint", corner: 0.06, batter: 0.03}

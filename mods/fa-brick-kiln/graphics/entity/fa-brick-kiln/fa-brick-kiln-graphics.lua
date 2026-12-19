@@ -3,7 +3,7 @@
 -- (for non-crafting entities use .animation / .working_visualisations from the returned table)
 
 local path = "__fa-brick-kiln__/graphics/entity/fa-brick-kiln/"
-local loop_frames = 1
+local loop_frames = 32
 local animation_speed = 0.5
 
 local function layer(file, extra)
@@ -18,8 +18,8 @@ local graphics = {}
 graphics.animation = {
   layers =
   {
-    layer("fa-brick-kiln-base", { repeat_count = 1 }),
-    layer("fa-brick-kiln-shadow", { repeat_count = 1, draw_as_shadow = true })
+    layer("fa-brick-kiln-base", { repeat_count = 32 }),
+    layer("fa-brick-kiln-shadow", { repeat_count = 32, draw_as_shadow = true })
   }
 }
 
@@ -27,7 +27,11 @@ graphics.working_visualisations =
 {
   {
     fadeout = true,
-    animation = layer("fa-brick-kiln-glow", { repeat_count = 1, draw_as_glow = true, blend_mode = "additive" }),
+    animation = layer("fa-brick-kiln-glow", { repeat_count = 32, draw_as_glow = true, blend_mode = "additive" }),
+  },
+  {
+    fadeout = true,
+    animation = layer("fa-brick-kiln-fire", { frame_count = 32, draw_as_glow = true, blend_mode = "additive" }),
   },
 }
 

@@ -112,6 +112,14 @@ class Compiler:
                 raise SpecError("playback requires ambient or working on a single-facing building")
             layer = effect_layer(part)
             self.effects[layer] = fr.ensure_collection(layer.title(), scene.collection)
+        if any(part.get("type") == "furnace_mouth" for part in self.spec["parts"]) and not self.blockout:
+            # fakit/fire.py: animated flames need one facing and a loop to play in
+            if self.kind == "building" and self.spec.get("directions", 1) == 1 and self.loop >= 2 \
+                    and float(self.spec.get("animation_speed", .5)) > 0:
+                self.effects["fire"] = fr.ensure_collection("Fire", scene.collection)
+            else:
+                self.notes.append("furnace_mouth: the fire animates only on a single-facing building with "
+                                  "a loop; here it keeps its steady glow")
         if self.effects:
             speed = float(self.spec.get("animation_speed", .5))
             if speed <= 0 or self.loop < 2:
@@ -329,6 +337,12 @@ class Compiler:
         out = parts.BUILDERS[ptype](b, p) or {}
         for light in out.get("lights", []):
             _move_to(light, self.service_lights)
+        for flame in out.get("flames", []):
+            if "fire" in self.effects:
+                _move_to(flame, self.effects["fire"])
+            else:
+                b.objects.remove(flame)
+                bpy.data.objects.remove(flame)
         if (p.get("wear") or p.get("burnish")) and not self.blockout:
             from .exposure import apply_wear
             apply_wear(b, p.get("wear", []), p.get("burnish", {}))

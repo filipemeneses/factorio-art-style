@@ -345,7 +345,7 @@ disappears.
 | `railing` | `length` 1.5, `height` 0.4, `posts` 4, `paint` @trim | |
 | `valve` | `radius` 0.14, `paint` @accent | Hand wheel on a stem. |
 | `lamp` | `color` green, `size` 0.16 | Status light: off in the main sprite, lit in the glow layer. Colours: green, orange, blue, red. |
-| `furnace_mouth` | `size` [0.7, 0.5], `color` orange | Wall opening with fire in the glow layer. |
+| `furnace_mouth` | `size` [0.7, 0.5], `color` orange | Wall opening with embers in the glow layer. On a single-facing building with a loop, flames rise and flicker over them in an animated glow layer (`fire`, `blender/fakit/fire.py`) that loops seamlessly. Keep the opening about 0.3 m or wider, or the flame is a few pixels. With four facings the embers stay steady. |
 | `mask_panel` | `size` [0.8, 0.5] | Panel that takes the runtime (player) tint. |
 | `greebles` | `area` [1, 1], `count` 6, `seed` 1 | Small boxes, pipe stubs, junction boxes and valves on a surface. |
 

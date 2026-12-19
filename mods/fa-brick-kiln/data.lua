@@ -26,8 +26,8 @@ e.drawing_box_vertical_extension = 1.1
 for _, v in pairs(e.graphics_set.working_visualisations or {}) do
   v.effect = "flicker"
   v.light = {
-    { intensity = 0.4, size = 4, shift = { 0.778, 0.840 }, color = { 1, 0.55, 0.2 } },
-    { intensity = 0.4, size = 4, shift = { -0.778, 0.840 }, color = { 1, 0.55, 0.2 } },
+    { intensity = 0.4, size = 4, shift = { 0.740, 0.813 }, color = { 1, 0.55, 0.2 } },
+    { intensity = 0.4, size = 4, shift = { -0.740, 0.813 }, color = { 1, 0.55, 0.2 } },
   }
   break
 end
@@ -52,4 +52,4 @@ local recipe =
 }
 
 data:extend({ e, item, recipe })
--- kit.py de6808241c1244e8: kit.py replaces this file on rebuilds until you edit it
+-- kit.py 04319449be51ec9f: kit.py replaces this file on rebuilds until you edit it
