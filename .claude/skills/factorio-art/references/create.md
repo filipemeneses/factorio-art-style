@@ -72,16 +72,18 @@ Use the YAML path for `SPEC`, the mod folder for `MOD` and the example folder fo
    vanilla's range, measured as the score measures the packed sprite (a grey model gets +5.4
    on straight lines). Fix a `TOO HIGH` here with the fix printed under it, before any
    materials work. Check the silhouette and occlusion in every facing. `--facings east,west`
-   narrows a rerun. With `reference: {image: ...}` it also prints a `reference` line
-   (silhouette overlap, how much taller or lower the concept is at the same width) and the
-   features to keep, and writes `build/NAME-vs-reference.png`: concept, render and both
-   outlines. Read the numbers first; open the picture when they move or a feature is in doubt.
+   narrows a rerun; four facings can pass 2 minutes, so run those as in step 3. With
+   `reference: {image: ...}` it also prints a `reference` line (silhouette overlap, how much
+   taller or lower the concept is at the same width) and the features to keep, and writes
+   `build/NAME-vs-reference.png`: concept, render and both outlines. Read the numbers first;
+   open the picture when they move or a feature is in doubt.
 2. Run `python tools/kit.py look SPEC`. Inspect the palette and light/dark balance. The
    `reference` line adds the colour distance (dE under 8 is close) and any colour the render
    is missing or adds.
-3. Run `python tools/kit.py all SPEC --mod MOD` in the background and verify completion. A
-   four-facing 5x5 takes about 6 minutes on a free GPU; a running game roughly doubles it, and
-   rendering facings in parallel gains little.
+3. Run `python tools/kit.py all SPEC --mod MOD` in the background and wait for its completion
+   notice: don't sleep and tail the log, each poll is a full step. Its last line, `done: ...`,
+   lists the previews to open and the next command. A four-facing 5x5 takes about 6 minutes on
+   a free GPU; a running game roughly doubles it, and rendering facings in parallel gains little.
    For optional paint-over, run `python tools/paintover.py EXAMPLE/build/renders` and repack
    the `-painted` folder per [WORKFLOW](../../../../docs/WORKFLOW.md). For image-to-3D imports
    generate individual parts only:
@@ -93,6 +95,8 @@ Use the YAML path for `SPEC`, the mod folder for `MOD` and the example folder fo
    next to the spec is used), then prints what to fix and the pictures to open:
    `ingame/pair-north.png` (beside the peer at 1:1, day over night), `ingame/facings.png` and
    `score/where.png`, and `verify/reference.png` beside the concept when the spec has one.
+   It starts the game, so run it in the background too. Open each picture once per build: a
+   second read adds it to the context again.
    Details are in `verify/verify.md`. Buildings must be `working`. Check
    motion and night lighting where applicable. A locked or sleeping screen skips the game check
    and says so; lint and score still run.

@@ -22,18 +22,20 @@ The [Arc Mite spec](../../../../examples/arc-mite/arc_mite.yaml) and
    Set `legs.spread` and `reach` for foot placement, `knee_spread` for bend direction and
    `ankle_inset` for converging toes. Shorten the stride if feet miss the ground at full reach.
    Check planted feet, fixed segment lengths, pole contact and arcs landing on moving tips.
-3. Run `python tools/creature_kit.py all SPEC --mod MOD` without `--quick` for 16 directions.
+3. Run `python tools/creature_kit.py all SPEC --mod MOD` without `--quick` for 16 directions,
+   in the background, and wait for its notice instead of polling the log. Its last line,
+   `done: ...`, lists the pictures it wrote and the next commands.
    For the Arc Mite, test the rendered spec with
    `blender -b --factory-startup --python-exit-code 1 -P tests/blender_creature.py -- examples/arc-mite/build/arc-mite.spec.json`.
    Check `preview/*.gif` and compare `build/look.png` at zoom 1 and 3 against the
    biter and wriggler. Inspect the largest tier, icon edges, nest beside the spawner and long
    eastward shadows when facing west. Increase `render.canvas` if filaments or shadows clip.
-4. Run `python tools/lint.py MOD` and `python tools/ingame_creatures.py SPEC --mod MOD`.
-   Inspect day, night and `ingame/report.md`. For power parasites, aim for walkable ground
-   beside the mast. Verify current attachments on a second live network after a cut. Isolate
-   latched targets for turret checks because walking mites also leave corpses. Use creature
-   peers and the in-game report for appearance. The building and vehicle score bands do not
-   cover units.
+4. Run `python tools/lint.py MOD`, then `python tools/ingame_creatures.py SPEC --mod MOD` in
+   the background. Inspect day, night and `ingame/report.md`, each picture once per run. For
+   power parasites, aim for walkable ground beside the mast. Verify current attachments on a
+   second live network after a cut. Isolate latched targets for turret checks because walking
+   mites also leave corpses. Use creature peers and the in-game report for appearance. The
+   building and vehicle score bands do not cover units.
 
 ## Organic nests
 

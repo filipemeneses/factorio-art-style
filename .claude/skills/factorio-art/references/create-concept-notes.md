@@ -1,7 +1,9 @@
 # Concept-to-building lessons (from Reedworks)
 
 Read when matching a single concept image or refining surface aging, overhangs, pipe routing,
-service lights or mist. Pair with [From a single concept](../../../../docs/REFERENCE.md).
+service lights or mist. Pair with [From a single concept](../../../../docs/REFERENCE.md), one
+linked section at a time (`python tools/section.py LINK`). Keep the baseline and say what still
+falls short when scores pass.
 
 - For damaged concrete, check the [chip placement guide](../../../../docs/REFERENCE.md#chipped-silhouettes-and-quieter-surfaces).
   Cut across a visible edge, omit seams that would bridge the gap and verify the
@@ -10,8 +12,8 @@ service lights or mist. Pair with [From a single concept](../../../../docs/REFER
 - Record the source's distinctive relationships before choosing primitives. Preserve overhangs,
   negative space, mass ratios and plant growth patterns while correcting the camera and ports.
   Sketch the material path from inlet to outlet. Make at least one change of state visible.
-- Compare the concept, a working vanilla peer and the new render at 64 and 32 px/tile.
-  Look for missing depth, repeated motifs, implausible joins and dominant straight edges.
+- In the concept, peer and render comparison at 64 and 32 px/tile, look for missing depth,
+  repeated motifs, implausible joins and dominant straight edges.
   Use the chemical plant for liquid and foam, the storage tank for level cues and the refinery
   for hierarchy. Wube's design notes are linked in [FFF notes](../../../../docs/FFF_NOTES.md).
 - Place stains below leaks, growth in damp cracks and wear on access paths. Vary plant
@@ -55,4 +57,3 @@ service lights or mist. Pair with [From a single concept](../../../../docs/REFER
   chipped concrete where moisture or impacts would collect. Preserve a clean highlight
   on each major curve and keep the fluid windows readable. Compare matched crops
   with repeated `--box` options in `tools/compare_frames.py` and inspect gameplay zoom.
-- Preserve the baseline when iterating. Document what still falls short even when scores pass.

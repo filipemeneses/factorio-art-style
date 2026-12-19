@@ -30,6 +30,7 @@ import json
 import re
 import shutil
 import sys
+import time
 from pathlib import Path
 
 import numpy as np
@@ -38,7 +39,7 @@ from PIL import Image
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
-from kit import _spec_loader, find_blender, run  # noqa: E402
+from kit import _spec_loader, done_line, find_blender, run  # noqa: E402
 from kit_mod import game_version  # noqa: E402
 from resource_kit import icon_with_mips, to_float, to_image  # noqa: E402
 
@@ -832,6 +833,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if a.command == "new":
         return cmd_new(a)
+    t0 = time.monotonic()
     spec = load_spec(a.spec)
     P = Paths(a.spec, spec)
     if a.command in ("render", "all"):
@@ -842,6 +844,10 @@ def main(argv=None):
         cmd_mod(a, spec, P)
     if a.command in ("look", "all"):
         cmd_look(a, spec, P)
+    if a.command != "look":                             # one last line to read when a background run ends
+        nxt = {"render": f"python tools/creature_kit.py pack {a.spec} --mod MOD"}.get(
+            a.command, f"python tools/lint.py {a.mod} and python tools/ingame_creatures.py {a.spec} --mod {a.mod}")
+        print("\n" + done_line(a.command, spec["name"], [P.preview, P.build], t0, nxt))
 
 
 if __name__ == "__main__":

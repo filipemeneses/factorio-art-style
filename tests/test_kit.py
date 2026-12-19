@@ -1,7 +1,9 @@
 import contextlib
 import io
+import os
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -63,6 +65,22 @@ class ReportTests(unittest.TestCase):
         later = self.report(dict(self.rep, name="m-east"), seen)
         self.assertNotIn("no lamps", later)
         self.assertIn("1 more, as in the facings above", later)
+
+
+class DoneLineTests(unittest.TestCase):
+    def test_lists_only_pictures_written_during_the_run(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            old, new = Path(tmp) / "old.png", Path(tmp) / "m-preview.gif"
+            old.write_bytes(b"x")
+            os.utime(old, (1, 1))                          # written long before the run
+            new.write_bytes(b"x")
+            (Path(tmp) / "m-preview.png.thumb.png").write_bytes(b"x")
+            line = kit.done_line("all", "m", tmp, time.monotonic() - 75, "python tools/kit.py verify m.yaml")
+        self.assertTrue(line.startswith("done: all m in 1m15s; open "), line)
+        self.assertIn("m-preview.gif", line)
+        self.assertNotIn("old.png", line)
+        self.assertNotIn("thumb", line)
+        self.assertTrue(line.endswith("; next: python tools/kit.py verify m.yaml"))
 
 
 class BuildingDefaultTests(unittest.TestCase):

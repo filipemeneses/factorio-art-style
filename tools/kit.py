@@ -13,7 +13,8 @@
     python tools/kit.py parts  [TYPE]                      # the part catalogue, one line a type
 
 Everything generated goes into SPEC_DIR/build/ (ignored by git) except the packed sheets, which
-go into the mod, and the preview GIF, which goes into SPEC_DIR/preview/.
+go into the mod, and the preview GIF, which goes into SPEC_DIR/preview/. render, pack, mod and
+all end on one `done:` line: the time taken, the pictures to open and the next command.
 The spec format is documented in docs/SPEC.md. Blender is found through --blender, the
 BLENDER_EXE environment variable, PATH, or the usual install folders.
 
@@ -28,6 +29,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -168,6 +170,28 @@ def run(cmd, quiet_prefixes=()):
                 continue
         sys.stdout.write(line)
     return p.wait()
+
+
+def _short(path):
+    try:
+        return os.path.relpath(path)
+    except ValueError:                                  # another drive on Windows
+        return str(path)
+
+
+def done_line(command, name, folders, t0, next_step, since=None):
+    """The last line of a long command: how long it took, the pictures it wrote into `folders` (one
+    or a list, not searched below) and the next step. A run left in the background is read from
+    this line when it ends, not polled."""
+    m, s = divmod(round(time.monotonic() - t0), 60)
+    since = time.time() - (time.monotonic() - t0) - 1 if since is None else since
+    folders = [folders] if isinstance(folders, (str, Path)) else folders
+    pics = sorted(p for f in folders for p in Path(f).glob("*")
+                  if p.suffix in (".png", ".gif") and not p.name.endswith(".thumb.png") and p.stat().st_mtime >= since)
+    line = f"done: {command} {name} in {m}m{s:02d}s"
+    if pics:
+        line += "; open " + ", ".join(_short(p) for p in pics)
+    return line + (f"; next: {next_step}" if next_step else "")
 
 
 # ---------------------------------------------------------------------------------------------
@@ -611,6 +635,7 @@ def main(argv=None):
                                     "isnet-general-use.onnx; see tools/concept.py)")
     ap.add_argument("--blender")
     a = ap.parse_args(argv)
+    t0 = time.monotonic()
     sys.path.insert(0, str(ROOT / "tools"))
     if a.command == "parts":
         from kit_new import parts_text                      # noqa: E402
@@ -663,6 +688,7 @@ def main(argv=None):
             print(f"look, every facing: {path}")
         if a.command in ("mod", "all"):
             cmd_mod(a, spec, Paths(a.spec, spec))
+        finish(a, P0, t0)
         return
     if a.facings:
         sys.exit("--facings is for buildings with directions: 4")
@@ -670,6 +696,17 @@ def main(argv=None):
     run_stages(a, spec, P)
     if a.command in ("mod", "all"):
         cmd_mod(a, spec, P)
+    finish(a, P, t0)
+
+
+NEXT = {"render": "python tools/kit.py pack {spec} --mod MOD", "pack": "python tools/kit.py mod {spec} --mod {mod}",
+        "mod": "python tools/kit.py verify {spec} --mod {mod}", "all": "python tools/kit.py verify {spec} --mod {mod}"}
+
+
+def finish(a, P, t0):
+    """render, pack, mod and all end on one `done:` line (see done_line)."""
+    if a.command in NEXT:
+        print("\n" + done_line(a.command, P.name, P.preview, t0, NEXT[a.command].format(spec=a.spec, mod=a.mod)))
 
 
 def run_stages(a, spec, P):

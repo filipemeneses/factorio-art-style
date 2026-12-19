@@ -10,8 +10,8 @@ Choose the matching input. Add `--out DIR` to keep runs separate.
 | Game entity | `python tools/score.py --entity NAME` |
 | Sprite definitions of any mod | `python tools/lint.py MOD` (folder, zip or built-in name) |
 
-Both `score.py` and `lint.py` print compact summaries to stdout by default while writing full
-reports to disk; pass `--full` to print the full markdown report.
+`score.py` and `lint.py` print a compact summary and write the full report to disk; `--full`
+prints all of it.
 
 For PNGs use the actual kind and tile size, 64 px/tile, no glow, tint or baked shadow.
 Add `--shadow FILE.png` for a separate same-canvas shadow. Bundled numeric peers work offline.
@@ -19,15 +19,15 @@ Placement requires a prototype. For trusted mods repeat `--mod` for dependencies
 runs their data-stage Lua.
 
 For vehicles, use `--heading N|NE|E|SE|S|SW|W|NW` to select a sheet view or describe a PNG.
-Compare matching headings. Diagonal views adjust the outline floor. The interior floor
-also adjusts when a one-pixel brightness change inside the body exceeds 80% of full scale.
-Check `interior_calibration` in the JSON. Non-north views skip footprint checks.
+Compare matching headings. Diagonal views adjust the outline floor, and the interior floor can
+adjust too: check `interior_calibration` in the JSON ([interior validation](../../../../docs/INTERIOR_VALIDATION.md)).
+Non-north views skip footprint checks.
 
 ## Inspect and report
 
-1. Inspect `NAME-scored.png` at full size before interpreting numbers. Check frame zero for
-   missing layers, offsets and draw order. For unsupported layouts use a composited PNG.
-   Motion, placement and runtime effects still need in-game verification.
+1. Inspect `NAME-scored.png` at full size, once per build, before interpreting numbers. Check
+   frame zero for missing layers, offsets and draw order. For unsupported layouts use a
+   composited PNG. Motion, placement and runtime effects still need in-game verification.
 2. Open `scorecard.md` and `where.png` under the spec's `score/` or `score/NAME/` by default.
    Address lighting, shadow and footprint failures first. Red marks straight lines, green
    straight outlines, magenta hard edges, yellow highlights, purple fine detail, orange warm
@@ -54,10 +54,9 @@ occluders. Run `python tools/check_motion.py SPEC CAPTURE` with [motion_checks](
 Inspect the loop seam, cadence and noise visually. Pixel changes alone can be shimmer.
 The still scorer excludes production-only overlays. Label the state being evaluated.
 
-Use `--map motion.png` on the motion check to see changes in red and probes in cyan.
-If every probe misses by the same amount, check capture alignment first. An odd total
-row width used to shift all samples by half a tile when the game snapped entities to
-the grid. Regenerate those captures with the grid-aligned harness before tuning probes.
+`--map motion.png` shows changes in red and probes in cyan. If every probe misses by the
+same amount, check capture alignment first: before the grid-aligned harness, an odd total row
+width shifted all samples by half a tile. Regenerate those captures before tuning probes.
 On Reedworks III the idle copy's roof ivy overlapped the plume probe, and the sloping
 waterline crossed the fall probe. Look at the idle map first. Move contaminated probes to
 the exposed part of the same feature and keep identical offsets in both states. Keep the
@@ -73,9 +72,8 @@ check whether the rails and seams compete with the silhouette at 32 px/tile. Try
 over 8192 px, frame grids that miss the image, scale and shift off the pixel grid, shadow and
 glow flags, masks, icon sizes, loop seams and oversize sprites. Run it on a mod before scoring
 it. Read `lint/NAME/lint.md` and fix errors first. Warnings are likely bugs and notes are
-choices to check. Stdout prints a compact summary plus errors/warnings; pass `--full` for
-all notes too. Vanilla `base` and `space-age` report no errors and no warnings. Rules, sources
-and calibration are in [LINT](../../../../docs/LINT.md).
+choices to check (`--full` prints the notes too). Vanilla `base` and `space-age` report no
+errors and no warnings. Rules, sources and calibration are in [LINT](../../../../docs/LINT.md).
 
 Optional `--critique` sends the sprite and brief to Gemini. `--blind-ingame DIR` also shares
 a vanilla peer crop from the in-game comparison.

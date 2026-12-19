@@ -13,6 +13,7 @@ Start with one workflow. Follow a second only when the task reaches that step.
 - [Develop](references/develop.md) for changing or testing the kit, Blender code, loaders, metrics or calibration. Use this for investigating the scorer itself.
 
 For a specific score flag, look up the matching row in [metric fixes](references/metric-fixes.md).
+Links into `docs/` name a section: read just that with `python tools/section.py LINK`, as written.
 
 The bar is vanilla in game. Passing scores and lint do not prove a look: they never caught a pipe
 problem. Compare at full size, in every facing, beside a vanilla peer at the same spot, and
