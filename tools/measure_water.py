@@ -17,6 +17,7 @@ from spritesheet import chroma
 
 LEVEL = 8 / 255             # a change of more than 8 levels in any channel, as check_motion counts
 LAGS = (1, 2, 4, 8)         # frames after the first at which the pattern is correlated with it
+RIPPLE_LAG = 4              # frames over which the moving pattern's size is measured
 
 
 def load(folder, night=False):
@@ -49,6 +50,31 @@ def wavelength(v):
     return float(power[keep].sum()/weighted) if weighted > 0 else float("nan")
 
 
+def ripple(values, sigma=1., lag=RIPPLE_LAG, bins=40):
+    """Size of what moves, in px: the peak of the radially averaged power (k P(k)) of the value
+    change over `lag` frames, summed over the loop and low-passed as by a Gaussian blur of
+    `sigma` px. A still bed under the water drops out; the blur keeps pixel noise in vanilla's
+    faint changes from passing for ripples. A box resolves sizes up to 2/3 of its short side."""
+    if len(values) <= lag:
+        return float("nan")
+    h, w = values.shape[1:]
+    window = np.outer(np.hanning(h), np.hanning(w))
+    power = np.zeros((h, w))
+    for a, b in zip(values[:-lag], values[lag:]):
+        d = b - a
+        power += np.abs(np.fft.fft2((d - d.mean())*window))**2
+    k = np.hypot(*np.meshgrid(np.fft.fftfreq(h), np.fft.fftfreq(w), indexing="ij"))
+    power *= np.exp(-4*np.pi**2*sigma**2*k**2)
+    edges = np.linspace(1.5/min(h, w), .5, bins + 1)
+    index = np.digitize(k, edges)
+    keep = (index > 0) & (index <= bins)
+    counts = np.bincount(index[keep], minlength=bins + 1)[1:]
+    sums = np.bincount(index[keep], power[keep], minlength=bins + 1)[1:]
+    centres = (edges[1:] + edges[:-1])/2
+    octave = np.where(counts > 0, sums/np.maximum(counts, 1), 0)*centres
+    return float(1/centres[np.argmax(octave)]) if octave.max() > 0 else float("nan")
+
+
 def measure(stack, scale=1.):
     """Statistics of one box over all frames; scale converts px to px at 64 px/tile."""
     first = stack[0]
@@ -61,7 +87,7 @@ def measure(stack, scale=1.):
         rgb=tuple(int(c) for c in np.round(first.reshape(-1, 3).mean(0)*255)),
         value=tuple(float(p) for p in np.percentile(v, [10, 50, 90])),
         chroma=float(chroma(first).mean()), detail=float(lap.mean()),
-        wavelength=wavelength(v)*scale,
+        wavelength=wavelength(v)*scale, ripple=ripple(stack.max(axis=3), 1/scale)*scale,
         change=float((np.abs(np.diff(stack, axis=0)).max(axis=3) > LEVEL).mean()),
         loop=float(((stack.max(axis=0) - stack.min(axis=0)).max(axis=2) > LEVEL).mean()),
         corr=corr)
@@ -106,12 +132,12 @@ def main():
     args = parser.parse_args()
     if not args.tiles and not (args.entity and args.region):
         parser.error("give --tiles, or --entity with --region")
-    print("Region  Entity  State  sRGB  value-p10/p50/p90  chroma  detail  wavelength-px  "
+    print("Region  Entity  State  sRGB  value-p10/p50/p90  chroma  detail  wavelength-px  ripple-px  "
           "changed/frame  changed/loop  corr+" + "/+".join(map(str, LAGS)))
     for label, entity, s in compare(args.capture, args.entity, args.region, args.tiles, night=args.night):
         who = f"{entity['name']}  {entity['status']}" if entity else "tiles  -"
         print(f"{label}  {who}  {s['rgb']}  " + "/".join(f"{p:.2f}" for p in s["value"]) +
-              f"  {s['chroma']:.1f}  {s['detail']:.3f}  {s['wavelength']:.1f}  {s['change']:.1%}  "
+              f"  {s['chroma']:.1f}  {s['detail']:.3f}  {s['wavelength']:.1f}  {s['ripple']:.1f}  {s['change']:.1%}  "
               f"{s['loop']:.1%}  " + "/".join(f"{c:.2f}" for c in s["corr"]))
 
 

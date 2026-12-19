@@ -1,5 +1,5 @@
--- Place X and XI alongside each other. A second XI is deliberately starved and has a patch of
--- vanilla water east of it, to compare the kit's water with the game's.
+-- Place X and XI alongside each other. A second XI is deliberately starved and has patches of
+-- vanilla water and water-green east of it, to compare the kit's water with the game's.
 local first = true
 return function(entity, info)
   entity.force.recipes["basic-oil-processing"].enabled = true
@@ -21,9 +21,12 @@ return function(entity, info)
       info.auto_feed = false
       entity.clear_fluids()
       assert(entity.get_fluid_count("water") == 0)
+      -- Vanilla water to the north, and to the south, past two rows of land, the murky
+      -- water-green to compare with the settling bed.
       local tiles = {}
       for x = info.right + 1, info.right + 10 do
-        for y = info.top - 5, 4 do tiles[#tiles + 1] = {name="water", position={x, y}} end
+        for y = info.top - 5, -2 do tiles[#tiles + 1] = {name="water", position={x, y}} end
+        for y = 1, 4 do tiles[#tiles + 1] = {name="water-green", position={x, y}} end
       end
       entity.surface.set_tiles(tiles)
     end

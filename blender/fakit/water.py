@@ -9,7 +9,8 @@ Every motion closes on the spec's loop of N frames (t = (frame - 1) / N):
   n stays at or under N/4 so no crest moves more than a quarter wavelength a frame;
 - flowing water shows two copies of a scrolling noise, each fading out while the other fades
   in, with a whole number of fade periods per loop;
-- still water runs time around a circle in 4D noise space, so it never plays backwards.
+- still water runs time around a circle in 4D noise space, so it never plays backwards: its
+  visible motion is cat's paws, patches of roughness that come and go in place (CALM).
 
 The water is transmissive (IOR 1.33) over a lit bed and absorbs with depth. Shadow rays pass the
 surface: the sun reaches the bed and the water volume as refracted light does, without caustics.
@@ -30,15 +31,39 @@ IOR = 1.33
 FOAM = (.58, .66, .62)              # linear albedo of foam and white water
 
 # Per-metre absorption and scattering (linear RGB), bed colours (dark, mid, light) and surface
-# roughness. Clear water is blue-teal like vanilla's lakes; raw water is turbid and olive.
+# roughness. Clear water is blue-teal like vanilla's lakes; raw water is turbid and olive, with
+# algae that absorb blue, like vanilla's `water-green` (STYLE_GUIDE, Water (measured)).
 # Roughness stands for ripples smaller than a pixel: Cox and Munk's mean square slope for a light
 # breeze (.003 + .00512 * 1 m/s = .008) gives a GGX alpha near .13, roughness about .35.
 WATERS = {
     "clear": dict(absorb=(14., 2.6, 1.1), scatter=(.2, .5, .75), bed=[(.15, .14, .105), (.27, .255, .2), (.4, .38, .31)],
                   roughness=.35),
-    "raw": dict(absorb=(4., 3.2, 8.), scatter=(.8, 1., .4), bed=[(.075, .068, .038), (.15, .135, .075), (.27, .24, .15)],
-                roughness=.15, film=((.07, .075, .028), .8)),
+    "raw": dict(absorb=(7.5, 3.6, 22.), scatter=(.45, 1.25, .1), bed=[(.075, .068, .038), (.15, .135, .075), (.27, .24, .15)],
+                roughness=.15, film=((.034, .064, .005), .8)),
 }
+
+# How still water moves. Vanilla water (FFF-323) shows soft light and dark patches about a third
+# of a tile across that change slowly in place. On a sheltered pool the same thing is cat's paws:
+# gusts roughen patches of the surface with ripples finer than a pixel, and the patches come and
+# go. Here they scale the surface roughness and evolve around a small circle in noise space, so
+# no pattern travels. Gravity waves short enough to see would have to run at a metre a second to
+# close a 2 s loop, so the mesh carries only the longest harmonics, low: a swell too gentle to see
+# from above, which rings from a fall ride on.
+CALM = dict(
+    gust_scale=2.6,         # per metre: patches about .4 m across, vanilla's blotch size
+    gust_drift=.12,         # radius of the noise-space circle the patches evolve around per loop
+    lull=.25, gust=1.1,     # surface roughness in the lulls and in the gusts, times the water's
+)
+# Where water runs, its texture moves slower than the water would: at a fall's real speed (metres
+# a second) streaks jump several pixels a frame and glitter. Speeds in m/s.
+FLOW = dict(sheet=.35, wake=.12)
+# A falling sheet: fresh water tints it (absorption per metre) and the bubbles a sluice entrains
+# scatter light from the lip on (25 per metre: a fifth of the light in a centimetre). Turbulence
+# keeps its faces from being glassy. It reads as water, not as clear glass over the dark recess.
+SHEET = dict(absorb=(9., 2., 1.6), scatter=(25., 25., 25.), roughness=.18)
+# Foam carried off where a fall lands: sizes (per metre) of its patches and of the grain in them,
+# both several pixels across, and fade periods per loop.
+WAKE = dict(froth=9., grain=22., detail=2., cycles=2)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -121,7 +146,7 @@ class Nodes:
         """Dielectric interface: Fresnel reflection and refraction (the water surface)."""
         node = self.new("ShaderNodeBsdfGlass")
         self.feed(node.inputs["Color"], (*color, 1))
-        node.inputs["Roughness"].default_value = roughness
+        self.feed(node.inputs["Roughness"], roughness)
         node.inputs["IOR"].default_value = ior
         self.feed(node.inputs["Normal"], normal)
         return node.outputs[0]
@@ -216,40 +241,37 @@ def new_material(name, **props):
 # Materials
 # ---------------------------------------------------------------------------------------------
 def pool_material(kind="clear"):
-    """Transmissive pool surface: drifting ripple normals, foam where the waves fold (the
-    `foam` attribute of the wave modifier) and depth absorption in the volume beneath."""
+    """Transmissive pool surface: cat's paws evolving in place (CALM), foam where the waves
+    fold (the `foam` attribute of the wave modifier) and depth absorption in the volume
+    beneath."""
     name = "FA_Pool" + kind.title()
     if name in bpy.data.materials:
         return name
-    preset = WATERS[kind]
+    preset, look = WATERS[kind], CALM
     mat, n = new_material(name)
     mat.diffuse_color = (*[.4 * math.exp(-a * .3) for a in preset["absorb"]], 1)
     out = n.new("ShaderNodeOutputMaterial")
     t = clock(n)
     coord = n.new("ShaderNodeTexCoord").outputs["Object"]
-    # Ripples finer than the waves the mesh carries: their slopes bend the view of the bed and
-    # catch the sun where a facet happens to mirror it.
-    ripples = n.math("MULTIPLY_ADD", drifting(n, coord, t, 16, .35, seed=7., detail=2), .12,
-                     drifting(n, coord, t, 6, .45, seed=3., detail=4))
-    bump = n.new("ShaderNodeBump")
-    bump.inputs["Strength"].default_value = 1
-    bump.inputs["Distance"].default_value = .08
-    n.feed(bump.inputs["Height"], ripples)
+    # Cat's paws: rougher where a gust ruffles the surface, smoother in the lulls.
+    gusts = n.remap(drifting(n, coord, t, look["gust_scale"], look["gust_drift"], seed=7., detail=2), .38, .62,
+                    smooth=True)
+    roughness = n.remap(gusts, 0, 1, look["lull"] * preset["roughness"], look["gust"] * preset["roughness"])
     foam = n.new("ShaderNodeAttribute", attribute_name="foam").outputs["Fac"]
     # Foam is broken up by its own drifting texture, so folding crests look aerated.
     froth = n.math("MULTIPLY", foam, n.remap(drifting(n, coord, t, 22, .5, seed=11.), .35, .6))
     film = None
     if preset.get("film"):
         # Raw water carries a drifting scum of algae and silt. Like an oil slick, the film damps
-        # the capillary ripples, so the water under it is smoother (lower roughness, less bump).
+        # the capillary ripples, so the water under it is smoother.
         film = n.math("MULTIPLY", n.remap(drifting(n, coord, t, 3.2, .35, seed=21., detail=2.5), .5, .68, smooth=True),
                       preset["film"][1])
-        n.feed(bump.inputs["Strength"], n.math("SUBTRACT", 1, film))
-    water = n.glass((1, 1, 1), preset["roughness"], bump.outputs["Normal"])
-    white = n.matte(FOAM, .5, bump.outputs["Normal"])
+        roughness = n.math("MULTIPLY", roughness, n.math("SUBTRACT", 1, n.math("MULTIPLY", film, .6)))
+    water = n.glass((1, 1, 1), roughness)
+    white = n.matte(FOAM, .5)
     block = n.math("MULTIPLY", froth, .8)
     if film:
-        water = n.mix(film, water, n.matte(preset["film"][0], .7, bump.outputs["Normal"]))
+        water = n.mix(film, water, n.matte(preset["film"][0], .7))
         block = n.math("MULTIPLY_ADD", film, .7, block)
     surface = n.mix(froth, water, white)
     n.links.new(shadow_pass(n, surface, n.math("SUBTRACT", 1, block)), out.inputs["Surface"])
@@ -271,7 +293,7 @@ def sheet_material(length, flow_cycles=2):
     u, v, _ = n.split(uv)
     down = n.math("DIVIDE", v, length)                       # 0 at the lip, 1 at the pool
     coord = n.xyz(u, v)
-    travel = .9 * loop_seconds() / flow_cycles               # metres per fade period
+    travel = FLOW["sheet"] * loop_seconds() / flow_cycles   # metres per fade period
     streaks = flowing(n, coord, (0, 1, 0), t, flow_cycles, travel, (40, 1.8, 1), seed=5., detail=4)
     fine = flowing(n, coord, (0, 1, 0), t, flow_cycles * 2, travel * .55, (90, 6, 1), seed=9., detail=2)
     texture = n.math("MULTIPLY_ADD", fine, .35, n.math("MULTIPLY", streaks, .65))
@@ -285,7 +307,7 @@ def sheet_material(length, flow_cycles=2):
     bump.inputs["Strength"].default_value = .7
     bump.inputs["Distance"].default_value = .02
     n.feed(bump.inputs["Height"], texture)
-    glass = n.glass((.9, .97, .95), .07, bump.outputs["Normal"])
+    glass = n.glass((.9, .97, .95), SHEET["roughness"], bump.outputs["Normal"])
     foam = n.matte((.5, .6, .57), .5, bump.outputs["Normal"])
     surface = n.mix(white, glass, foam)
     # The sheet thins into strands near the pool: low streak values open into gaps.
@@ -296,11 +318,11 @@ def sheet_material(length, flow_cycles=2):
     transmit = n.math("SUBTRACT", 1, n.math("MULTIPLY", n.math("MULTIPLY", white, .85),
                                              n.math("SUBTRACT", 1, gaps)))
     n.links.new(shadow_pass(n, surface, transmit), out.inputs["Surface"])
-    n.links.new(water_volume(n, (9., 2., 1.6), (0., 0., 0.)), out.inputs["Volume"])
+    n.links.new(water_volume(n, SHEET["absorb"], SHEET["scatter"]), out.inputs["Volume"])
     return name
 
 
-def foam_material(half_width, reach, cycles=2):
+def foam_material(half_width, reach):
     """Churned water where a fall lands: foam carried outward from the impact line (from
     -half_width to half_width along X, at Y = 0), thinning with distance. Alpha is the foam."""
     name = f"FA_FoamWake_{half_width:.2f}_{reach:.2f}"
@@ -316,9 +338,10 @@ def foam_material(half_width, reach, cycles=2):
     rel = n.vec("MULTIPLY", n.vec("SUBTRACT", p, nearest), (1, 1, 0))
     dist = n.vec("LENGTH", rel)
     flow = n.vec("NORMALIZE", n.vec("ADD", rel, (0, -1e-3, 0)))
-    travel = .35 * loop_seconds() / cycles
-    froth = flowing(n, p, flow, t, cycles, travel, (14, 14, 14), seed=2., detail=4, roughness=.6)
-    grain = flowing(n, p, flow, t, cycles * 2, travel * .6, (38, 38, 38), seed=7., detail=2)
+    cycles = WAKE["cycles"]
+    travel = FLOW["wake"] * loop_seconds() / cycles
+    froth = flowing(n, p, flow, t, cycles, travel, (WAKE["froth"],) * 3, seed=2., detail=WAKE["detail"], roughness=.6)
+    grain = flowing(n, p, flow, t, cycles * 2, travel * .6, (WAKE["grain"],) * 3, seed=7., detail=2)
     texture = n.math("MULTIPLY_ADD", grain, .3, n.math("MULTIPLY", froth, .7))
     near = n.remap(dist, .02, reach, 0., 1.)                 # 0 at the impact, 1 at the edge
     edge = n.math("MULTIPLY_ADD", near, .38, .42)            # threshold rises with distance
@@ -351,13 +374,14 @@ def harmonics(top=6):
     return [n for n in range(1, min(top, loop_frames() // 4) + 1)]
 
 
-def wind_waves(seed, depth, steepness=.055, wind=.6, spread=1.1, chop=.8, per=3, lowest=3):
-    """A seeded directional spectrum: `per` components on each allowed harmonic, travelling
-    within `spread` radians of `wind`, with total slope near `steepness` per harmonic."""
+def wind_waves(seed, depth, steepness=.012, wind=.6, spread=1.1, chop=.8, per=3, lowest=1, top=2):
+    """A seeded directional spectrum: `per` components on each allowed harmonic from `lowest`
+    to `top`, travelling within `spread` radians of `wind`, with total slope near `steepness`
+    per harmonic. The defaults keep a sheltered pool's long, low swell."""
     rng = random.Random(seed)
     seconds = loop_seconds()
     waves = []
-    for n in [h for h in harmonics() if h >= lowest] or harmonics()[-1:]:
+    for n in [h for h in harmonics(top) if h >= lowest] or harmonics(top)[-1:]:
         k = wavenumber(tau * n / seconds, depth)
         for _ in range(per):
             angle = wind + rng.uniform(-spread, spread)
@@ -366,13 +390,15 @@ def wind_waves(seed, depth, steepness=.055, wind=.6, spread=1.1, chop=.8, per=3,
     return waves
 
 
-def impact_rings(center, depth, seed, steepness=.045, decay=.32, core=.12, chop=.9):
-    """Rings spreading from where a fall lands, on two harmonics."""
+def impact_rings(center, depth, seed, steepness=.06, decay=.3, core=.12, chop=.9, orders=(3, 4)):
+    """Rings spreading from where a fall lands, on the harmonics `orders` (or the highest the
+    loop allows): long and low, so they rock the view of the bed near the impact instead of
+    glittering."""
     rng = random.Random(seed)
     seconds = loop_seconds()
     allowed = harmonics()
     rings = []
-    for n in allowed[-2:]:
+    for n in sorted({min(o, allowed[-1]) for o in orders}):
         k = wavenumber(tau * n / seconds, depth)
         rings.append(dict(center=list(center), n=n, k=k, amp=steepness / k, decay=decay, core=core,
                           chop=chop, phase=rng.uniform(0, tau)))
@@ -533,14 +559,14 @@ def sediment(b, kind, w, d, z, seed):
     return bed
 
 
-def pool_surface(b, size, depth, kind, seed, steepness=.055, wind=.6):
+def pool_surface(b, size, depth, kind, seed, steepness=None, wind=.6):
     """The moving water: a dense grid with Gerstner waves and the pool's water material."""
     root = b.empty("water")
     data = grid("water surface", size, .022, SURFACE)
     obj = b.add("water surface", data, "concrete" if b.blockout else pool_material(kind), parent=root)
     obj["fa_depth"] = depth
     if not b.blockout:
-        set_waves(obj, wind_waves(seed, depth, steepness, wind))
+        set_waves(obj, wind_waves(seed, depth, wind=wind, **({} if steepness is None else dict(steepness=steepness))))
     return root
 
 
@@ -561,7 +587,7 @@ def cistern(b, p):
             b.box("lining", (a, c, top - floor), (x, y, (top + floor) / 2), wet)
             b.box("coping", (a, c, .065), (x, y, .238), "concrete")
     root = pool_surface(b, (w - .19, d - .19), SURFACE - floor, kind, p.get("seed", 17),
-                        p.get("chop", .055), p.get("wind", .6))
+                        p.get("chop"), p.get("wind", .6))
     return {"body": ((-w / 2, -d / 2, 0), (w / 2, d / 2, .27)), "motions": [dict(obj=root, kind="func", fn=still)]}
 
 
@@ -575,7 +601,7 @@ def basin(b, p):
     for sign in (-1, 1):
         b.box("rim", (w, .12, .27 - floor), (0, sign * (d - .12) / 2, (.27 + floor) / 2), "concrete")
         b.box("side", (.12, d - .24, .27 - floor), (sign * (w - .12) / 2, 0, (.27 + floor) / 2), "concrete")
-    root = pool_surface(b, (w - .19, d - .19), SURFACE - floor, kind, p.get("seed", 13), p.get("chop", .055))
+    root = pool_surface(b, (w - .19, d - .19), SURFACE - floor, kind, p.get("seed", 13), p.get("chop"))
     return {"motions": [dict(obj=root, kind="func", fn=still)]}
 
 

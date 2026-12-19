@@ -30,6 +30,14 @@ class MeasureWaterTests(unittest.TestCase):
         self.assertLess(s["corr"][1], s["corr"][0])
         self.assertAlmostEqual(s["corr"][3], np.cos(np.pi*2*8/8), places=1)
 
+    def test_ripple_is_the_size_of_what_moves(self):
+        # Fine still stripes (a bed) under slow, broad moving stripes: the ripple is the broad one.
+        bed = stripes(96, 48, 0, period=4) - .5
+        s = measure(np.stack([stripes(96, 48, f*.5, period=24) + bed*.4 for f in range(9)]))
+        self.assertAlmostEqual(s["ripple"], 24, delta=4)
+        self.assertLess(s["wavelength"], s["ripple"]*.7)     # the still frame mixes in the bed
+        self.assertTrue(np.isnan(measure(np.stack([stripes(96, 48, 0)]*9))["ripple"]))
+
     def test_colour_and_scale(self):
         flat = np.zeros((3, 8, 8, 3), np.float32) + np.array([17, 117, 132], np.float32)/255
         s = measure(flat, scale=2.)
