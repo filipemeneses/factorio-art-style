@@ -1154,8 +1154,13 @@ def mesh(b, p):
            "notes": [f"imported {os.path.basename(path)}: {len(me.polygons)} faces, scaled x{k:.3f}"]}
     spin = p.get("spin")
     if spin:
-        pivot = b.empty("spin", (0, 0, 0))
+        # `pivot: center` spins about the middle of the mesh (a wheel standing on its edge); a
+        # list is a point in the part's own frame; the default is the foot of the part.
+        pv = spin.get("pivot", (0, 0, 0))
+        pv = (0, 0, h / 2) if pv == "center" else tuple(float(v) for v in pv)
+        pivot = b.empty("spin", pv)
         target.parent = pivot
+        target.location = (-pv[0], -pv[1], -pv[2])
         out["motions"] = [{"obj": pivot, "kind": "spin", "axis": spin.get("axis", "z"),
                            "turns": spin.get("turns", 1), "symmetry": spin.get("symmetry", 1)}]
     else:

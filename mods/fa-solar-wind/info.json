@@ -1,0 +1,9 @@
+{
+  "name": "fa-solar-wind",
+  "version": "0.1.0",
+  "title": "Solar Wind Power",
+  "author": "factorio-art-style kit",
+  "factorio_version": "2.1",
+  "dependencies": ["base >= 2.1"],
+  "description": "A 2×2 hybrid solar-wind generator producing 90 kW (50% more than a vanilla solar panel). Each other Solar Wind Power within 2 tiles of its footprint reduces output by 25%, stacking multiplicatively to a 22.5 kW floor."
+}

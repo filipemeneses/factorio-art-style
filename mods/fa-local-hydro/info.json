@@ -1,0 +1,11 @@
+{
+  "name": "fa-local-hydro",
+  "version": "0.1.0",
+  "title": "River turbine station",
+  "author": "factorio-art-style kit",
+  "factorio_version": "2.1",
+  "dependencies": [
+    "base >= 2.1"
+  ],
+  "description": "River turbine station: built from a factorio-art-style spec."
+}

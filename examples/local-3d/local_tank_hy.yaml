@@ -1,0 +1,15 @@
+# Local-3D experiment: Local-3D pressure tank.
+#   Ollama gemma4:12b -> prompt, ComfyUI Flux 2 klein 4B -> picture, rembg -> cut-out,
+#   Hunyuan3D 2 -> shape (tank_hy_clean.glb), clean.py -> specks removed; the kit applies its own material.
+name: fa-local-tank-hy
+title: Local-3D pressure tank
+kind: building
+tiles: [3, 3]
+layout: metres
+pack: {highlights: 0.4, cavity: 1.0, edges: 0.25, clarity: 0.3}
+palette: {paint: steel, light: cream, accent: red, frame: iron, metal: iron}
+render: {exposure: -0.2, samples: 32}
+
+parts:
+  - {id: base, type: plinth, height: 0.16, paint: "@frame"}
+  - {id: tank, type: mesh, file: tank_hy_clean.glb, on: base.top, fit: box, size: [2.5, 2.5, 2.6], paint: "@metal", orient: [0, 0, 0], smooth: 30}

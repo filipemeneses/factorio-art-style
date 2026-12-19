@@ -1,0 +1,170 @@
+# Solar Wind Power — a 2×2 hybrid photovoltaic / helical-wind generator.
+# Concept: examples/solar-wind/reference.png
+# Peers: solar panel (3×3, 60 kW peak) and steam engine (2×3, 900 kW) for scale and materials.
+# Peak output is 90 kW: 50% more than a vanilla solar panel's 60 kW.
+#
+#   python tools/kit.py look examples/solar-wind/solar_wind.yaml --blockout
+#   python tools/kit.py look examples/solar-wind/solar_wind.yaml
+#   python tools/kit.py all  examples/solar-wind/solar_wind.yaml --mod mods/fa-solar-wind
+#
+# The rotor and its solar-cell collectors are two coincident mesh parts so the photovoltaic pads
+# use blue silicon paint while the helical blades, hub, spokes, stays and collector bezels use
+# worn galvanized steel. make_rotor.py generates both GLBs on a true 4-fold symmetric axis
+# (90-degree loop, 24 frames, 3.75 deg/frame).
+name: fa-solar-wind
+title: Solar Wind Power
+kind: building
+tiles: [2, 2]
+layout: metres
+loop: 24
+animation_speed: 0.25
+keywords: [hybrid, renewable, galvanized, helical, industrial, tall]
+palette: {paint: steel, light: steel, accent: brass, frame: iron, metal: bare_steel, deck: steel, trim: brass, ore: copper}
+prototype: {copy: electric-energy-interface/electric-energy-interface}
+render:
+  samples: 64
+  supersample: 2
+  exposure: 0.08
+  weathering: {chips: 0.55, streaks: 0.22, grain: 0.06, hue: 0.10, dust: 0.42, stains: 0.24, rust_tones: 0.35}
+pack: {highlights: 0.30, edges: 0.04, cavity: 0.50, clarity: 0.10}
+reference:
+  regions:
+    - {feature: Twisted helical vanes, box: [0.378, 0.055, 0.635, 0.645], parts: [rotor], decision: Four sleek Darrieus helical airfoil blades in a balanced vertical barrel curve around the mast, anchored at top, mid and bottom.}
+    - {feature: Solar cell collector caps, box: [0.38, 0.035, 0.63, 0.26], parts: [cells], decision: Mount framed blue photovoltaic wing-caps flush with the blade crown plus slim upper outer bands so solar panels read from both top and side.}
+    - {feature: Ribbed central mast, box: [0.437, 0.18, 0.567, 0.655], parts: [mast, mast_cap, pedestal_neck], decision: Soft-contrast machined cooling fins (steel / pipe_flange) so the core reads clearly without harsh zebra-stripe edges.}
+    - {feature: Top hub and spokes, box: [0.405, 0.045, 0.62, 0.21], parts: [rotor], decision: Four twin-rail spoked truss arms run flush from the bolted crown hub directly into each blade root shoe, zero gaps.}
+    - {feature: Bearing cradle, box: [0.36, 0.565, 0.64, 0.77], parts: [bearing, race, pedestal_neck], decision: Stepped bolted bearing cradle with a warm brass upper race and mounting neck supporting the lower rotor spider.}
+    - {feature: Corner outriggers, box: [0.245, 0.475, 0.77, 0.935], parts: [foot_sw, foot_se, foot_nw, foot_ne, leg_sw_a, leg_se_a, leg_nw_a, leg_ne_a], decision: Splay paired inclined truss legs down from the octagonal collar frame to four compact bolted anchor feet.}
+    - {feature: Slatted side exchangers, box: [0.268, 0.55, 0.435, 0.79], parts: [radiator_w, radiator_e, grille_w, grille_e], decision: Two compact louvred cooling banks flanking the bearing cradle with crisp horizontal slats.}
+    - {feature: Front alternator, box: [0.425, 0.73, 0.585, 0.925], parts: [generator, coil, endbell, feed_pipe, coil_cable, step_a, step_b, step_c], decision: Cylindrical alternator with copper winding coil, bare-steel endbell, curved feed pipe and access steps.}
+    - {feature: Status control box, box: [0.578, 0.785, 0.72, 0.925], parts: [control, run_light, warn_light, gauge_bezel, gauge_face, insulator_a, insulator_b, insulator_c, bus_wire], decision: Compact steel cabinet with proportioned green/amber status LEDs, dial gauge and three ceramic insulators.}
+    - {feature: Rear service machinery, box: [0.65, 0.47, 0.76, 0.65], parts: [buffer, buffer_stem, capacitor, capacitor_cap], decision: Domed east buffer vessel with vent stem and west service capacitor enclosure with brass cap ring.}
+parts:
+  # Foundation and central bearing cradle.
+  - {id: base, type: plinth, size: [1.80, 1.80], height: 0.12, plates: 0.66, corner: 0.28, paint: steel, trim: iron, bolts: true}
+  - {id: bearing, type: cylinder, at: [0, 0], z: 0.12, radius: 0.58, height: 0.28, bands: 1, rims: true, bolts: 12, paint: steel, band_paint: iron}
+  - {id: race, type: cylinder, at: [0, 0], z: 0.40, radius: 0.50, height: 0.10, rims: true, paint: steel, band_paint: brass}
+  - {id: pedestal_neck, type: cylinder, at: [0, 0], z: 0.50, radius: 0.39, height: 0.08, rims: true, bolts: 8, paint: steel, band_paint: iron}
+  - {id: mast, type: cylinder, at: [0, 0], z: 0.56, radius: 0.255, height: 2.30, bands: 14, rims: true, paint: steel, band_paint: pipe_flange}
+  - {id: mast_cap, type: cylinder, at: [0, 0], z: 2.83, radius: 0.30, height: 0.08, rims: true, bolts: 10, paint: steel, band_paint: brass}
+
+  # Four-blade helical rotor with hub, mid stays, lower spider and framed blue solar collectors.
+  - id: rotor
+    type: mesh
+    file: assets/rotor.glb
+    fit: height
+    size: 2.55
+    at: [0, 0]
+    z: 0.56
+    paint: bare_steel
+    smooth: 32
+    spin: {axis: z, turns: 0.25, symmetry: 4, pivot: [0, 0, 0]}
+  - id: cells
+    type: mesh
+    file: assets/rotor-cells.glb
+    fit: height
+    size: 0.539373
+    at: [0, 0]
+    z: 2.511347
+    paint: blue
+    smooth: 24
+    weld: 0.001
+    spin: {axis: z, turns: 0.25, symmetry: 4, pivot: [0, 0, 0]}
+
+  # Octagonal raised collar frame around the bearing cradle.
+  - {id: rail_s, type: beam, from: [-0.36, -0.60, 0.39], to: [0.36, -0.60, 0.39], size: 0.075, paint: steel}
+  - {id: rail_n, type: beam, from: [-0.36, 0.60, 0.39], to: [0.36, 0.60, 0.39], size: 0.075, paint: steel}
+  - {id: rail_w, type: beam, from: [-0.60, -0.36, 0.39], to: [-0.60, 0.36, 0.39], size: 0.075, paint: steel}
+  - {id: rail_e, type: beam, from: [0.60, -0.36, 0.39], to: [0.60, 0.36, 0.39], size: 0.075, paint: steel}
+  - {id: diag_sw, type: beam, from: [-0.60, -0.36, 0.39], to: [-0.36, -0.60, 0.39], size: 0.078, paint: bare_steel}
+  - {id: diag_se, type: beam, from: [0.36, -0.60, 0.39], to: [0.60, -0.36, 0.39], size: 0.078, paint: bare_steel}
+  - {id: diag_nw, type: beam, from: [-0.60, 0.36, 0.39], to: [-0.36, 0.60, 0.39], size: 0.078, paint: bare_steel}
+  - {id: diag_ne, type: beam, from: [0.36, 0.60, 0.39], to: [0.60, 0.36, 0.39], size: 0.078, paint: bare_steel}
+
+  # Four splayed industrial truss outriggers dropping down to bolted corner anchor pads.
+  - {id: leg_sw_a, type: beam, from: [-0.41, -0.52, 0.42], to: [-0.74, -0.84, 0.16], size: 0.068, paint: bare_steel}
+  - {id: leg_sw_b, type: beam, from: [-0.52, -0.41, 0.42], to: [-0.84, -0.74, 0.16], size: 0.068, paint: bare_steel}
+  - {id: leg_sw_low, type: beam, from: [-0.46, -0.46, 0.22], to: [-0.79, -0.79, 0.13], size: 0.052, paint: steel}
+  - {id: leg_sw_tie, type: beam, from: [-0.57, -0.68, 0.29], to: [-0.68, -0.57, 0.29], size: 0.044, paint: iron}
+  - {id: foot_sw, type: box, at: [-0.81, -0.81], z: 0.08, size: [0.24, 0.24, 0.14], corner: 0.035, paint: steel, bevel: 0.016}
+  - {id: footcap_sw, type: box, at: [-0.81, -0.81], z: 0.22, size: [0.18, 0.18, 0.055], corner: 0.03, paint: bare_steel, bevel: 0.014}
+  - {id: footbolt_sw, type: cylinder, at: [-0.81, -0.81], z: 0.275, radius: 0.042, height: 0.026, rims: true, paint: bare_steel, band_paint: steel}
+
+  - {id: leg_se_a, type: beam, from: [0.52, -0.41, 0.42], to: [0.84, -0.74, 0.16], size: 0.068, paint: bare_steel}
+  - {id: leg_se_b, type: beam, from: [0.41, -0.52, 0.42], to: [0.74, -0.84, 0.16], size: 0.068, paint: bare_steel}
+  - {id: leg_se_low, type: beam, from: [0.46, -0.46, 0.22], to: [0.79, -0.79, 0.13], size: 0.052, paint: steel}
+  - {id: leg_se_tie, type: beam, from: [0.68, -0.57, 0.29], to: [0.57, -0.68, 0.29], size: 0.044, paint: iron}
+  - {id: foot_se, type: box, at: [0.81, -0.81], z: 0.08, size: [0.24, 0.24, 0.14], corner: 0.035, paint: steel, bevel: 0.016}
+  - {id: footcap_se, type: box, at: [0.81, -0.81], z: 0.22, size: [0.18, 0.18, 0.055], corner: 0.03, paint: bare_steel, bevel: 0.014}
+  - {id: footbolt_se, type: cylinder, at: [0.81, -0.81], z: 0.275, radius: 0.042, height: 0.026, rims: true, paint: bare_steel, band_paint: steel}
+
+  - {id: leg_nw_a, type: beam, from: [-0.52, 0.41, 0.42], to: [-0.84, 0.74, 0.16], size: 0.068, paint: bare_steel}
+  - {id: leg_nw_b, type: beam, from: [-0.41, 0.52, 0.42], to: [-0.74, 0.84, 0.16], size: 0.068, paint: bare_steel}
+  - {id: leg_nw_low, type: beam, from: [-0.46, 0.46, 0.22], to: [-0.79, 0.79, 0.13], size: 0.052, paint: steel}
+  - {id: leg_nw_tie, type: beam, from: [-0.68, 0.57, 0.29], to: [-0.57, 0.68, 0.29], size: 0.044, paint: iron}
+  - {id: foot_nw, type: box, at: [-0.81, 0.81], z: 0.08, size: [0.24, 0.24, 0.14], corner: 0.035, paint: steel, bevel: 0.016}
+  - {id: footcap_nw, type: box, at: [-0.81, 0.81], z: 0.22, size: [0.18, 0.18, 0.055], corner: 0.03, paint: bare_steel, bevel: 0.014}
+  - {id: footbolt_nw, type: cylinder, at: [-0.81, 0.81], z: 0.275, radius: 0.042, height: 0.026, rims: true, paint: bare_steel, band_paint: steel}
+
+  - {id: leg_ne_a, type: beam, from: [0.41, 0.52, 0.42], to: [0.74, 0.84, 0.16], size: 0.068, paint: bare_steel}
+  - {id: leg_ne_b, type: beam, from: [0.52, 0.41, 0.42], to: [0.84, 0.74, 0.16], size: 0.068, paint: bare_steel}
+  - {id: leg_ne_low, type: beam, from: [0.46, 0.46, 0.22], to: [0.79, 0.79, 0.13], size: 0.052, paint: steel}
+  - {id: leg_ne_tie, type: beam, from: [0.57, 0.68, 0.29], to: [0.68, 0.57, 0.29], size: 0.044, paint: iron}
+  - {id: foot_ne, type: box, at: [0.81, 0.81], z: 0.08, size: [0.24, 0.24, 0.14], corner: 0.035, paint: steel, bevel: 0.016}
+  - {id: footcap_ne, type: box, at: [0.81, 0.81], z: 0.22, size: [0.18, 0.18, 0.055], corner: 0.03, paint: bare_steel, bevel: 0.014}
+  - {id: footbolt_ne, type: cylinder, at: [0.81, 0.81], z: 0.275, radius: 0.042, height: 0.026, rims: true, paint: bare_steel, band_paint: steel}
+
+  # Slatted cooling banks west and east of the bearing.
+  - id: radiator_w
+    type: housing
+    at: [-0.76, -0.05]
+    z: 0.12
+    rot: 0
+    size: [0.28, 0.68, 0.34]
+    paint: steel
+    frame: steel
+    roof: none
+    panels: false
+    corner: 0.045
+    louvres: [{face: top, at: [0, 0], size: [0.20, 0.56], slats: 7}]
+  - id: radiator_e
+    type: housing
+    at: [0.76, -0.05]
+    z: 0.12
+    rot: 0
+    size: [0.28, 0.68, 0.34]
+    paint: steel
+    frame: steel
+    roof: none
+    panels: false
+    corner: 0.045
+    louvres: [{face: top, at: [0, 0], size: [0.20, 0.56], slats: 7}]
+  - {id: grille_w, type: louvre, on: radiator_w.south, at: [0, 0.15], size: [0.18, 0.16], slats: 4, paint: steel}
+  - {id: grille_e, type: louvre, on: radiator_e.south, at: [0, 0.15], size: [0.18, 0.16], slats: 4, paint: steel}
+
+  # South-facing alternator, copper winding, feed elbow and access steps.
+  - {id: generator, type: cylinder, axis: y, at: [0, -0.78], z: 0.12, radius: 0.155, height: 0.28, bands: 2, rims: true, paint: steel, band_paint: iron}
+  - {id: coil, type: cylinder, axis: x, at: [0, -0.78], z: 0.40, radius: 0.082, height: 0.30, bands: 5, rims: true, paint: copper, band_paint: copper}
+  - {id: endbell, type: cylinder, axis: y, at: [0, -0.925], z: 0.175, radius: 0.10, height: 0.065, rims: true, paint: bare_steel, band_paint: brass}
+  - {id: feed_pipe, type: pipe, path: [[-0.15, -0.79, 0.27], [-0.30, -0.79, 0.27], [-0.30, -0.62, 0.27], [-0.30, -0.62, 0.38]], radius: 0.042, paint: pipe, bend: 0.10, flanges: true}
+  - {id: coil_cable, type: cable, path: [[0.145, -0.78, 0.48], [0.24, -0.76, 0.46], [0.29, -0.74, 0.42]], radius: 0.015, paint: copper}
+  - {id: step_a, type: box, at: [-0.46, -0.82], z: 0.12, size: [0.22, 0.20, 0.055], paint: bare_steel, bevel: 0.010}
+  - {id: step_b, type: box, at: [-0.48, -0.82], z: 0.175, size: [0.17, 0.17, 0.055], paint: steel, bevel: 0.010}
+  - {id: step_c, type: box, at: [-0.50, -0.82], z: 0.23, size: [0.12, 0.14, 0.055], paint: bare_steel, bevel: 0.010}
+
+  # Status cabinet with proportioned green/amber lamps, dial gauge and three linked insulators.
+  - {id: control, type: housing, at: [0.40, -0.74], z: 0.12, size: [0.30, 0.26, 0.38], paint: steel, frame: iron, roof_paint: steel, panels: false, roof: flat, corner: 0.04, mask: true}
+  - {id: run_light, type: lamp, on: control.south, at: [-0.07, 0.245], color: green, size: 0.065}
+  - {id: warn_light, type: lamp, on: control.south, at: [0.060, 0.115], color: orange, size: 0.042}
+  - {id: gauge_bezel, type: cylinder, axis: y, on: control.south, at: [0.055, 0.245], radius: 0.050, height: 0.018, rims: false, paint: bare_steel}
+  - {id: gauge_face, type: cylinder, axis: y, on: control.south, at: [0.055, 0.245], radius: 0.036, height: 0.028, rims: false, paint: cream}
+  - {id: insulator_a, type: cylinder, at: [0.32, -0.72], z: 0.56, radius: 0.022, height: 0.13, bands: 2, rims: true, paint: cream, band_paint: copper}
+  - {id: insulator_b, type: cylinder, at: [0.40, -0.72], z: 0.56, radius: 0.022, height: 0.13, bands: 2, rims: true, paint: cream, band_paint: copper}
+  - {id: insulator_c, type: cylinder, at: [0.48, -0.72], z: 0.56, radius: 0.022, height: 0.13, bands: 2, rims: true, paint: cream, band_paint: copper}
+  - {id: bus_wire, type: cable, path: [[0.32, -0.72, 0.68], [0.40, -0.72, 0.70], [0.48, -0.72, 0.68]], radius: 0.012, paint: copper}
+
+  # Rear service machinery: domed east buffer vessel and west capacitor enclosure.
+  - {id: buffer, type: cylinder, at: [0.71, 0.42], z: 0.12, radius: 0.18, height: 0.34, bands: 2, rims: true, top: dome, paint: steel, band_paint: brass}
+  - {id: buffer_stem, type: cylinder, at: [0.71, 0.42], z: 0.52, radius: 0.055, height: 0.14, rims: true, paint: bare_steel, band_paint: brass}
+  - {id: capacitor, type: housing, at: [-0.71, 0.42], z: 0.12, size: [0.28, 0.30, 0.34], paint: iron, frame: steel, roof_paint: steel, panels: false, roof: flat, corner: 0.05}
+  - {id: capacitor_cap, type: cylinder, at: [-0.71, 0.42], z: 0.52, radius: 0.095, height: 0.10, bands: 1, rims: true, top: dome, paint: bare_steel, band_paint: brass}

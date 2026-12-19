@@ -313,7 +313,8 @@ catches a sun highlight. The autocannon turret's head is a banded, domed cylinde
 `mesh` imports a `.glb`/`.gltf`/`.obj`/`.stl`/`.ply`/`.fbx` file (path relative to the spec). It
 drops the file's own textures and applies the kit material (the weathering is procedural, so no
 UVs are needed). `orient` rotates it in degrees. `fit` is `height`, `width` (larger footprint side)
-or `box` (`size: [w, d, h]`). `spin: {axis, turns, symmetry}` animates it. Image-to-3D models such
+or `box` (`size: [w, d, h]`). `spin: {axis, turns, symmetry, pivot}` animates it; `pivot: center` (or a point `[x, y, z]`)
+spins about the middle of the mesh, as a wheel standing on its edge needs, instead of its foot. Image-to-3D models such
 as **TRELLIS** or **Hunyuan3D** produce usable parts this way: generate **one part per mesh** (a
 crusher head, a bin, a pump), not the whole building, and assemble them with kit parts.
 

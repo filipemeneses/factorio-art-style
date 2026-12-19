@@ -1,0 +1,11 @@
+{
+  "name": "fa-local-borehole",
+  "version": "0.1.0",
+  "title": "Geothermal borehole",
+  "author": "factorio-art-style kit",
+  "factorio_version": "2.1",
+  "dependencies": [
+    "base >= 2.1"
+  ],
+  "description": "Geothermal borehole: built from a factorio-art-style spec."
+}

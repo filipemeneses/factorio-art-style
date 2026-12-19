@@ -1,0 +1,23 @@
+# Hydro / tidal turbine station, made with local models:
+#   Ollama gemma4:12b -> two prompts, ComfyUI Flux 2 klein 4B -> pictures (4 seeds each, best kept),
+#   rembg -> cut-out on white, Hunyuan3D 2 -> two shapes, clean.py -> specks removed.
+# The housing and the runner are separate meshes so the runner can turn (spin pivot: center).
+# Art only: the placement rule (water edge) and the power output are not part of this spec.
+name: fa-local-hydro
+title: River turbine station
+kind: building
+tiles: [4, 3]
+layout: metres
+pack: {highlights: 0.4, cavity: 1.0, edges: 0.25, clarity: 0.3}
+loop: 48
+animation_speed: 0.4
+keywords: [industrial, hydro, water, power]
+palette: {paint: steel, light: cream, accent: red, frame: iron, metal: steel}
+render: {exposure: -0.2, samples: 64}
+
+parts:
+  - {id: pad, type: plinth, height: 0.16, paint: "@frame"}
+  - {id: house, type: mesh, file: hydro_house_hy_clean.glb, on: pad.top, at: [-0.95, 0], fit: box, size: [1.7, 1.7, 1.9],
+     paint: concrete, smooth: 30}
+  - {id: runner, type: mesh, file: hydro_rotor_hy_clean.glb, on: pad.top, at: [0.95, 0], fit: box, size: [1.5, 0.6, 1.5],
+     paint: "@frame", smooth: 30, spin: {axis: y, turns: 1, symmetry: 8, pivot: center}}

@@ -1,0 +1,22 @@
+# Geothermal borehole, made with local models:
+#   Ollama gemma4:12b -> prompt, ComfyUI Flux 2 klein 4B -> picture (4 seeds, best one kept),
+#   rembg -> cut-out on white, Hunyuan3D 2 -> shape, clean.py -> specks removed.
+# The kit supplies the pad, the material, the steam and the loop.
+# Art only: the placement rule (vents only) and the steam output are not part of this spec.
+name: fa-local-borehole
+title: Geothermal borehole
+kind: building
+tiles: [3, 3]
+layout: metres
+pack: {highlights: 0.4, cavity: 1.0, edges: 0.25, clarity: 0.3}
+loop: 32
+animation_speed: 0.4
+keywords: [industrial, steam, geothermal]
+palette: {paint: steel, light: cream, accent: red, frame: iron, metal: steel}
+render: {exposure: -0.2, samples: 64}
+
+parts:
+  - {id: pad, type: plinth, height: 0.16, paint: "@frame"}
+  - {id: head, type: mesh, file: borehole_hy_clean.glb, on: pad.top, fit: box, size: [2.0, 2.0, 2.4], paint: "@metal", smooth: 30}
+  - {id: status, type: lamp, color: orange, on: head.south, at: [0.35, 1.5]}
+  - {id: plume, type: steam, on: head.top, height: 1.4}
