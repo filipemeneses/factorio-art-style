@@ -36,7 +36,7 @@
   "closest": [
     "gun-turret",
     "flamethrower-turret",
-    "electric-mining-drill"
+    "roboport"
   ],
   "source": "Frame 0, direction 0 (ammo-turret)",
   "game_version": "2.1.25",
@@ -51,29 +51,29 @@
     "base"
   ],
   "metrics": {
-    "value_mean": 0.32094794511795044,
-    "value_p95": 0.8509804010391235,
-    "value_p99": 0.9607843160629272,
-    "bright_pct": 5.111294311624072,
-    "chroma": 7.30509946744722,
-    "warmth": 0.07033422589302063,
-    "detail": 0.18018515408039093,
-    "shape_contrast": 0.20403824746608734,
-    "mid_detail": 0.07944931834936142,
-    "fine_coarse": 0.786055326461792,
-    "colour_grain": 3.7797963619232178,
-    "hard_edges": 12.384975109367929,
-    "strong_pct": 7.761799410029499,
-    "cool_pct": 4.756637168141593,
-    "straight_pct": 16.473701620906382,
+    "value_mean": 0.31886404752731323,
+    "value_p95": 0.8352941274642944,
+    "value_p99": 0.9764705896377563,
+    "bright_pct": 4.369332234130256,
+    "chroma": 7.446714769382827,
+    "warmth": 0.07152209430932999,
+    "detail": 0.17182426154613495,
+    "shape_contrast": 0.19795644283294678,
+    "mid_detail": 0.07127702981233597,
+    "fine_coarse": 0.7747601270675659,
+    "colour_grain": 3.712827682495117,
+    "hard_edges": 10.876451953537487,
+    "strong_pct": 7.270773638968481,
+    "cool_pct": 4.494985673352436,
+    "straight_pct": 16.826071555083246,
     "outline_straight_pct": 20.66772655007949,
     "pixels": 8491
   },
   "rule_measures": {
-    "light": 1.678711599773831,
-    "light_halves": 0.08441215753555298,
-    "light_shading": 1.410452961921692,
-    "light_runs": 0.20566609501838684,
+    "light": 1.8025932312011719,
+    "light_halves": 0.08546799421310425,
+    "light_shading": 1.5743728876113892,
+    "light_runs": 0.21065309643745422,
     "size": 0.9140625,
     "footprint": -0.53125,
     "shadow_dx": 0.32469243310824236,
@@ -83,7 +83,7 @@
   },
   "rules": {
     "light": {
-      "value": "+1.68",
+      "value": "+1.80",
       "ok": true,
       "target": "west-light index > 0"
     },
@@ -200,7 +200,7 @@
       true
     ]
   },
-  "palette_distance": 2.2013927818395533,
+  "palette_distance": 2.289872750241935,
   "palette_band": [
     0.0,
     6.93340285930738,
