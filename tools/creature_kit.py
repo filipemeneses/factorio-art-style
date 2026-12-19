@@ -2,6 +2,7 @@
 """Creatures from a YAML spec: a jointed arthropod modelled, animated and rendered in Blender,
 packed into vanilla-style unit sheets, and written out as a mod with tiers and a behaviour.
 
+    python tools/creature_kit.py new    examples/my-bug/my_bug.yaml [--legs 3] [--ref examples/my-bug]
     python tools/creature_kit.py render examples/arc-mite/arc_mite.yaml [--only run,feed] [--quick]
     python tools/creature_kit.py pack   examples/arc-mite/arc_mite.yaml --mod mods/fa-arc-mite
     python tools/creature_kit.py look   examples/arc-mite/arc_mite.yaml   # beside vanilla units
@@ -22,6 +23,7 @@ A glow layer (draw_as_glow) carries the creature's own light and its arcs, tinte
 The behaviour comes from tools/creature_behaviors/BEHAVIOR.lua (spec `behavior.type`), copied
 into the mod as control.lua with a generated config.lua. Renders and the look sheet go to
 SPEC_DIR/build/ (ignored by git); previews of the new sprites go to SPEC_DIR/preview/.
+`new` writes a starter spec that builds as written (tools/creature_new.py).
 """
 import argparse
 import json
@@ -789,17 +791,47 @@ def cmd_mod(a, spec, P):
     write_mod(spec, P, a.mod, a.spec)
 
 
+# ------------------------------------------------------------------------------------- new
+def cmd_new(a):
+    """A starter spec (tools/creature_new.py), checked by loading it back."""
+    from creature_new import BITER_BODY_TILES, new_spec  # noqa: E402
+    features = [f.strip() for f in (a.features or "").split(";") if f.strip()]
+    new_spec(a.spec, title=a.title, pairs=a.legs, size=a.size, width=a.width, height=a.height,
+             clearance=a.clearance, ref=a.ref, features=features)
+    spec = load_spec(a.spec)
+    r = spec["render"]["size"]
+    print(f"wrote {a.spec}: {spec['name']}, {spec['legs']['pairs']} walking leg pairs, small tier "
+          f"{BITER_BODY_TILES * a.size:.2f} tiles head to tail (about {a.size:g} small biter), "
+          f"{len(spec['tiers'])} tiers, nest {2 * spec['nest']['radius'] * r:.1f} tiles across")
+    if a.ref:
+        print(f"palette and reference: from {(Path(a.ref) / 'build' / 'reference.json').as_posix()}"
+              + ("" if features else "; add 3-6 reference.features the design must keep"))
+    print(f"next: python tools/creature_kit.py all {a.spec} --mod mods/fa-{spec['name']} --quick")
+
+
 # ------------------------------------------------------------------------------------- main
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("command", choices=("render", "pack", "look", "mod", "all"))
+    ap.add_argument("command", choices=("new", "render", "pack", "look", "mod", "all"))
     ap.add_argument("spec")
     ap.add_argument("--mod")
     ap.add_argument("--only", help=f"render only these ({', '.join(TARGETS)})")
     ap.add_argument("--quick", action="store_true", help="4 directions and few samples")
     ap.add_argument("--model", help="look: segmentation model for the spec's concept image (see tools/concept.py)")
     ap.add_argument("--blender")
+    new = ap.add_argument_group("new", "a starter spec; body proportions are shares of its length")
+    new.add_argument("--title", help="the creature's name in game (default: from the file name)")
+    new.add_argument("--legs", type=int, default=4, help="walking leg pairs, 2 to 6 (default 4)")
+    new.add_argument("--size", type=float, default=1.0,
+                     help="the small tier against a small biter (default 1: a 1.35-tile body)")
+    new.add_argument("--width", type=float, default=0.6, help="body width (default 0.6)")
+    new.add_argument("--height", type=float, default=0.3, help="the dome's height (default 0.3)")
+    new.add_argument("--clearance", type=float, default=0.22, help="belly height (default 0.22)")
+    new.add_argument("--ref", help="folder of `kit.py ref IMAGE --out FOLDER --creature`: palette and reference")
+    new.add_argument("--features", help="with --ref: what the design must keep, separated by ;")
     a = ap.parse_args(argv)
+    if a.command == "new":
+        return cmd_new(a)
     spec = load_spec(a.spec)
     P = Paths(a.spec, spec)
     if a.command in ("render", "all"):

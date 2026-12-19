@@ -3,8 +3,9 @@ Append -- examples/arc-mite/build/arc-mite.spec.json to also test the rendered m
 
 The creature's rig: planted feet must not slide (FFF-268), legs never stretch, the feeding pose
 braces the front feet on the pole, and the nest holds eggs only: no creature parts on it.
-Checked twice: on the lofted body and procedural nest, and on the arc mite's generated shell
-and mound (examples/arc-mite/meshes, from tools/creature_mesh.py)."""
+Checked on the lofted body and procedural nest, on the arc mite's generated shell and mound
+(examples/arc-mite/meshes, from tools/creature_mesh.py), and on the starters `creature_kit.py new`
+writes (tools/creature_new.py) for several leg counts and the extremes of their proportions."""
 from pathlib import Path
 import json
 import sys
@@ -71,7 +72,7 @@ def check(user_spec, label):
         tips = [w.matrix_world @ (tip_pos - root)
                 for w, root, tip_pos in zip(cr.whiskers, cr.roots, cr.tips)]
         active = [o for o in arcs if not o.hide_render]
-        assert active, (label, f)
+        assert active or not cr.whiskers, (label, f)       # arcs jump between filaments, if any
         for arc in active:
             for i in (-2, -1):
                 end = arc.matrix_world @ arc.data.vertices[i].co
@@ -155,6 +156,18 @@ def check_brood(frames):
                 assert min((p - tip).length for tip in tips) < 1e-5, (f, p)
     assert any(flashes) and not all(flashes)
     assert max(heights) > 1.15 * min(heights)
+
+
+# the starters `creature_kit.py new` writes: every leg count stands, walks and braces on the pole
+sys.path.insert(0, str(ROOT / "tools"))
+import creature_new  # noqa: E402
+
+for pairs, shape in ((2, {}), (3, {}), (4, {}), (6, {}),
+                     (3, {"width": 0.35, "height": 0.12, "clearance": 0.08}),
+                     (4, {"width": 1.0, "height": 0.7, "clearance": 0.5})):
+    spec, cr, info, names = check(creature_new.design(pairs, **shape), f"starter {pairs} {shape}")
+    assert len(cr.legs) == 2 * pairs and not cr.whiskers, (pairs, shape)
+check_brood(spec["nest"]["frames"])
 
 
 if "--" in sys.argv:

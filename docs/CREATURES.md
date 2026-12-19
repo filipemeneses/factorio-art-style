@@ -8,11 +8,22 @@ example is the [arc mite](../examples/arc-mite/arc_mite.yaml), a pest that drain
 electric poles, packaged as [mods/fa-arc-mite](../mods/fa-arc-mite).
 
 ```
+python tools/creature_kit.py new    examples/my-bug/my_bug.yaml --legs 3 --ref examples/my-bug
 python tools/creature_kit.py all    examples/arc-mite/arc_mite.yaml --mod mods/fa-arc-mite
 python tools/creature_kit.py render examples/arc-mite/arc_mite.yaml --only icons,run --quick
 python tools/creature_kit.py look   examples/arc-mite/arc_mite.yaml --mod mods/fa-arc-mite
 python tools/ingame_creatures.py    examples/arc-mite/arc_mite.yaml --mod mods/fa-arc-mite
 ```
+
+`new` writes a starter spec that renders, packs and builds a mod as written, so a creature starts
+at form and likeness. It asks for the walking leg pairs (`--legs`, default 4), the small tier
+against a small biter (`--size`, default 1: the arc mite's 1.35-tile body) and the body's
+width, dome height and belly clearance as shares of its length (`--width 0.6 --height 0.3
+--clearance 0.22`). The starter is the lofted body on a narrow stance, with legs sized for every
+run pose and the brace on the pole. It has no filaments, a brood nest about a biter spawner's size,
+three tiers and the power-parasite behaviour. With `--ref FOLDER` from `kit.py ref IMAGE --out
+FOLDER --creature` it takes `palette:` from the card's colours and writes `reference:`. The
+features come from `--features "a; b"`. It never overwrites a file.
 
 `render` runs Blender (`BLENDER_EXE`): about 4 minutes with `--quick` (4 directions, 24 samples),
 about half an hour in full on an RTX 3060. `pack` packs every clip with `tools/spritesheet.py`

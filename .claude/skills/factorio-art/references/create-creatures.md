@@ -5,8 +5,11 @@ The [Arc Mite spec](../../../../examples/arc-mite/arc_mite.yaml) and
 [front view](../../../../examples/arc-mite/preview/anatomy.png) show a narrow stance.
 
 0. With a concept image, run `python tools/kit.py ref IMAGE --out EXAMPLE --creature` and
-   read `build/reference-card.png`: the cut-out, hex colours for `palette:` and detail crops.
-   Add the printed `reference:` line with the features to keep. `creature_kit.py look` then
+   read `build/reference-card.png`: the cut-out, hex colours and detail crops. Then start the
+   spec with `python tools/creature_kit.py new EXAMPLE/NAME.yaml --legs N --ref EXAMPLE
+   --features "a; b; c"`: walking pairs, `--size` against a small biter, `--width`, `--height`
+   and `--clearance` as shares of the body length. The starter builds as written and takes
+   `palette:` and `reference:` from the card. `creature_kit.py look` then
    picks the run direction whose outline is closest to the concept and prints overlap, height
    and colour against it, with the pair in `build/look-vs-reference.png`. A concept is rarely
    drawn from the game's camera: judge proportions and features there, not the angle.
