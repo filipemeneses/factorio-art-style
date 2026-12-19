@@ -326,13 +326,17 @@ Everything loops on the spec's `loop`:
   frame. Horizontal (choppy) displacement sharpens crests, and a `foam` attribute from the
   Jacobian marks where they fold. `chop` sets the slope (.055 is a calm pool), `wind` the
   direction in radians.
-* A fall with `into` adds rings that spread from where it lands to that pool's waves.
+* A fall with `into` adds rings that spread from where it lands. A `working` fall into an
+  `ambient` pool puts them on a patch of the pool in the fall's own layer: the patch carries
+  the pool's waves plus the rings, out to where the rings fade under 2% of their height, and
+  covers the pool while the machine works. Otherwise (other layers, or with `frozen`, which
+  takes the ambient layer off the constant clock) they go in the pool's own waves.
 * Still water drifts by running time around a circle in 4D noise space; a fall's streaks and
   its foam flow downstream as two scrolling copies of a noise, each fading out while the other
   fades in, a whole number of times per loop.
 
-The rings keep moving in the ambient layer when the machine stops; the sheet and its foam are in
-the working layer and stop with it.
+When the machine stops, the sheet, its foam and the rings fade out with the working layer, and
+the pool keeps its wind waves in the ambient layer.
 
 ### Generic blocks
 

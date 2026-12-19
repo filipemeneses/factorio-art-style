@@ -204,7 +204,8 @@ parts:
 
 `surface: physical` builds [physical water](SPEC.md#physical-water): transmissive, with
 looping waves in the mesh, absorption with depth and a visible bed. Put the pools in
-`ambient` so they keep moving when the machine stops, and the fall in `working`.
+`ambient` so they keep moving when the machine stops, and the fall in `working`: its rings
+then stop with it, on a patch of the pool in the fall's layer.
 Compare it with vanilla water in game, not only with the refinery: lay a patch of `water`
 tiles beside the subject in the check scene, as [XI's](../examples/reedworks-v11/check.lua)
 does. `tools/measure_water.py` measures colour, contrast, fine detail, ripple size and how

@@ -35,10 +35,10 @@ Bands extend the observed peer range by half the robust spread of the reference 
 | mid detail (2-4 px) | 0.058 | 0.036 to 0.107 | 0.064 | ok |  |
 | fine / coarse detail | 0.550 | 0.362 to 1.193 | 0.679 | ok |  |
 | colour grain | 4.585 | 2.737 to 9.831 | 4.903 | ok |  |
-| % hard 1-px edges | 4.319 | 0.935 to 14.252 | 6.776 | ok |  |
-| % strong colour (accents) | 9.747 | 0.000 to 28.315 | 6.966 | ok |  |
-| % cool colour | 30.855 | 0.000 to 58.237 | 8.444 | ok |  |
-| % straight lines | 18.057 | 4.867 to 38.438 | 19.695 | ok |  |
+| % hard 1-px edges | 4.320 | 0.935 to 14.252 | 6.776 | ok |  |
+| % strong colour (accents) | 9.748 | 0.000 to 28.315 | 6.966 | ok |  |
+| % cool colour | 30.849 | 0.000 to 58.237 | 8.444 | ok |  |
+| % straight lines | 18.034 | 4.867 to 38.438 | 19.695 | ok |  |
 | % straight outline | 31.515 | 0.000 to 55.050 | 28.213 | ok |  |
 | palette distance (CIELAB) | 3.5 | up to 6.9 | 2.5 | ok |  |
 

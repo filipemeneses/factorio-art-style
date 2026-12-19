@@ -26,20 +26,24 @@ kit's water can be measured beside the game's.
 At 64 pixels per tile the [water measurements](ingame/water.txt) put vanilla
 water at sRGB (17, 116, 132), chroma 26 and 0.022 fine detail, with 1.2% of its
 pixels changing from one frame to the next. X's pool measures (51, 92, 82),
-chroma 18, 0.089 detail and 58%. XI's pool measures (27, 92, 99), chroma 20,
-0.062 detail and 37%, or 0.034 and 26% with the fall stopped. Its pattern stays
+chroma 18, 0.089 detail and 58%. XI's pool measures (33, 93, 99), chroma 19,
+0.058 detail and 45%, or 0.033 and 26% with the fall stopped. Its pattern stays
 correlated over the loop because the bed holds still under the waves; X's flickers.
 The settling bed drops from chroma 28 to 20 and reads as water instead of grass.
 
+The rings around the landing point stop with the fall. They sit on a patch of
+the pool in the fall's working layer, which carries the pool's waves as well
+and runs on the same clock: in game the patch lines up with the pool it covers,
+and the starved copy's pool shows only its own waves.
+
 Two things still look off beside vanilla. XI's water moves faster and finer:
 its waves fit whole cycles into the 2 s loop, so the slowest travel about a
-metre a second, while vanilla's patches only evolve. The rings also keep
-spreading when the fall stops, because they are part of the pool's waves.
-The settling bed is dark (median value 0.25), and the top of the fall shows the dark recess
+metre a second, while vanilla's patches only evolve. The settling bed is dark
+(median value 0.25), and the top of the fall shows the dark recess
 behind it through the thin sheet.
 
 For the whole building, the [game capture](ingame/report.md) puts X at 1.04×
-the refinery's fine detail and XI at 1.03×, with chroma +0.7 and +0.3. The
+the refinery's fine detail and XI at 1.03×, with chroma +0.7 and +0.2. The
 [still audit](score/scorecard.md) passed all seven rules and 17 metric bands,
 as X did. At [32 pixels per tile](ingame/gameplay.md) X measures 1.12× and XI
 1.11× the refinery. All 40 motion checks passed across [day](ingame/motion.txt),
