@@ -137,6 +137,23 @@ def building_layers(animated, glow, mask, effects=()):
     return layers
 
 
+POOLS = "Pools"
+
+
+def cover_pools(configs):
+    """Pools under a ring patch (fakit/water.py) sit in POOLS. Every pass that sees the ambient
+    effects sees them, and the ambient layer draws them. The working layer, where the patch
+    plays on the same constant clock, leaves them out and holds the ambient effects out: plants
+    still shade the water under the patch, and hide it where they stand in front."""
+    for cfg in configs.values():
+        for layer in cfg["layers"]:
+            if "Ambient" in (layer.get("collections") or []):
+                layer["collections"] = layer["collections"] + [POOLS]
+            if layer["name"] == "working":
+                layer["holdout"] = list(layer.get("holdout") or []) + ["Ambient"]
+    return configs
+
+
 def render_configs(name, kind, tiles, head_boxes, base_boxes=(), *, animated, frames, glow, mask,
                    base_mask=False, directions=None, animation_speed=0.5, overrides=None, effects=()):
     """{suffix: config}, bounds. Buildings and vehicles have one config (suffix ''); turrets add

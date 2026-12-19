@@ -1085,7 +1085,7 @@ def wreck(scene, cfg):
     coll = bpy.data.collections.get(COLLECTION) or bpy.data.collections.new(COLLECTION)
     if coll.name not in scene.collection.children:
         scene.collection.children.link(coll)
-    sources = rcfg.get("collections") or ["Static", "Moving", "Ambient", "Working"]
+    sources = rcfg.get("collections") or ["Static", "Moving", "Ambient", "Pools", "Working"]
     chunks = gather(scene, sources, cfg.get("pivot", "FA_Pivot"))
     _exclude(set(sources))
     fill = break_material()

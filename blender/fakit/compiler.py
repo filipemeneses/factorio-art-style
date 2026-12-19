@@ -343,14 +343,28 @@ class Compiler:
         else:
             M, mount = self.placement(p, lo, hi)
         root.matrix_world = M
+        motions = out.get("motions", [])
         if ptype in ("spillway", "cascade") and "into" in p and p.get("surface") == "physical":
-            # Rings spread from where the fall lands, in a physical pool's own waves.
+            # Rings spread from where the fall lands. A working fall over an ambient pool runs
+            # on the same constant clock: its rings go on a patch of the pool in its own layer,
+            # so they stop with it. Otherwise (or when frozen_patch takes the ambient clock
+            # away) they go in the pool's own waves.
             from .hydraulics import reach
             from .water import add_impact
-            add_impact(self.parts[p["into"]]["objects"], M @ Vector((0, -reach(p["height"]), 0)),
-                       p["width"], seed=len(self.parts))
+            pool = self.parts[p["into"]]
+            apart = (effect_layer(p) == "working" and effect_layer(pool["spec"]) == "ambient"
+                     and not self.spec.get("frozen") and motions)
+            if add_impact(pool["objects"], M @ Vector((0, -reach(p["height"]), 0)),
+                          p["width"], seed=len(self.parts), holder=motions[0]["obj"] if apart else None) and apart:
+                # The covered pool leaves the working layer's view (layout.cover_pools).
+                pools = bpy.data.collections.get(layout.POOLS)
+                if pools is None:
+                    pools = bpy.data.collections.new(layout.POOLS)
+                    self.scene.collection.children.link(pools)
+                for mo in pool["motions"]:
+                    for o in _descendants(mo["obj"]):
+                        _move_to(o, pools)
         wlo, whi = _aabb([M @ c for c in _box_corners(lo, hi)])
-        motions = out.get("motions", [])
         if p.get("playback") and not motions:
             raise SpecError(f"part '{pid}': playback needs an animated part")
         for mo in motions:
@@ -574,6 +588,8 @@ class Compiler:
         self.check_visibility()
         lamps, has_mask = self.check_materials()
         configs, bounds = self.render_configs(boxes, lamps, has_mask)
+        if bpy.data.collections.get(layout.POOLS):
+            layout.cover_pools(configs)
         try:        # Space Age frozen_patch (blender/frost.py), opt-in with the spec's frozen key
             layout.add_frozen(configs, self.kind, self.spec.get("frozen"),
                               animated=bool(self.moving.objects), effects=tuple(self.effects))

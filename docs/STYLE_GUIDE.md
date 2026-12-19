@@ -308,15 +308,15 @@ a patch of `water` tiles beside the machines at 64 px per tile, 24 frames 5 tick
 
 | | vanilla `water` | Reedworks X, painted water | Reedworks XI, `surface: physical` |
 |---|---|---|---|
-| mean colour, pool | `#117484`, blue-teal (sRGB 17, 116, 132) | grey-green (51, 92, 82) | blue-teal (27, 92, 99) |
+| mean colour, pool | `#117484`, blue-teal (sRGB 17, 116, 132) | grey-green (51, 92, 82) | blue-teal (33, 93, 99) |
 | mean colour, settling bed | | lawn green (77, 93, 50) | murky olive (60, 59, 28) |
-| value p10 / p50 / p90 | 0.48 / 0.51 / 0.54: a narrow band | 0.25 / 0.36 / 0.46 | 0.22 / 0.43 / 0.51 |
-| chroma | 26 | 18 (bed 28) | 20 (bed 20) |
-| fine detail (as in the capture report) | 0.022: soft | 0.089 | 0.062; 0.034 with the fall stopped |
-| mean wavelength | 7 px | 5 px | 5 px |
-| pixels changing more than 8 levels a frame | 1.2% | 58% | 37%; 26% with the fall stopped |
-| change over the loop | 42% of pixels | 97% | 95% |
-| correlation with frame 1 after 1, 2, 4, 8 frames | 0.97, 0.93, 0.84, 0.69 | 0.47, 0.33, 0.41, 0.17: flicker | 0.91, 0.87, 0.83, 0.82: waves over a still bed |
+| value p10 / p50 / p90 | 0.48 / 0.51 / 0.54: a narrow band | 0.25 / 0.36 / 0.46 | 0.22 / 0.42 / 0.53 |
+| chroma | 26 | 18 (bed 28) | 19 (bed 20) |
+| fine detail (as in the capture report) | 0.022: soft | 0.089 | 0.058; 0.033 with the fall stopped |
+| mean wavelength | 7 px | 5 px | 6 px |
+| pixels changing more than 8 levels a frame | 1.2% | 58% | 45%; 26% with the fall stopped |
+| change over the loop | 42% of pixels | 97% | 96% |
+| correlation with frame 1 after 1, 2, 4, 8 frames | 0.97, 0.93, 0.84, 0.69 | 0.47, 0.33, 0.41, 0.17: flicker | 0.87, 0.83, 0.77, 0.80: waves over a still bed |
 
 So vanilla water is calm, low in contrast and blue-teal, and its pattern changes slowly and
 smoothly, without drifting. Kit water should keep those traits: a building's pool may be
@@ -325,10 +325,12 @@ tiles beside the subject in the check scene ([XI's](../examples/reedworks-v11/ch
 measure the same boxes on every version with `measure_water.py`.
 
 Physical water gets the hue close to vanilla's, cuts the painted water's fine detail by a third
-and its frame-to-frame change by a third, and the settling bed reads as murky water instead of
-lawn. It still moves faster and finer than vanilla: its waves fit whole cycles into a 2 s loop,
-so the slowest travel about a metre a second, where vanilla's patches only evolve. A fall's
-sheet whitens downward and shows the dark recess behind it near the lip.
+and, with the fall stopped, its frame-to-frame change by more than half. The settling bed reads
+as murky water instead of lawn. Below a working fall the rings, the sheet's moving shade and
+the sheet seen under the surface keep 45% of the pool's pixels changing; they play in the fall's
+layer and stop with it. It still moves faster and finer than vanilla: its waves fit whole
+cycles into a 2 s loop, so the slowest travel about a metre a second, where vanilla's patches
+only evolve. A fall's sheet whitens downward and shows the dark recess behind it near the lip.
 
 ### Materials & weathering
 * **Rusted, painted steel** is the default. Paint is worn through on edges and corners, and

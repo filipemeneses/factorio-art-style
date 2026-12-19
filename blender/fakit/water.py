@@ -19,7 +19,9 @@ import math
 import random
 from math import cos, sin, tau
 
+import bmesh
 import bpy
+from mathutils import Vector
 
 from .hydraulics import SURFACE
 
@@ -448,18 +450,49 @@ def set_waves(obj, waves, rings=()):
     return mod
 
 
-def add_impact(objects, world_point, width, seed=0):
-    """A fall lands in a physical pool: add rings centred on the impact to its waves."""
+def ring_patch(pool, holder, rings, reach=4.):
+    """The pool's surface where rings run, with the pool's waves and the rings, under `holder`
+    (the fall's moving root): it plays in the fall's layer over the pool, so the rings stop with
+    the fall. Faces past `reach` decay lengths of every ring stay out: rings there are under 2%
+    of their height, so the patch's edge matches the pool it covers."""
+    name = holder.name.split("/")[0] + "/rings"
+    patch = bpy.data.objects.get(name)
+    if patch is None:
+        patch = bpy.data.objects.new(name, pool.data.copy())
+        holder.users_collection[0].objects.link(patch)
+        patch.parent = holder
+        patch["fa_depth"] = pool["fa_depth"]
+        patch["fa_ring_patch"] = pool.name
+    bm = bmesh.new()
+    bm.from_mesh(pool.data)
+    far = [f for f in bm.faces if all((f.calc_center_median().xy - Vector(r["center"])).length > reach * r["decay"]
+                                      for r in rings)]
+    bmesh.ops.delete(bm, geom=far, context="FACES")
+    bm.to_mesh(patch.data)
+    bm.free()
+    patch.matrix_world = pool.matrix_world.copy()
+    set_waves(patch, json.loads(pool["fa_waves"])["waves"], rings)
+    return patch
+
+
+def add_impact(objects, world_point, width, seed=0, holder=None):
+    """A fall lands in a physical pool: rings centred on the impact. With a holder (the fall's
+    moving root, when the fall shares the pool's clock in another layer) they go on a patch of
+    the pool that plays with the fall; without one, into the pool's own waves."""
     bpy.context.view_layer.update()
     for obj in objects:
         if "fa_waves" not in obj:
             continue
         local = obj.matrix_world.inverted() @ world_point
-        data = json.loads(obj["fa_waves"])
+        patch = bpy.data.objects.get(holder.name.split("/")[0] + "/rings") if holder else None
+        data = json.loads((patch or obj)["fa_waves"])
         depth = obj.get("fa_depth", .15)
         rings = data["rings"] + impact_rings((local.x, local.y), depth, seed + len(data["rings"]),
                                              core=max(.08, width * .18))
-        set_waves(obj, data["waves"], rings)
+        if holder is None:
+            set_waves(obj, data["waves"], rings)
+        else:
+            ring_patch(obj, holder, rings)
         return True
     return False
 
