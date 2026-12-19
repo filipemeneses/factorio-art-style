@@ -391,3 +391,66 @@ The picture has five ambiguous pipes. The 5×5 design has two south-facing conne
 [Process Lua](../mods/fa-reedworks/data-updates.lua) and [localization](../mods/fa-reedworks/locale/en/process.cfg) are authored files. Rebuild into the existing mod directory to preserve them. For another building, implement its own recipe, fluid boxes and rotation rules. A kit-generated shell alone does not implement that behavior.
 
 For a new concept, a useful prompt is “Read this image as a design reference. Explain what the machine does, flag impossible geometry, map regions to kit parts, and build and verify an animated Factorio entity. Keep the following constraints …”
+
+## Case study: Reedworks I–X
+
+Ten versions of one 5×5 water purifier, each built on the one before. Each version's guide is a section above.
+
+![Reedworks I through X from left to right, captured in Factorio](../examples/reedworks-v10/ingame/v1-v2-v3-v4-v5-v6-v7-v8-v9-v10.gif)
+
+[Reedworks I](../examples/reedworks/reedworks.yaml) and [Reedworks II](../examples/reedworks-v2/reedworks.yaml)
+both filter 50 water per second on a 5×5 footprint. In the first design the foam moves but the pool
+is still. In the second, the water surface deforms, leaves sway and the waterfall and vent mist stop
+when the water supply runs out. [Watch both states beside the refinery](../examples/reedworks-v2/ingame/anim.gif).
+
+[Reedworks III](../examples/reedworks-v3/reedworks.yaml) turns the concrete terraces and steel
+platform independently while the pipe mouths stay on the grid. Look for the paired solar racks,
+the ribbed pressure vessel and small reflections in the settling bed.
+[Compare the three versions with the refinery and chemical plant](../examples/reedworks-v3/ingame/day.png)
+or [review the working and idle checks](../examples/reedworks-v3/ingame/motion.txt).
+
+[Reedworks IV](../examples/reedworks-v4/README.md) keeps III’s geometry for the machinery.
+Compare [III and IV at full size](../examples/reedworks-v4/ingame/v3-v4.gif) to see rust below
+the vessel straps, mineral deposits on the pool rims and ferns rooted along the water.
+The [material and planting guide](#placing-wear-and-vegetation-from-a-reference)
+shows how to place the same effects on another building.
+
+[Reedworks V](../examples/reedworks-v5/README.md) widens the deck by 26% at the front and
+sets the piers farther back. [Compare IV and V](../examples/reedworks-v5/ingame/v4-v5.gif)
+to see how the overhang frames the waterfall and how the pressure vessel catches the light.
+The [overhang and metal guide](#broad-overhangs-and-reflective-metal)
+includes a reusable spec fragment and a way to measure highlights in game.
+
+[Reedworks VI](../examples/reedworks-v6/README.md) routes a small copper line under a stepped
+bronze header and lifts the mist clear of the planted roof. Compare [V and VI in motion](../examples/reedworks-v6/ingame/v5-v6.gif)
+and [at night with an idle VI](../examples/reedworks-v6/ingame/night-detail.png).
+The [lighting guide](#service-lights-pipe-routes-and-mist) covers the reusable parts.
+
+[Reedworks VII](../examples/reedworks-v7/README.md) gives the mist a continuous rising curl
+and clears space around a polished header. Compare [VI and VII at gameplay zoom](../examples/reedworks-v7/ingame/gameplay.gif)
+or [at full resolution](../examples/reedworks-v7/ingame/v6-v7.gif). The
+[modeling notes](#fine-detail-at-gameplay-zoom) cover the reusable controls.
+
+[Reedworks VIII](../examples/reedworks-v8/README.md) breaks the straight header highlight
+into uneven reflections. Watch [VII and VIII by day](../examples/reedworks-v8/ingame/v7-v8.gif)
+and [at night](../examples/reedworks-v8/ingame/v7-v8-night.gif) to see how light catches the
+mist. The [recipe for the two effects](#hammered-metal-and-lit-mist)
+also covers synchronized captures.
+
+[Reedworks IX](../examples/reedworks-v9/README.md) adds dirt along the pressure vessel bands,
+rust below fasteners and broken concrete around the spillway. Compare the
+[surface details](../examples/reedworks-v9/ingame/details.png) or [watch VIII and IX](../examples/reedworks-v9/ingame/v8-v9.gif).
+The [wear guide](#aging-metal-and-concrete) shows how to apply the same
+effects to another building.
+
+[Reedworks X](../examples/reedworks-v10/README.md) cuts pieces out of the concrete
+and reduces the texture on broad surfaces. Look under the solar panels and along
+the roof in the [detail comparison](../examples/reedworks-v10/ingame/details.png).
+Compare [IX and X at gameplay zoom](../examples/reedworks-v10/ingame/gameplay.gif)
+or reuse the [casting and texture settings](#chipped-silhouettes-and-quieter-surfaces).
+
+The [image workflow](#read-the-image-before-modeling) shows how to interpret a reference, place an outlet over a
+basin and [check motion in game](../examples/reedworks-v2/ingame/motion.txt). The [first](../examples/reedworks/score/scorecard.md)
+and [second](../examples/reedworks-v2/score/scorecard.md) designs both scored 16/17 on still images.
+The [third design](../examples/reedworks-v3/README.md) reached 17/17. The animation comparison
+shows what those scores miss.
