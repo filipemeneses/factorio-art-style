@@ -51,39 +51,39 @@
     "base"
   ],
   "metrics": {
-    "value_mean": 0.3142273724079132,
+    "value_mean": 0.31656160950660706,
     "value_p95": 0.843137264251709,
     "value_p99": 0.9607843160629272,
-    "bright_pct": 4.7352024922118385,
-    "chroma": 7.205248402806555,
-    "warmth": 0.06978438049554825,
-    "detail": 0.1814490556716919,
-    "shape_contrast": 0.20062623918056488,
-    "mid_detail": 0.07858964800834656,
-    "fine_coarse": 0.8363803029060364,
-    "colour_grain": 3.9984548091888428,
-    "hard_edges": 13.415195702225633,
-    "strong_pct": 6.633663366336634,
-    "cool_pct": 3.663366336633663,
-    "straight_pct": 19.558775107013503,
-    "outline_straight_pct": 27.766990291262132,
-    "pixels": 8025
+    "bright_pct": 4.823030907278166,
+    "chroma": 7.011921545259782,
+    "warmth": 0.06811721622943878,
+    "detail": 0.18121270835399628,
+    "shape_contrast": 0.20217691361904144,
+    "mid_detail": 0.07954900711774826,
+    "fine_coarse": 0.8288192749023438,
+    "colour_grain": 3.9493489265441895,
+    "hard_edges": 13.510605594835537,
+    "strong_pct": 6.0160689790319415,
+    "cool_pct": 3.4685479129923578,
+    "straight_pct": 18.015067147068457,
+    "outline_straight_pct": 27.71317829457364,
+    "pixels": 8024
   },
   "rule_measures": {
-    "light": 1.866939965221617,
-    "light_halves": 0.13908852636814117,
-    "light_shading": 1.4090250730514526,
-    "light_runs": 0.20878267288208008,
+    "light": 2.001800295379427,
+    "light_halves": 0.14451618492603302,
+    "light_shading": 1.4980117082595825,
+    "light_runs": 0.23463234305381775,
     "size": 0.796875,
     "footprint": -0.53125,
-    "shadow_dx": 0.317377194441675,
+    "shadow_dx": 0.3165348241010648,
     "shadow_right": 0.703125,
     "shadow_value": 0.0,
     "shadow_alpha": 1.0
   },
   "rules": {
     "light": {
-      "value": "+1.87",
+      "value": "+2.00",
       "ok": true,
       "target": "west-light index > 0"
     },
@@ -200,7 +200,7 @@
       true
     ]
   },
-  "palette_distance": 1.938217146464699,
+  "palette_distance": 1.8635308706561515,
   "palette_band": [
     0.0,
     6.93340285930738,

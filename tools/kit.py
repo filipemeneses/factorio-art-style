@@ -456,7 +456,7 @@ def cmd_look(a, spec, P):
 # (21-29 grey) is inside it.
 BLOCKOUT_STRAIGHT_ALLOWANCE = 5.4
 # Turrets and vehicles, measured facing north as score.py measures them (2026-12-19), grey minus
-# final score: turrets +4.7 (autocannon), +0.4 and +1.3 (gun and laser turret starters), median
+# final score: turrets +6.7 (autocannon), +0.4 and +1.3 (gun and laser turret starters), median
 # +1.3; vehicles +2.1 (ore hauler, whose ore load is texture on the grey model too), +12.1, +13.2
 # (car starters) and +15.3 (tank starter), median +12.6: a small vehicle is mostly box edges until
 # it is painted. The painted look reads within about 2 points of the final score. Its straight

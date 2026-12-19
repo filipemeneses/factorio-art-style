@@ -32,7 +32,7 @@ parts:
   - {id: head, type: cylinder, on: pedestal.top, radius: 0.46, height: 0.4, bands: 0, rims: true,
      bolts: 12, top: dome, band_paint: brass}
   - {id: cupola, type: cylinder, on: head.top, at: [-0.12, -0.08], radius: 0.13, height: 0.12, rims: true,
-     paint: "@metal", band_paint: "@frame"}
+     paint: "@frame", band_paint: "@frame"}       # painted, not bare: a bare top reads as a pale disc
   - {id: mantlet, type: box, on: head.north, at: [0, 0.06], out: -0.12, size: [0.7, 0.2, 0.36],
      paint: "@metal"}
   - {id: gun-left, type: barrel, on: mantlet.north, at: [-0.18, 0.08], length: 0.95, radius: 0.06,

@@ -1,7 +1,7 @@
 return
 {
   width = 222,
-  height = 154,
+  height = 152,
   shift = util.by_pixel( 19.0, -0.5),
   line_length = 1,
   filenames = {
