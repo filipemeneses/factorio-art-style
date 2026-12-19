@@ -95,7 +95,7 @@ parts:
   - {id: return-feed, type: pipe, radius: .097, path: [[.14,-0.04,2.22],[.14,-0.04,2.73],[.79,-0.27,2.73],[1.22,-0.12,2.73]]}
   - {id: leaf, type: garden, on: deck, at: [1.19,.47], width: .44, drop: .16, seed: 3, playback: ambient}
   - {id: ballast, type: greebles, on: crown, at: [.54,.38], area: [.46,.45], count: 5}
-  - {id: harness, type: cable, radius: .036, path: [[1.64,-1.5,1.9],[1.89,-1.25,1.66],[1.62,-0.63,1.42],[1.05,-0.58,1.9]]}
+  - {id: harness, type: cable, shape: polyline, radius: .036, path: [[1.64,-1.5,1.9],[1.89,-1.25,1.66],[1.62,-0.63,1.42],[1.05,-0.58,1.9]]}
   - {id: band, type: cylinder, on: filter.south, at: [-0.09,.37], radius: .145, height: .33, axis: y, paint: red, rims: true}
   - {id: strainer, type: cylinder, on: pump, at: [-0.19,-0.27], radius: .194, height: .21, paint: copper, bolts: 8, rims: true}
   - {id: ferns, type: garden, on: pool, at: [-1.2,-0.41], width: .22, size: .7, drop: 0, seed: 33, playback: ambient}

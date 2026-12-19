@@ -337,18 +337,53 @@ class Builder:
     def gear(self, name, teeth, module, thick, loc=(0, 0, 0), mat="@frame", parent=None):
         return self.add(name, mesh_gear(name, teeth, module, thick), mat, loc, (0, 0, 0), parent, 0.004)
 
-    def curve(self, name, points, radius, mat="@frame", parent=None, caps=True, cyclic=False):
+    def curve(self, name, points, radius, mat="@frame", parent=None, caps=True, cyclic=False, smooth=False):
+        """A round tube along points: straight segments (POLY), or with smooth=True a Bezier
+        through every point with automatic handles, so a solved rope bends without kinks."""
         cu = bpy.data.curves.new(name, "CURVE")
         cu.dimensions = "3D"
         cu.bevel_depth = radius
         cu.bevel_resolution = 4
         cu.use_fill_caps = caps
-        sp = cu.splines.new("POLY")
-        sp.use_cyclic_u = cyclic
-        sp.points.add(len(points) - 1)
-        for p, co in zip(sp.points, points):
-            p.co = (*co, 1.0)
+        if smooth:
+            cu.resolution_u = 4
+            sp = cu.splines.new("BEZIER")
+            sp.use_cyclic_u = cyclic
+            sp.bezier_points.add(len(points) - 1)
+            for p, co in zip(sp.bezier_points, points):
+                p.co = co
+                p.handle_left_type = p.handle_right_type = "AUTO"
+        else:
+            sp = cu.splines.new("POLY")
+            sp.use_cyclic_u = cyclic
+            sp.points.add(len(points) - 1)
+            for p, co in zip(sp.points, points):
+                p.co = (*co, 1.0)
         return self.add(name, cu, mat, (0, 0, 0), (0, 0, 0), parent, 0.0)
+
+    def sweep(self, name, points, across, up, profile, mat="@frame", caps=True, attrs=None, parent=None,
+              sharp_deg=50.0):
+        """A ribbon or strap: the 2D profile [(u, v), ...] (u along `across`, v along `up`) carried
+        through points with a frame per point. attrs: {name: one float per profile vertex per point}
+        stored as point attributes for the material."""
+        bm = bmesh.new()
+        n = len(profile)
+        rings = []
+        for P, W, N in zip(points, across, up):
+            P, W, N = Vector(P), Vector(W), Vector(N)
+            rings.append([bm.verts.new(P + W * u + N * v) for u, v in profile])
+        for a, c in zip(rings, rings[1:]):
+            for k in range(n):
+                bm.faces.new((a[k], a[(k + 1) % n], c[(k + 1) % n], c[k]))
+        if caps:
+            bm.faces.new(list(reversed(rings[0])))
+            bm.faces.new(rings[-1])
+        me = _mesh(name, bm)
+        for key, vals in (attrs or {}).items():
+            at = me.attributes.new(key, "FLOAT", "POINT")
+            at.data.foreach_set("value", [float(x) for x in vals])
+        set_smooth(me, sharp_deg)
+        return self.add(name, me, mat, (0, 0, 0), (0, 0, 0), parent, 0.0)
 
     def aligned_cyl(self, name, r, h, center, direction, mat="@metal", verts=24, bevel=0.004, parent=None):
         """Cylinder centred at `center` whose axis points along `direction`."""

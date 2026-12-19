@@ -321,6 +321,11 @@ class Compiler:
         if mount_id in self.parts:          # blender/wreck.py: dressings fall with their mount
             root["fa_on"] = mount_id
         b = geo.Builder(pid, root, coll, self.blockout, self.spec.get("palette"))
+        if ptype in ("cable", "ammo_belt"):
+            # a draped cable or belt rests on the parts built before it (a head's belt on the
+            # head, not on the still pedestal under it, which it would cut through once turned)
+            bpy.context.view_layer.update()
+            b.obstacles = [o for rec in self.parts.values() if rec["base"] == in_base for o in rec["objects"]]
         out = parts.BUILDERS[ptype](b, p) or {}
         for light in out.get("lights", []):
             _move_to(light, self.service_lights)
