@@ -34,7 +34,7 @@ FOAM = (.58, .66, .62)              # linear albedo of foam and white water
 WATERS = {
     "clear": dict(absorb=(14., 2.6, 1.1), scatter=(.2, .5, .75), bed=[(.15, .14, .105), (.27, .255, .2), (.4, .38, .31)],
                   roughness=.35),
-    "raw": dict(absorb=(4., 3.2, 8.), scatter=(.8, 1., .4), bed=[(.05, .045, .025), (.1, .09, .05), (.18, .16, .1)],
+    "raw": dict(absorb=(4., 3.2, 8.), scatter=(.8, 1., .4), bed=[(.075, .068, .038), (.15, .135, .075), (.27, .24, .15)],
                 roughness=.15, film=((.07, .075, .028), .8)),
 }
 
@@ -227,8 +227,8 @@ def pool_material(kind="clear"):
     coord = n.new("ShaderNodeTexCoord").outputs["Object"]
     # Ripples finer than the waves the mesh carries: their slopes bend the view of the bed and
     # catch the sun where a facet happens to mirror it.
-    ripples = n.math("MULTIPLY_ADD", drifting(n, coord, t, 16, .8, seed=7., detail=2), .35,
-                     drifting(n, coord, t, 6, .6, seed=3., detail=4))
+    ripples = n.math("MULTIPLY_ADD", drifting(n, coord, t, 16, .35, seed=7., detail=2), .12,
+                     drifting(n, coord, t, 6, .45, seed=3., detail=4))
     bump = n.new("ShaderNodeBump")
     bump.inputs["Strength"].default_value = 1
     bump.inputs["Distance"].default_value = .08
@@ -364,7 +364,7 @@ def wind_waves(seed, depth, steepness=.055, wind=.6, spread=1.1, chop=.8, per=3,
     return waves
 
 
-def impact_rings(center, depth, seed, steepness=.07, decay=.32, core=.12, chop=.9):
+def impact_rings(center, depth, seed, steepness=.045, decay=.32, core=.12, chop=.9):
     """Rings spreading from where a fall lands, on two harmonics."""
     rng = random.Random(seed)
     seconds = loop_seconds()
