@@ -1,0 +1,83 @@
+# Brick kiln: a 2x2 coal-fired furnace, designed from a measured drawing of a real downdraft kiln.
+# Study: ../kiln-study/kiln.yaml (HAER AL-185 sheet 10, the Jenkins Brick Company's 1906 kiln,
+# Montgomery, Alabama: public domain), docs/BLUEPRINTS.md, "First study".
+# The study gives 5.5 m across, 2.5 m of wall and a 0.8 m crown; `kit.py blueprint make` compresses
+# that by 0.353 to a 2x2 footprint: a drum of radius 0.95 m and 0.87 m of wall, and the crown,
+# turned from the drawing's own profile (`kit.py blueprint lathe ../kiln-study/kiln.yaml --from
+# 2.47 --segments 48 --rings 40 --stretch 1.4`: meshes/kiln-crown.glb). It springs from a ledge
+# inside the wall. Drawn, it rises 0.31 m, which the game's view flattened into a lid: raised 1.4
+# times, to 0.43 m, it reads as a dome. That is the one change of proportion.
+# The best face is the drawing's west elevation, turned south: the arched wicket, bricked up while
+# it fires, with a fire hole either side. Iron hoops and buckstays hold the drum, as drawn.
+# A downdraft kiln draws its fire down through the floor and away to a stack, which the sheet
+# leaves out (its section stops at grade): here the stack stands in the back corner and smokes.
+# Peer: the stone furnace (2x2, burner). Furnaces do not rotate, so there is one facing.
+#
+# `layout: tiles`: `at` and path points are [x east, n north] in tiles, from -1 to 1; heights and
+# sizes are metres. A point on the drum at angle a is [0.95 cos a, -0.29 + 0.95 sin a / 1.414].
+#
+#   python tools/kit.py look examples/brick-kiln/brick_kiln.yaml --blockout
+#   python tools/kit.py all  examples/brick-kiln/brick_kiln.yaml --mod mods/fa-brick-kiln
+#   python tools/kit.py verify examples/brick-kiln/brick_kiln.yaml --mod mods/fa-brick-kiln
+name: fa-brick-kiln
+title: Brick kiln
+kind: building
+tiles: [2, 2]
+layout: tiles
+loop: 32
+animation_speed: 0.5
+keywords: [fired, masonry, banded]
+# compared with the drawings, less what the sheet does not show: the stack and the firebox housings
+blueprint: {file: ../kiln-study/kiln.yaml, skip: [stack_base, stack, firebox_se, firebox_sw, firebox_ne, firebox_nw,
+                                                  fire_e, fire_w]}
+palette: {paint: "concrete#66463a", light: "concrete#66463a", accent: red, frame: iron, metal: bare_steel, deck: "concrete#8a8070"}
+prototype:
+  copy: furnace/stone-furnace
+  crafting_categories: [smelting]
+  crafting_speed: 1
+# fired brick: a rough, speckled face (grain), soot on the crown (stains), scorched and lime-bloomed
+# patches, and dust on the tops for the highlights
+# the fire holes light the ground at night and flicker (kit_mod.py, LightDefinition per mouth)
+light: {intensity: 0.4, size: 4, color: [1.0, 0.55, 0.2]}
+render:
+  weathering: {grain: 0.35, stains: 1.0, patches: 0.25, dust: 0.35, hue: 0.2, streaks: 0.3}
+
+parts:
+  # the drum: brick walls, darker than the crown (the walls take the smoke and the weather), and
+  # iron hoops. No iron ring at the top: on the drawing the crown springs from the wall's own top
+  # course (in the lathed crown), and a bright ring there read as a tank's lid. The front sits on
+  # the footprint's front edge.
+  - {id: drum, type: cylinder, at: [0, -0.29], radius: 0.95, height: 0.87, bands: 4,
+     paint: "concrete#5c4034", band_paint: "@frame"}
+  # the crown, lathed from the drawing: the wall's top course, the ledge, the dome and the vent cap
+  - {id: crown, type: mesh, file: meshes/kiln-crown.glb, on: drum.top, fit: box, size: [1.84, 1.84, 0.43],
+     paint: "@paint"}
+
+  # buckstays: eight iron posts around the drum, 22.5 degrees off the axes (a pair flanks the wicket)
+  - {id: stay_s1, type: beam, from: [0.375, -0.93, 0], to: [0.375, -0.93, 0.87], size: 0.05, paint: "@frame"}
+  - {id: stay_s2, type: beam, from: [-0.375, -0.93, 0], to: [-0.375, -0.93, 0.87], size: 0.05, paint: "@frame"}
+  - {id: stay_e1, type: beam, from: [0.905, -0.555, 0], to: [0.905, -0.555, 0.87], size: 0.05, paint: "@frame"}
+  - {id: stay_w1, type: beam, from: [-0.905, -0.555, 0], to: [-0.905, -0.555, 0.87], size: 0.05, paint: "@frame"}
+  - {id: stay_e2, type: beam, from: [0.905, -0.025, 0], to: [0.905, -0.025, 0.87], size: 0.05, paint: "@frame"}
+  - {id: stay_w2, type: beam, from: [-0.905, -0.025, 0], to: [-0.905, -0.025, 0.87], size: 0.05, paint: "@frame"}
+  - {id: stay_n1, type: beam, from: [0.375, 0.35, 0], to: [0.375, 0.35, 0.87], size: 0.05, paint: "@frame"}
+  - {id: stay_n2, type: beam, from: [-0.375, 0.35, 0], to: [-0.375, 0.35, 0.87], size: 0.05, paint: "@frame"}
+
+  # the wicket: an arched doorway, bricked up in darker brick while the kiln fires
+  - {id: wicket, type: box, at: [0, -0.962], size: [0.46, 0.08, 0.4], paint: "concrete#6e4436"}
+  - {id: wicket_arch, type: cylinder, at: [0, -0.962], axis: y, radius: 0.23, height: 0.08, z: 0.17,
+     paint: "concrete#6e4436"}
+
+  # four fireboxes at the diagonals, where the drawing's plan has them. There they sit inside the
+  # thick wall; here they stand out of it as brick housings, which fill the footprint's corners and
+  # put the fire at the front. The two in front show their fire in the glow layer.
+  - {id: firebox_se, type: box, at: [0.658, -0.755], rot: 45, size: [0.48, 0.26, 0.46], paint: "@paint", batter: 0.04}
+  - {id: firebox_sw, type: box, at: [-0.658, -0.755], rot: -45, size: [0.48, 0.26, 0.46], paint: "@paint", batter: 0.04}
+  - {id: firebox_ne, type: box, at: [0.658, 0.175], rot: 135, size: [0.48, 0.26, 0.46], paint: "@paint", batter: 0.04}
+  - {id: firebox_nw, type: box, at: [-0.658, 0.175], rot: -135, size: [0.48, 0.26, 0.46], paint: "@paint", batter: 0.04}
+  - {id: fire_e, type: furnace_mouth, at: [0.75, -0.82], rot: 45, size: [0.24, 0.14], z: 0.03, paint: "@frame"}
+  - {id: fire_w, type: furnace_mouth, at: [-0.75, -0.82], rot: -45, size: [0.24, 0.14], z: 0.03, paint: "@frame"}
+
+  # the stack in the back corner, on a square brick base: the stone furnace's smoke rises from its top
+  - {id: stack_base, type: box, at: [0.6, 0.66], size: [0.6, 0.6, 0.55], paint: "@paint", corner: 0.06, batter: 0.03}
+  - {id: stack, type: chimney, on: stack_base.top, radius: 0.17, height: 1.15, bands: 0, cap: true, paint: "@paint"}

@@ -1,0 +1,59 @@
+{
+ "mod": "fa-brick-kiln",
+ "game_version": "2.1.25",
+ "rows": [
+  {
+   "name": "stone-furnace",
+   "role": "compare",
+   "direction": "north",
+   "tile": [
+    2,
+    2
+   ],
+   "box": [
+    -4,
+    0,
+    -2,
+    2
+   ],
+   "placed": true,
+   "status": "working",
+   "frozen": false,
+   "v_mean": 0.47472235560417175,
+   "v_p95": 1.0,
+   "v_p99": 1.0,
+   "chroma": 30.81468683233971,
+   "detail": 0.13717615604400635,
+   "shadow": 0.5020080208778381,
+   "reach": 0.65625
+  },
+  {
+   "name": "fa-brick-kiln",
+   "role": "subject",
+   "direction": "north",
+   "tile": [
+    2,
+    2
+   ],
+   "box": [
+    2,
+    0,
+    4,
+    2
+   ],
+   "placed": true,
+   "status": "working",
+   "frozen": false,
+   "v_mean": 0.3845193386077881,
+   "v_p95": 0.6470588445663452,
+   "v_p99": 0.9404718279838562,
+   "chroma": 14.43320240576116,
+   "detail": 0.11923880130052567,
+   "shadow": 0.5,
+   "reach": 1.171875
+  }
+ ],
+ "frames": 32,
+ "moving": 0.021094384131493508,
+ "errors": {}
+}

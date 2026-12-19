@@ -1,0 +1,11 @@
+{
+  "name": "fa-brick-kiln",
+  "version": "0.1.0",
+  "title": "Brick kiln",
+  "author": "factorio-art-style kit",
+  "factorio_version": "2.1",
+  "dependencies": [
+    "base >= 2.1"
+  ],
+  "description": "Brick kiln: built from a factorio-art-style spec."
+}
