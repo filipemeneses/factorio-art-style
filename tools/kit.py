@@ -14,7 +14,10 @@
 
 Everything generated goes into SPEC_DIR/build/ (ignored by git) except the packed sheets, which
 go into the mod, and the preview GIF, which goes into SPEC_DIR/preview/. render, pack, mod and
-all end on one `done:` line: the time taken, the pictures to open and the next command.
+all end on one `done:` line: the time taken, the pictures to open, the full log and the next
+command. The console leaves out progress that needs no action (per-layer render progress, one line
+per packed sheet, passing style checks); build/NAME-COMMAND.log has every line, and --verbose prints
+them too.
 The spec format is documented in docs/SPEC.md. Blender is found through --blender, the
 BLENDER_EXE environment variable, PATH, or the usual install folders.
 
@@ -26,6 +29,7 @@ import argparse
 import glob
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -150,25 +154,86 @@ class Paths:
         return found
 
 
+# Progress that needs no action stays out of the console and goes only to the full log
+# (build/NAME-COMMAND.log; --verbose prints it too): per-layer render progress, one line per
+# packed sheet, and style checks that pass. A full creature render printed about 230 progress
+# lines; now it prints a `done in` line per clip.
+QUIET_LINES = re.compile(r"^\[factorio-rig\] (rig ready:|rendering on |created empty |\s*\S+ \[\w+\] dir \d+/\d+: )"
+                         r"|^\s+\S+ \[\w+\s*\]\s+\d+ frame\(s\)/dir ")
+STYLE_HEAD = re.compile(r"^\s+style check vs vanilla")
+STYLE_OK = re.compile(r"^\s{4}\S.*\sok(\s+rgb mean=.*)?$")
+LOG = {"file": None, "path": None, "verbose": False}
+
+
+def open_log(path, verbose=False):
+    """Write every line run() sees to `path`; with verbose, print every line as well."""
+    close_log()
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    LOG.update(file=open(path, "w", encoding="utf-8", errors="replace"), path=path, verbose=verbose)
+    return path
+
+
+def close_log():
+    if LOG["file"]:
+        LOG["file"].close()
+    LOG.update(file=None, path=None, verbose=False)
+
+
+class Brief:
+    """The console's share of a run's lines: no progress, no passing style checks (their header
+    only before one that fails), no repeated blank lines."""
+
+    def __init__(self):
+        self.head, self.blank = None, True
+
+    def __call__(self, line):
+        if QUIET_LINES.match(line) or STYLE_OK.match(line):
+            return ""
+        if STYLE_HEAD.match(line):
+            self.head = line
+            return ""
+        out = ""
+        if self.head and line.startswith("    "):
+            out, self.head = self.head, None
+        elif not line.startswith("    "):
+            self.head = None
+        if not line.strip():
+            if self.blank:
+                return out
+            self.blank = True
+        else:
+            self.blank = False
+        return out + line
+
+
 def run(cmd, quiet_prefixes=()):
-    """Run a command, stream its useful lines (and Python tracebacks), return the exit code."""
+    """Run a command, stream its useful lines (and Python tracebacks), return the exit code.
+    Every line also goes to the log open_log() opened."""
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
     in_trace = False
+    brief = Brief()
     for line in p.stdout:
+        if LOG["file"]:
+            LOG["file"].write(line)
+        show = True
         if quiet_prefixes:
             if line.startswith(("Traceback", "Error", "SpecError")):
                 in_trace = True
             elif in_trace and line.startswith(("  File", "    ", "During handling", "The above exception")):
                 pass
             elif in_trace and line.strip() and not line.startswith(" "):
-                sys.stdout.write(line)
-                in_trace = False
-                continue
+                in_trace = False                        # the exception's message
             elif line.startswith(quiet_prefixes):
                 in_trace = False
             else:
-                continue
-        sys.stdout.write(line)
+                show = False
+        if show and not in_trace and not LOG["verbose"]:
+            line = brief(line)
+        if show and line:
+            sys.stdout.write(line)
+    if LOG["file"]:
+        LOG["file"].flush()
     return p.wait()
 
 
@@ -179,10 +244,10 @@ def _short(path):
         return str(path)
 
 
-def done_line(command, name, folders, t0, next_step, since=None):
+def done_line(command, name, folders, t0, next_step, since=None, log=None):
     """The last line of a long command: how long it took, the pictures it wrote into `folders` (one
-    or a list, not searched below) and the next step. A run left in the background is read from
-    this line when it ends, not polled."""
+    or a list, not searched below), the full log and the next step. A run left in the background is
+    read from this line when it ends, not polled."""
     m, s = divmod(round(time.monotonic() - t0), 60)
     since = time.time() - (time.monotonic() - t0) - 1 if since is None else since
     folders = [folders] if isinstance(folders, (str, Path)) else folders
@@ -191,6 +256,8 @@ def done_line(command, name, folders, t0, next_step, since=None):
     line = f"done: {command} {name} in {m}m{s:02d}s"
     if pics:
         line += "; open " + ", ".join(_short(p) for p in pics)
+    if log:
+        line += f"; full log: {_short(log)}"
     return line + (f"; next: {next_step}" if next_step else "")
 
 
@@ -616,7 +683,8 @@ def main(argv=None):
     ap.add_argument("--force", action="store_true", help="carry on past validation errors; new: overwrite")
     ap.add_argument("--force-mod", action="store_true", help="replace data.lua even when it has edits of its own")
     ap.add_argument("--no-build", action="store_true", help="render/pack without rebuilding the model")
-    ap.add_argument("--verbose", action="store_true", help="list every moving loop in the build report")
+    ap.add_argument("--verbose", action="store_true",
+                    help="list every moving loop in the build report, and print every line of Blender and the packer")
     ap.add_argument("--facings", type=lambda v: [x for x in v.split(",") if x],
                     help="four-facing buildings: comma-separated facings to build or look at "
                          "(north, east, south, west; default all)")
@@ -652,6 +720,15 @@ def main(argv=None):
     spec = load_spec(a.spec)
     if a.command == "verify":
         return cmd_verify(a, spec)
+    open_log(Paths(a.spec, spec).build / f"{spec['name']}-{a.command}.log", a.verbose)   # build, look, render...
+    try:
+        spec_command(a, spec, t0)
+    finally:
+        close_log()
+
+
+def spec_command(a, spec, t0):
+    """build, look, render, pack, mod or all on a spec: every facing for a four-way building."""
     from kit_mod import check_prototype, four_way         # noqa: E402
     from rotations import DIRECTIONS, rotate_spec         # noqa: E402
     if a.command in ("mod", "all") and a.mod:
@@ -706,7 +783,8 @@ NEXT = {"render": "python tools/kit.py pack {spec} --mod MOD", "pack": "python t
 def finish(a, P, t0):
     """render, pack, mod and all end on one `done:` line (see done_line)."""
     if a.command in NEXT:
-        print("\n" + done_line(a.command, P.name, P.preview, t0, NEXT[a.command].format(spec=a.spec, mod=a.mod)))
+        print("\n" + done_line(a.command, P.name, P.preview, t0, NEXT[a.command].format(spec=a.spec, mod=a.mod),
+                               log=LOG["path"]))
 
 
 def run_stages(a, spec, P):

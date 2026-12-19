@@ -24,7 +24,8 @@ The [Arc Mite spec](../../../../examples/arc-mite/arc_mite.yaml) and
    Check planted feet, fixed segment lengths, pole contact and arcs landing on moving tips.
 3. Run `python tools/creature_kit.py all SPEC --mod MOD` without `--quick` for 16 directions,
    in the background, and wait for its notice instead of polling the log. Its last line,
-   `done: ...`, lists the pictures it wrote and the next commands.
+   `done: ...`, lists the pictures it wrote, the full log (`build/NAME-all.log`, every
+   render and pack line) and the next commands.
    For the Arc Mite, test the rendered spec with
    `blender -b --factory-startup --python-exit-code 1 -P tests/blender_creature.py -- examples/arc-mite/build/arc-mite.spec.json`.
    Check `preview/*.gif` and compare `build/look.png` at zoom 1 and 3 against the

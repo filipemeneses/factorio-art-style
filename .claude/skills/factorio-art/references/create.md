@@ -82,7 +82,8 @@ Use the YAML path for `SPEC`, the mod folder for `MOD` and the example folder fo
    is missing or adds.
 3. Run `python tools/kit.py all SPEC --mod MOD` in the background and wait for its completion
    notice: don't sleep and tail the log, each poll is a full step. Its last line, `done: ...`,
-   lists the previews to open and the next command. A four-facing 5x5 takes about 6 minutes on
+   lists the previews to open, the full log and the next command. The console shows only what
+   needs action; open `build/NAME-all.log` only to chase an error. A four-facing 5x5 takes about 6 minutes on
    a free GPU; a running game roughly doubles it, and rendering facings in parallel gains little.
    For optional paint-over, run `python tools/paintover.py EXAMPLE/build/renders` and repack
    the `-painted` folder per [WORKFLOW](../../../../docs/WORKFLOW.md). For image-to-3D imports

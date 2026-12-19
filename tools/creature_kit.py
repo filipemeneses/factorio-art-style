@@ -39,7 +39,7 @@ from PIL import Image
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
-from kit import _spec_loader, done_line, find_blender, run  # noqa: E402
+from kit import LOG, _spec_loader, close_log, done_line, find_blender, open_log, run  # noqa: E402
 from kit_mod import game_version  # noqa: E402
 from resource_kit import icon_with_mips, to_float, to_image  # noqa: E402
 
@@ -836,18 +836,22 @@ def main(argv=None):
     t0 = time.monotonic()
     spec = load_spec(a.spec)
     P = Paths(a.spec, spec)
-    if a.command in ("render", "all"):
-        cmd_render(a, spec, P)
-    if a.command in ("pack", "all"):
-        cmd_pack(a, spec, P)
-    if a.command in ("mod", "all"):
-        cmd_mod(a, spec, P)
-    if a.command in ("look", "all"):
-        cmd_look(a, spec, P)
-    if a.command != "look":                             # one last line to read when a background run ends
-        nxt = {"render": f"python tools/creature_kit.py pack {a.spec} --mod MOD"}.get(
-            a.command, f"python tools/lint.py {a.mod} and python tools/ingame_creatures.py {a.spec} --mod {a.mod}")
-        print("\n" + done_line(a.command, spec["name"], [P.preview, P.build], t0, nxt))
+    open_log(P.build / f"{spec['name']}-{a.command}.log")    # every line of Blender and the packer
+    try:
+        if a.command in ("render", "all"):
+            cmd_render(a, spec, P)
+        if a.command in ("pack", "all"):
+            cmd_pack(a, spec, P)
+        if a.command in ("mod", "all"):
+            cmd_mod(a, spec, P)
+        if a.command in ("look", "all"):
+            cmd_look(a, spec, P)
+        if a.command != "look":                             # one last line to read when a background run ends
+            nxt = {"render": f"python tools/creature_kit.py pack {a.spec} --mod MOD"}.get(
+                a.command, f"python tools/lint.py {a.mod} and python tools/ingame_creatures.py {a.spec} --mod {a.mod}")
+            print("\n" + done_line(a.command, spec["name"], [P.preview, P.build], t0, nxt, log=LOG["path"]))
+    finally:
+        close_log()
 
 
 if __name__ == "__main__":

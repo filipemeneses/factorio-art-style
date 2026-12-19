@@ -67,6 +67,53 @@ class ReportTests(unittest.TestCase):
         self.assertIn("1 more, as in the facings above", later)
 
 
+class QuietRunTests(unittest.TestCase):
+    LINES = ["[factorio-rig] rig ready: tiles=[3, 3] canvas=[5, 4] tiles -> 320x256 px",
+             "[factorio-rig] rendering on GPU (OPTIX): a card",
+             "[factorio-rig]           base [main] dir 1/4: 32 frame(s) (12s elapsed)",
+             "[factorio-rig] done in 40s -> r/manifest.json",
+             "          base [main       ]  32 frame(s)/dir  222x210  line_length=8  shift=util.by_pixel(0.0, -12.5)"
+             "  -> a.png",
+             "", "",
+             "  style check vs vanilla (opaque pixels of the main layers):",
+             "    value mean        0.300   vanilla 0.26-0.38   ok",
+             "    chroma mean      16.000   vanilla 5.00-14.00   HIGH",
+             "    warm bias (R>=G>=B) ok  rgb mean=[0.3, 0.2, 0.1]",
+             "  graphics: x-graphics.lua"]
+
+    def run_lines(self, lines, verbose=False, quiet_prefixes=()):
+        with tempfile.TemporaryDirectory() as tmp:
+            log = kit.open_log(Path(tmp) / "x.log", verbose)
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                code = kit.run([sys.executable, "-c", "import sys\nfor l in sys.argv[1:]: print(l)", *lines],
+                               quiet_prefixes)
+            kit.close_log()
+            return code, buf.getvalue(), log.read_text(encoding="utf-8")
+
+    def test_console_keeps_what_needs_action_and_the_log_keeps_all(self):
+        code, out, log = self.run_lines(self.LINES)
+        self.assertEqual(code, 0)
+        self.assertEqual(out.splitlines(), ["[factorio-rig] done in 40s -> r/manifest.json", "",
+                                            "  style check vs vanilla (opaque pixels of the main layers):",
+                                            "    chroma mean      16.000   vanilla 5.00-14.00   HIGH",
+                                            "  graphics: x-graphics.lua"])
+        self.assertEqual(log.splitlines(), self.LINES)
+
+    def test_passing_style_checks_leave_no_header(self):
+        _, out, _ = self.run_lines([line for line in self.LINES if "HIGH" not in line])
+        self.assertNotIn("style check", out)
+
+    def test_verbose_and_prefix_filter(self):
+        _, out, _ = self.run_lines(self.LINES, verbose=True)
+        self.assertEqual(out.splitlines(), self.LINES)
+        _, out, _ = self.run_lines(self.LINES + ["Traceback (most recent call last):", '  File "x.py", line 1',
+                                                 "ValueError: broken"], quiet_prefixes=("[factorio-rig]",))
+        self.assertEqual(out.splitlines(), ["[factorio-rig] done in 40s -> r/manifest.json",
+                                            "Traceback (most recent call last):", '  File "x.py", line 1',
+                                            "ValueError: broken"])
+
+
 class DoneLineTests(unittest.TestCase):
     def test_lists_only_pictures_written_during_the_run(self):
         with tempfile.TemporaryDirectory() as tmp:
