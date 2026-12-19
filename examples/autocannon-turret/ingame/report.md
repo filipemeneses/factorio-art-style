@@ -4,9 +4,9 @@ Factorio 2.1.25, day shot at zoom 2 (64 px per tile, 1:1 with HR sprites). Build
 
 | Entity | Role | Facing | Status | Brightness mean / p95 / p99 | Chroma | Fine detail | Shadow darkness | Shadow reach |
 |---|---|---|---|---|---|---|---|---|
-| gun-turret | compare | north | no_ammo | 0.33 / 0.87 / 1.00 | 12.5 | 0.164 | 0.50 | +0.86 |
-| fa-autocannon-turret | subject | north | no_ammo | 0.30 / 0.83 / 0.98 | 8.5 | 0.153 | 0.50 | +0.66 |
+| gun-turret | compare | north | no_ammo | 0.34 / 0.88 / 1.00 | 12.4 | 0.164 | 0.50 | +0.86 |
+| fa-autocannon-turret | subject | north | no_ammo | 0.30 / 0.84 / 0.97 | 8.3 | 0.154 | 0.50 | +0.68 |
 
 Compared with gun-turret:
 
-* **fa-autocannon-turret (north)**: fine detail 0.93x, highlights (p99) -0.02, mean brightness -0.03, chroma -3.9, shadow darkness +0.00.
+* **fa-autocannon-turret (north)**: fine detail 0.94x, highlights (p99) -0.03, mean brightness -0.04, chroma -4.1, shadow darkness +0.00.

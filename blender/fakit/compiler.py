@@ -357,6 +357,12 @@ class Compiler:
         else:
             M, mount = self.placement(p, lo, hi)
         root.matrix_world = M
+        if p.get("heat") and not self.blockout:
+            # temper colours and soot, in the part's frame (fakit/exposure.py); the builder may name
+            # its own hot spot (a chimney's foot, a furnace mouth's fire)
+            from .exposure import apply_heat
+            bpy.context.view_layer.update()
+            apply_heat(b, p["heat"], out.get("hot"))
         motions = out.get("motions", [])
         if ptype in ("spillway", "cascade") and "into" in p and p.get("surface") == "physical":
             # Rings spread from where the fall lands. A working fall over an ambient pool runs

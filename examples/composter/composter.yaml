@@ -11,7 +11,7 @@ prototype:
   copy: assembling-machine/assembling-machine-2
   crafting_categories: [composting]
   crafting_speed: 1
-render: {device: cpu, samples: 12, supersample: 1, exposure: .16, weathering: {chips: .95, streaks: .9, grain: .07, hue: .19, dust: .32}}
+render: {device: cpu, samples: 12, supersample: 1, exposure: .16, weathering: {variety: 0, chips: .95, streaks: .9, grain: .07, hue: .19, dust: .32}}
 pack: {clarity: 0.3, texture_damping: .35, edges: .17, highlights: .68, cavity: .58, masks: image}
 reference:
   regions:

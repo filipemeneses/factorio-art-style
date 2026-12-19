@@ -34,9 +34,9 @@
     "artillery-turret"
   ],
   "closest": [
-    "assembling-machine-1",
     "storage-tank",
-    "heat-exchanger"
+    "heat-exchanger",
+    "assembling-machine-1"
   ],
   "source": "Frame 0, direction 0 (furnace)",
   "game_version": "2.1.25",
@@ -51,39 +51,39 @@
     "base"
   ],
   "metrics": {
-    "value_mean": 0.35690417885780334,
-    "value_p95": 0.686274528503418,
-    "value_p99": 0.7843137383460999,
-    "bright_pct": 0.34804909324052025,
-    "chroma": 13.227218521164192,
-    "warmth": 0.13600975275039673,
-    "detail": 0.1521105170249939,
-    "shape_contrast": 0.1681106984615326,
-    "mid_detail": 0.05514734610915184,
-    "fine_coarse": 1.0918588638305664,
-    "colour_grain": 4.974217414855957,
-    "hard_edges": 4.105313157359029,
-    "strong_pct": 8.956109134045077,
+    "value_mean": 0.3598059117794037,
+    "value_p95": 0.6870595812797546,
+    "value_p99": 0.7803921699523926,
+    "bright_pct": 0.2442449777126458,
+    "chroma": 13.335160995892103,
+    "warmth": 0.13582175970077515,
+    "detail": 0.1469481885433197,
+    "shape_contrast": 0.17004075646400452,
+    "mid_detail": 0.05301491171121597,
+    "fine_coarse": 1.0855506658554077,
+    "colour_grain": 4.922538757324219,
+    "hard_edges": 3.82031621089774,
+    "strong_pct": 10.508160861517752,
     "cool_pct": 0.0,
-    "straight_pct": 22.95054484492875,
+    "straight_pct": 23.840592488097336,
     "outline_straight_pct": 47.10144927536232,
     "pixels": 16377
   },
   "rule_measures": {
-    "light": 1.1305006543795268,
-    "light_halves": 0.13431692123413086,
-    "light_shading": 0.4846993386745453,
-    "light_runs": 0.16184011101722717,
+    "light": 1.2333139247364469,
+    "light_halves": 0.14728453755378723,
+    "light_shading": 0.5302567481994629,
+    "light_runs": 0.17498743534088135,
     "size": 1.0,
     "footprint": 0.015625,
-    "shadow_dx": 0.39357387679536693,
+    "shadow_dx": 0.39365402003675065,
     "shadow_right": 1.3125,
     "shadow_value": 0.0,
     "shadow_alpha": 1.0
   },
   "rules": {
     "light": {
-      "value": "+1.13",
+      "value": "+1.23",
       "ok": true,
       "target": "west-light index > 0"
     },
@@ -200,7 +200,7 @@
       true
     ]
   },
-  "palette_distance": 3.6256085520028503,
+  "palette_distance": 3.996177521301968,
   "palette_band": [
     0.0,
     6.93340285930738,

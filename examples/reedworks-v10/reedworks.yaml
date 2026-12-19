@@ -13,7 +13,7 @@ prototype:
   copy: assembling-machine/oil-refinery
   fluid_boxes: keep
   crafting_speed: 1
-render: {samples: 16, supersample: 1, device: cpu, exposure: .12, weathering: {chips: .84, streaks: .85, grain: .065, hue: .22, dust: .37}, edge_highlights: {radius: .021}}
+render: {samples: 16, supersample: 1, device: cpu, exposure: .12, weathering: {variety: 0, chips: .84, streaks: .85, grain: .065, hue: .22, dust: .37}, edge_highlights: {radius: .021}}
 
 
 motion_statuses: [working, fluid_ingredient_shortage]

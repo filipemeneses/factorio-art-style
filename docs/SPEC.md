@@ -174,6 +174,16 @@ render: {weathering: {chips: 1.4, rust_tones: 0.2, dust: 0.6}}
 | `grain` | 0.08 | 2 cm grain: dark specks cooler, light specks warmer |
 | `hue` | 0.12 | warm/cool drift of the whole surface at about 5 cm |
 | `patches` | 0.0 | large rust, cream and blue-grey areas over the paint, about 30 cm across |
+| `variety` | 1 | 1: every object's chips, rust, streaks, stains, dust and grain are offset by its own seed, so repeated parts (tanks, legs, buckstays, bolts) wear differently, and each part's tone shifts by up to `part_tone`. 0: copies of a part wear identically |
+| `part_tone` | 0.04 | per-part tone jitter, as a fraction of display value, plus half as much warm or cool, like the hand-painted difference between vanilla's panels |
+
+The seed is Blender's Object Info Random, a hash of the object's name (`part/piece`): the same in
+every run, facing and frame, and fixed to the part as it moves or turns. The tone comes from the
+part id (`fa_tone`, set by `geo.Builder`), so a part's pieces share it. Hand-made models get the
+offsets but no tone jitter. Examples built before 2026-12-19 pin `variety: 0` to keep the look
+they were accepted with. Measured on the brick kiln's render: the offsets moved mean value by
++0.002 and chroma by +0.11, and the default tone a further +0.0006 and +0.02 (+0.0012 and +0.04
+at 0.08): far inside the score's bands, so the jitter reads as paint, not as a colour change.
 
 Orange rust raises chroma and dust lowers it: if `score.py` says chroma is too high, lower
 `rust_tones` or raise `dust` before changing the palette.
@@ -202,6 +212,33 @@ brighter highlight where they face the sky. The library's steel and pipe materia
 0.3–0.45, roughness 0.36 or more) gained 0.01–0.02 at most, and the turret, hauler and chemical
 works changed by 0.01 or less ([STYLE_GUIDE §3](STYLE_GUIDE.md#3-lighting-measured)). Try it on
 metal that really reflects.
+
+### Heat tint
+
+`heat:` on a part gives it hot metal's look, in the part's own frame, so it stays put as the part
+turns: temper colours (grey scale at the hot end, then blue, purple, bronze and straw) fading
+away from a hot source, and soot building up above the source to the part's top. Stone, brick,
+rubber, glass and straps take only the soot. Lamps, flames and the tint mask are left alone.
+
+```yaml
+- {id: fire_e, type: furnace_mouth, ..., heat: true}           # the builder's hot spot
+- {id: stack, type: chimney, ..., heat: {at: bottom, reach: 0.5, soot: 0.4}}
+```
+
+| Key | Default | Effect |
+|---|---|---|
+| `at` | the builder's, else `bottom` | the source: a face of the part's box in its own frame, as built (`bottom`, `top`, `north`, `south`, `east`, `west`: distance across the part), or a point `[x, y, z]` (distance every way) |
+| `reach` | 0.35 | metres over which the temper colours fade out |
+| `temper` | 1 | strength of the temper colours (0 = soot only) |
+| `soot` | 0.8 | soot from halfway between the source and the part's top, darkest at the top, in upright streaks; top faces hold less (0.4 of it), so a lintel or cap keeps its shine |
+
+`heat: true` takes the builder's hot spot: a `chimney` is hot at its foot and sooty at its
+mouth; a `furnace_mouth` tempers its frame round the fire (reach 1.6 × the opening) and soots
+its lintel; a `barrel` blues its muzzle with no soot. A face or a point alone (`heat: top`) sets
+`at`. The tint is a copy of each material (`Heat/PART/MATERIAL`), as `wear` zones are, and goes
+under the worn-edge highlight, so tempered and sooted parts keep their bright rims. The temper
+colours are dark: on the brick kiln's iron mouths, lighter ones read lilac, not hot. Shown on the
+brick kiln (its mouths and stack), checked in game beside the stone furnace.
 
 ### Frozen patch
 
@@ -363,7 +400,7 @@ disappears.
 | `port` | `side` south, `offset` 0, `length` 0.85, `height` 0.33, `radius` 0.315 | A fluid connection mouth: a short plain pipe in the game's colour, from the edge of the tile square inwards. Stand a body over its inner end. `offset` is the tile position along the side. Placed by `side`/`offset`, not `on`; use with `layout: tiles` ([Pipes](STYLE_GUIDE.md#pipes-measured)). It stands south of where it shows, so it casts nothing in the shadow layer (its shadow would fall past the tile edge, where vanilla's end); it keeps its contact AO. |
 | `beam` | `from`, `to`, `size` 0.12 | Strut between two points. |
 | `cable` | `path`, `radius` 0.025, `paint` rubber, `shape` drape, `slack` 0.04, `pin` all, `stiffness` 0.3 | Hangs through its points as a smooth tube, clear of other parts ([Draped cables and belts](#draped-cables-and-belts)). |
-| `ammo_belt` | `path`, `radius` 0.022 (case), `length` 0.11, `pitch` 0.055, `paint` brass, `tip` copper#8c5434, `link` @frame, `belt` links, `strap` #4b3423, `jitter` 1, `twist` 0, `shape` drape, `slack` 0.04, `pin` all, `stiffness` 0.5 | Cartridges along the draped belt, each on the belt's frame there: a case in seeded tones of `paint` (polished, dull, tarnished) and a darker bullet (`tip`), over a dark link strip. `belt: webbing` holds them in loops of a leather strap (`strap` colour) that wears lighter at its edges and creases where it curls. `jitter` scales the per-round variation in tone, spacing and angle (0: identical rounds). The gun turret gets most of its strong colour from one. |
+| `ammo_belt` | `path`, `radius` 0.022 (case), `length` 0.11, `pitch` 0.055, `paint` brass, `tip` copper#8c5434, `link` @frame, `belt` links, `strap` #4b3423 (canvas #69643f), `jitter` 1, `twist` 0, `shape` drape, `slack` 0.04, `pin` all, `stiffness` 0.5 | Cartridges along the draped belt, each on the belt's frame there: a case in seeded tones of `paint` (polished, dull, tarnished) and a darker bullet (`tip`), over a dark link strip. `belt: webbing` holds them in narrow loops of a dark leather strap (`strap` colour) with a slight waxed sheen, worn paler at its edges and where it bends, brass showing either side of each loop: its brown matches the gun turret's belt (hue 70, chroma 18 against 14), closer than bare links (78, 28). `belt: canvas` is matte olive cotton webbing, frayed paler at the edges and dirty in its folds; on the autocannon it read olive and merged with the green ammo drum. `jitter` scales the per-round variation in tone, spacing and angle (0: identical rounds). The gun turret gets most of its strong colour from one. |
 | `louvre` | `size` [0.8, 0.5], `slats` 5 | Wall vent; mount it on a wall. |
 | `motor` | `radius` 0.28, `length` 0.75, `paint` green | Electric motor lying along x; `rot: 90` turns it. |
 | `ladder` | `height` 1.2, `width` 0.34 | Mount it on a wall. |

@@ -36,7 +36,7 @@
   "closest": [
     "gun-turret",
     "flamethrower-turret",
-    "roboport"
+    "electric-mining-drill"
   ],
   "source": "Frame 0, direction 0 (ammo-turret)",
   "game_version": "2.1.25",
@@ -51,39 +51,39 @@
     "base"
   ],
   "metrics": {
-    "value_mean": 0.31886404752731323,
-    "value_p95": 0.8352941274642944,
-    "value_p99": 0.9764705896377563,
-    "bright_pct": 4.369332234130256,
-    "chroma": 7.446714769382827,
-    "warmth": 0.07152209430932999,
-    "detail": 0.17182426154613495,
-    "shape_contrast": 0.19795644283294678,
-    "mid_detail": 0.07127702981233597,
-    "fine_coarse": 0.7747601270675659,
-    "colour_grain": 3.712827682495117,
-    "hard_edges": 10.876451953537487,
-    "strong_pct": 7.270773638968481,
-    "cool_pct": 4.494985673352436,
-    "straight_pct": 16.826071555083246,
-    "outline_straight_pct": 20.66772655007949,
-    "pixels": 8491
+    "value_mean": 0.3178247809410095,
+    "value_p95": 0.843137264251709,
+    "value_p99": 0.9686274528503418,
+    "bright_pct": 4.789788031385408,
+    "chroma": 7.359136559657386,
+    "warmth": 0.07095701992511749,
+    "detail": 0.17345984280109406,
+    "shape_contrast": 0.19390608370304108,
+    "mid_detail": 0.07335762679576874,
+    "fine_coarse": 0.8046572804450989,
+    "colour_grain": 3.889176845550537,
+    "hard_edges": 11.748919039809156,
+    "strong_pct": 6.102783725910064,
+    "cool_pct": 4.425410421127766,
+    "straight_pct": 22.326064382139148,
+    "outline_straight_pct": 23.014586709886547,
+    "pixels": 8539
   },
   "rule_measures": {
-    "light": 1.8025932312011719,
-    "light_halves": 0.08546799421310425,
-    "light_shading": 1.5743728876113892,
-    "light_runs": 0.21065309643745422,
+    "light": 1.774218367205726,
+    "light_halves": 0.10135659575462341,
+    "light_shading": 1.5350227355957031,
+    "light_runs": 0.18585655093193054,
     "size": 0.9140625,
     "footprint": -0.53125,
-    "shadow_dx": 0.32469243310824236,
+    "shadow_dx": 0.3219326638041633,
     "shadow_right": 0.625,
     "shadow_value": 0.0,
     "shadow_alpha": 1.0
   },
   "rules": {
     "light": {
-      "value": "+1.80",
+      "value": "+1.77",
       "ok": true,
       "target": "west-light index > 0"
     },
@@ -200,7 +200,7 @@
       true
     ]
   },
-  "palette_distance": 2.289872750241935,
+  "palette_distance": 2.355227867419103,
   "palette_band": [
     0.0,
     6.93340285930738,

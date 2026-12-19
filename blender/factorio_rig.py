@@ -565,7 +565,16 @@ WEATHERING = {
     "grain": 0.08,         # grain ~2 cm (1-2 px): dark specks cooler, light specks warmer
     "patches": 0.0,        # large rust, cream and blue-grey areas bleeding over the paint, as on the
                            # oil refinery (features ~30 cm; 0 = off)
+    "variety": 1.0,        # 1: each object's wear is offset by Object Info Random (a hash of its name, so
+                           # the same in every run, facing and frame, and fixed to the part as it moves), and
+                           # each part's tone shifts by up to part_tone. 0: identical parts wear identically,
+                           # the look before 2026-12-19, which older examples pin.
+    "part_tone": 0.04,     # per-part value jitter (x 1 +- this) and half as much warm/cool, like the hand-painted
+                           # variation between vanilla's panels. Seeded from the part id (`fa_tone`, geo.Builder).
 }
+# Offsets of the per-object noise seed (m per unit of Object Info Random). Far larger than any noise
+# feature, so two objects share a pattern only if their seeds fall within ~0.003 of each other.
+VARIETY_SPAN = (97.3, 61.7, 43.1)
 LAMPS = {
     "FA_Lamp_Green":  ("#2bff4a", 8.0),
     "FA_Lamp_Orange": ("#ff8a1c", 10.0),
@@ -709,10 +718,10 @@ def _weathered_material(name, paint, bare, rust, wear_amt, rust_amt, rough, meta
                 mp.inputs["Location"].default_value = offset
             if stretch:
                 mp.inputs["Scale"].default_value = stretch
-            L.new(coord.outputs["Object"], mp.inputs["Vector"])
+            L.new(where, mp.inputs["Vector"])
             L.new(mp.outputs["Vector"], n.inputs["Vector"])
         else:
-            L.new(coord.outputs["Object"], n.inputs["Vector"])
+            L.new(where, n.inputs["Vector"])
         return n.outputs["Fac"]
 
     def ramp(fac, stops, x, y):
@@ -733,6 +742,20 @@ def _weathered_material(name, paint, bare, rust, wear_amt, rust_amt, rough, meta
         return tuple(a + (b - a) * t for a, b in zip(rgb, other))
 
     coord = node("ShaderNodeTexCoord", -1600, 0)
+    where = coord.outputs["Object"]          # where the wear noise is read
+    info = None
+    if wt["variety"]:
+        # Identical parts (a row of tanks, four legs) share object coordinates: offset each object's
+        # noise by its own seed so they chip, rust and stain differently.
+        info = node("ShaderNodeObjectInfo", -1900, 200)
+        info.name = "FA_Variety"
+        span = node("ShaderNodeVectorMath", -1750, 200, operation="SCALE")
+        span.inputs[0].default_value = VARIETY_SPAN
+        L.new(info.outputs["Random"], span.inputs["Scale"])
+        seeded = node("ShaderNodeVectorMath", -1600, 200, operation="ADD")
+        L.new(coord.outputs["Object"], seeded.inputs[0])
+        L.new(span.outputs["Vector"], seeded.inputs[1])
+        where = seeded.outputs["Vector"]
     geo = node("ShaderNodeNewGeometry", -1150, -800)
     paint_rgb = node("ShaderNodeRGB", -600, 900)          # the hazard material relinks this one
     paint_rgb.name = "FA_Paint"
@@ -840,6 +863,24 @@ def _weathered_material(name, paint, bare, rust, wear_amt, rust_amt, rough, meta
     c2 = mix_rgb(dust, c2, hex_lin("#8a8070"), 250, 1900)
     c2 = mix_rgb(1.0, c2, grain.outputs["Color"], 300, 300, blend="MULTIPLY")
     c2 = mix_rgb(1.0, c2, hue, 300, 1600, blend="MULTIPLY")
+    if info is not None and wt["part_tone"]:
+        # each part a shade lighter or darker, warmer or cooler: `fa_tone` is (value, warmth) in -1..1 per
+        # part (0 where no builder set it). part_tone is in display value, so the factors are raised to 2.2.
+        tone = node("ShaderNodeAttribute", -1000, 2500, attribute_type="OBJECT", attribute_name="fa_tone")
+        tone.name = "FA_Tone"
+        tv = node("ShaderNodeSeparateXYZ", -850, 2500)
+        L.new(tone.outputs["Vector"], tv.inputs[0])
+        a = wt["part_tone"]
+
+        def gain(src, k, y):            # (1 + k * src) ** 2.2
+            return math_node("POWER", math_node("ADD", math_node("MULTIPLY", src, k, -700, y), 1.0, -550, y), 2.2,
+                             -400, y)
+        val = gain(tv.outputs["X"], a, 2550)
+        comb = node("ShaderNodeCombineColor", -100, 2500)
+        L.new(math_node("MULTIPLY", val, gain(tv.outputs["Y"], 0.5 * a, 2450), -250, 2550), comb.inputs[0])
+        L.new(val, comb.inputs[1])
+        L.new(math_node("MULTIPLY", val, gain(tv.outputs["Y"], -0.5 * a, 2350), -250, 2400), comb.inputs[2])
+        c2 = mix_rgb(1.0, c2, comb.outputs["Color"], 300, 2500, blend="MULTIPLY")
     c3 = mul_rgb(c2, grime, 300, -500)
     # Worn paint shows grey steel on its edges, but polished brass or copper stays brass or copper:
     # the highlight takes the bare metal's colour as far as the material is metallic. Without this,
@@ -851,6 +892,7 @@ def _weathered_material(name, paint, bare, rust, wear_amt, rust_amt, rough, meta
         hl = toward(hex_lin(paint), hex_lin(bk["edge"]), 0.8)
         edge_rough, edge_spec, edge_metal, wear_metal = rough, 0.45, 0.0, 0.0
     c4 = mix_rgb(edge_hi, c3, hl, 420, -500)
+    c4.node.name = "FA_Edge"            # fakit/exposure.py's heat tint goes in under the worn edges
 
     def lerp(a, b, t, x, y):  # a + (b - a) * t, a may be a socket
         return math_node("ADD", a, math_node("MULTIPLY", math_node("SUBTRACT", b, a, x - 150, y), t, x - 75, y),

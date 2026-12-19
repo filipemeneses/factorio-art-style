@@ -60,7 +60,7 @@ DEFAULTS = {
                   "stiffness": 0.3},
     "ammo_belt": {"path": None, "radius": 0.022, "length": 0.11, "pitch": 0.055, "paint": "brass", "link": "@frame",
                   "tip": "copper#8c5434", "shape": "drape", "slack": 0.04, "pin": "all", "stiffness": 0.5,
-                  "twist": 0.0, "belt": "links", "strap": "#4b3423", "jitter": 1.0},
+                  "twist": 0.0, "belt": "links", "strap": None, "jitter": 1.0},
     "valve":     {"radius": 0.14, "paint": "@accent"},
     "greebles":  {"area": [1.0, 1.0], "count": 6, "seed": 1},
     "mesh":      {"file": None, "size": 1.0, "paint": "@metal", "fit": "height", "orient": [0, 0, 0],
@@ -508,7 +508,7 @@ def chimney(b, p):
     if p["glow"]:
         b.cyl("ember", r * 0.7, 0.02, (0, 0, h - 0.02), "lamp_orange", verts=24, bevel=0.0)
     return {"body": ((-r * 1.5, -r * 1.5, 0), (r * 1.5, r * 1.5, top)),
-            "smoke": (0.0, 0.0, top)}
+            "smoke": (0.0, 0.0, top), "hot": {"at": "bottom"}}
 
 
 def bend_path(pts, bend, seg=6, runs=None):
@@ -739,14 +739,23 @@ def _profile(half_w, half_t, chamfer, v0=0.0):
             (a, v0 + t - c), (a - c, v0 + t), (-a + c, v0 + t), (-a, v0 + t - c)]
 
 
-def _leather(b, h):
-    """Dark leather for a webbing strap: rougher where worn, lighter on scuffed edges (leather wears
-    lighter, unlike paint), a slight coat where handled, darker creases where the belt bends.
-    The strap carries `edge` (0 centre, 1 edge) and `crease` (0-1) point attributes."""
+# Strap materials for ammo-belt webbing, by belt kind: (material name prefix, default strap colour).
+STRAPS = {"webbing": ("FA_Leather", "#4b3423"), "canvas": ("FA_Canvas", "#69643f")}
+
+
+def _leather(b, h, kind="webbing"):
+    """A webbing strap's material. The strap carries `edge` (0 centre, 1 edge) and `crease` (0-1)
+    point attributes.
+    webbing: dark leather with a slight gloss, worn paler on its edges and where it bends (the
+    grain stretches and the finish cracks there: leather wears lighter, unlike paint), rougher on
+    scuffs. canvas: matte cotton webbing, olive drab by default, frayed and dusty at its edges and
+    dirt-dark in its folds, with no sheen."""
     if b.blockout:
         return resolve_material("@frame", True, b.roles)
     import factorio_rig as fr
-    name = f"FA_Leather{h}"
+    prefix, default = STRAPS[kind]
+    h = h or default
+    name = f"{prefix}{h}"
     mat = bpy.data.materials.get(name)
     if mat is not None:
         return mat
@@ -773,37 +782,60 @@ def _leather(b, h):
             else:
                 L.new(v, m.inputs[i])
         return m.outputs[0]
+
+    def mix(fac, a, b_, blend="MIX"):
+        m = Nd.new("ShaderNodeMix")
+        m.data_type, m.blend_type, m.clamp_result = "RGBA", blend, True
+        for key, v in (("A", a), ("B", b_)):
+            if isinstance(v, tuple):
+                fr.sock(m.inputs, key).default_value = (*v, 1.0)
+            else:
+                L.new(v, fr.sock(m.inputs, key))
+        L.new(fac, m.inputs[0])
+        return fr.sock(m.outputs, "Result")
     # scuff: edges (squared, so it hugs them) plus worn specks
     scuff = math_node("ADD", math_node("POWER", edge.outputs["Fac"], 2.0),
                       math_node("MULTIPLY", math_node("SUBTRACT", wear.outputs["Fac"], 0.55), 1.2))
-    col = Nd.new("ShaderNodeMix")
-    col.data_type = "RGBA"
-    fr.sock(col.inputs, "A").default_value = (*base, 1.0)
-    fr.sock(col.inputs, "B").default_value = (*[min(1.0, x * 2.4 + 0.02) for x in base], 1.0)
-    L.new(math_node("MULTIPLY", scuff, 0.75), col.inputs[0])
-    dark = Nd.new("ShaderNodeMix")
-    dark.data_type = "RGBA"
-    dark.blend_type = "MULTIPLY"
-    fr.sock(dark.inputs, "B").default_value = (0.45, 0.42, 0.40, 1.0)
-    L.new(fr.sock(col.outputs, "Result"), fr.sock(dark.inputs, "A"))
-    L.new(crease.outputs["Fac"], dark.inputs[0])
-    L.new(fr.sock(dark.outputs, "Result"), bsdf.inputs["Base Color"])
-    rough = math_node("ADD", math_node("MULTIPLY", wear.outputs["Fac"], 0.35), 0.45)
-    rough = math_node("ADD", rough, math_node("MULTIPLY", scuff, 0.15))
-    L.new(rough, bsdf.inputs["Roughness"])
-    coat = math_node("MULTIPLY", math_node("SUBTRACT", handled.outputs["Fac"], 0.45), 0.6)
-    L.new(coat, bsdf.inputs["Coat Weight"])
+    bend = math_node("MULTIPLY", crease.outputs["Fac"], 1.6)
+    if kind == "canvas":
+        grey = sum(base) / 3
+        frayed = tuple(min(1.0, (0.6 * x + 0.4 * grey) * 1.9 + 0.03) for x in base)     # paler, dustier
+        col = mix(math_node("MULTIPLY", scuff, 0.6), base, frayed)
+        col = mix(math_node("MULTIPLY", bend, 0.7), col, (0.5, 0.47, 0.42), blend="MULTIPLY")   # dirt in folds
+        dirt = Nd.new("ShaderNodeTexNoise")
+        dirt.inputs["Scale"].default_value = 14.0
+        col = mix(math_node("MULTIPLY", math_node("SUBTRACT", dirt.outputs["Fac"], 0.5), 0.8), col,
+                  (0.62, 0.58, 0.5), blend="MULTIPLY")
+        L.new(col, bsdf.inputs["Base Color"])
+        L.new(math_node("ADD", math_node("MULTIPLY", wear.outputs["Fac"], 0.08), 0.88), bsdf.inputs["Roughness"])
+        bsdf.inputs["Specular IOR Level"].default_value = 0.25
+        relief = 0.25
+    else:
+        pale = tuple(min(1.0, x * 2.4 + 0.02) for x in base)
+        col = mix(math_node("MULTIPLY", scuff, 0.75), base, pale)
+        col = mix(math_node("MULTIPLY", bend, 0.55), col, tuple(min(1.0, x * 2.0 + 0.02) for x in base))
+        L.new(col, bsdf.inputs["Base Color"])
+        rough = math_node("ADD", math_node("MULTIPLY", wear.outputs["Fac"], 0.3), 0.36)
+        rough = math_node("ADD", rough, math_node("MULTIPLY", math_node("ADD", scuff, bend), 0.15))
+        L.new(rough, bsdf.inputs["Roughness"])
+        # a waxed, handled sheen, dull where it is scuffed or bent
+        coat = math_node("ADD", 0.18, math_node("MULTIPLY", math_node("SUBTRACT", handled.outputs["Fac"], 0.45), 0.5))
+        L.new(math_node("MULTIPLY", coat, math_node("SUBTRACT", 1.0, math_node("ADD", scuff, bend))),
+              bsdf.inputs["Coat Weight"])
+        bsdf.inputs["Coat Roughness"].default_value = 0.3
+        bsdf.inputs["Specular IOR Level"].default_value = 0.45
+        relief = 0.5
     bump = Nd.new("ShaderNodeBump")
-    bump.inputs["Strength"].default_value = 0.5
+    bump.inputs["Strength"].default_value = relief
     L.new(math_node("SUBTRACT", 1.0, crease.outputs["Fac"]), bump.inputs["Height"])
     L.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
-    bsdf.inputs["Specular IOR Level"].default_value = 0.35
     mat.use_fake_user = True
     return mat
 
 
 def _webbing(b, p, rp, P, N, W, rng):
-    """A leather strap under the cartridges and a loop round each one's middle."""
+    """A strap under the cartridges and a loop round each one's middle: leather (belt: webbing) or
+    cotton (belt: canvas)."""
     import bmesh
     from mathutils import Matrix
     r, ln = p["radius"], p["length"]
@@ -819,7 +851,7 @@ def _webbing(b, p, rp, P, N, W, rng):
     crease = np.clip(np.abs(bend) * 0.12, 0, 1) * ridges
     edge = [abs(u) / a for u, _ in prof]
     attrs = {"crease": np.repeat(crease, len(prof)), "edge": np.tile(edge, len(sm))}
-    leather = _leather(b, p["strap"])
+    leather = _leather(b, p.get("strap"), p["belt"])
     strap = b.sweep("strap", sm, w, n, prof, None, attrs=attrs)
     strap.data.materials.append(leather)
     bm = bmesh.new()
@@ -828,7 +860,7 @@ def _webbing(b, p, rp, P, N, W, rng):
         y = Vector(N[k])
         frame = Matrix((y.cross(axis), y, axis)).transposed().to_4x4()
         frame.translation = Vector(P[k])
-        bmesh.ops.create_cone(bm, cap_ends=False, segments=12, radius1=1.2 * r, radius2=1.2 * r, depth=0.42 * ln,
+        bmesh.ops.create_cone(bm, cap_ends=False, segments=12, radius1=1.2 * r, radius2=1.2 * r, depth=0.28 * ln,
                               matrix=frame)
     me = bpy.data.meshes.new("loops")
     bm.to_mesh(me)
@@ -840,14 +872,15 @@ def _webbing(b, p, rp, P, N, W, rng):
 
 def ammo_belt(b, p):
     """Belt of cartridges along a path (an ammo feed): brass cases with darker bullets across a dark
-    link strip (belt: links) or held in loops of a leather strap (belt: webbing). Vanilla's gun
+    link strip (belt: links) or held in loops of a leather strap (belt: webbing) or a canvas one
+    (belt: canvas). Vanilla's gun
     turret gets most of its strong colour from such a belt. shape: drape (the default) hangs it
     between its points, resting on the parts built before it, each cartridge on the solved belt's
     frame; polyline is the old rigid ladder that specs written before 2026-12-19 pin."""
     if _check_shape(p) == "polyline":
         return _ammo_belt_polyline(b, p)
-    if p.get("belt", "links") not in ("links", "webbing"):
-        raise ValueError(f"part '{p['id']}': belt must be links or webbing, not {p['belt']!r}")
+    if p.get("belt", "links") not in ("links", *STRAPS):
+        raise ValueError(f"part '{p['id']}': belt must be links, webbing or canvas, not {p['belt']!r}")
     r, ln, pitch = p["radius"], p["length"], p["pitch"]
     rng = _rng(p)
     rp = _drape(b, p, r, min(0.03, pitch / 2))
@@ -857,7 +890,7 @@ def ammo_belt(b, p):
     s = s + np.array([rng.uniform(-0.06, 0.06) * pitch * jit for _ in range(n)])
     P, T, N, W = rp.sample(s)
     _cartridges(b, p, P, T, N, W, rng)
-    if p["belt"] == "webbing":
+    if p["belt"] in STRAPS:
         _webbing(b, p, rp, P, N, W, rng)
     else:
         sm = rp.smooth(2)
@@ -966,7 +999,9 @@ def furnace_mouth(b, p):
     b.box("cavity", (mw, 0.04, mh), (0, -0.07, (mh + 0.16) / 2), "rubber", bevel=0.0)
     b.box("fire", (mw * 0.8, 0.02, mh * 0.45), (0, -0.09, mh * 0.3 + 0.08), "lamp_" + p["color"], bevel=0.0)
     b.box("lintel", (mw + 0.26, 0.16, 0.08), (0, -0.04, mh + 0.2), "@metal", bevel=0.012)
-    out = {"body": ((-mw / 2 - 0.08, -0.1, 0), (mw / 2 + 0.08, 0.04, mh + 0.24))}
+    out = {"body": ((-mw / 2 - 0.08, -0.1, 0), (mw / 2 + 0.08, 0.04, mh + 0.24)),
+           # heat: true tempers the frame round the fire, blue at the opening, and soots the lintel
+           "hot": {"at": [0.0, -0.08, (mh + 0.16) / 2], "reach": round(1.6 * max(mw, mh), 3)}}
     if not b.blockout:      # flames over the embers: the compiler animates them (fakit/fire.py)
         from .fire import flame_card
         out["flames"] = [flame_card(b, "flame", mw, mh, (0, -0.102, (mh + 0.16) / 2))]
@@ -1459,7 +1494,8 @@ def barrel(b, p):
     if p["muzzle"]:
         b.cyl("muzzle", r * 1.6, 0.12, (0, -L - 0.02, zc), "@metal", axis="y", verts=8)
         b.cyl("bore", r * 0.6, 0.02, (0, -L - 0.09, zc), "rubber", axis="y", verts=12, bevel=0.0)
-    return {"body": ((-j * 1.25, -L - 0.1, 0), (j * 1.25, 0.04, 2 * j))}
+    # heat: true blues the muzzle end (its own -y); no soot along the barrel
+    return {"body": ((-j * 1.25, -L - 0.1, 0), (j * 1.25, 0.04, 2 * j)), "hot": {"at": "south", "soot": 0.0}}
 
 
 def pedestal(b, p):
