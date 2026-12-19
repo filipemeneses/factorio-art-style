@@ -739,6 +739,7 @@ Moved to [BENCHMARKS.md](BENCHMARKS.md).
 | Symptom | Fix |
 |---|---|
 | "sprite touches the render border" | Increase `canvas` (tiles). Shadows of tall buildings fall far east. |
+| Empty folders with garbled names in the repo root, each holding `.thumbnails/large` and `.thumbnails/fail/blender` | Left by older builds: saving a `.blend` with a preview also writes Blender's thumbnail cache, and on Windows Blender sometimes puts that cache under a garbled name in the working directory. The Blender scripts now save through `factorio_rig.save_blend`, without a preview. Delete the folders: they are empty. |
 | Building sits too high or low in its selection box | Model footprint must be centred on the origin with front = −Y, and `tiles[1]` must be the N-S size. Use `target_offset` for deliberate cheats. |
 | Visible seam or jump at the loop point | You rendered frame N+1 (= frame 1). Render 1..N. |
 | Shimmering in game | Raise `samples`, keep `denoise`, and keep `use_animated_seed` off (the rig does). Block compression amplifies frame-to-frame noise. |

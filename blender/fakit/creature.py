@@ -2125,7 +2125,7 @@ def build(spec_in, out, only=TARGETS, quick=False, blend=None):
     with open(path, "w", encoding="utf-8") as f:
         json.dump(old, f, indent=2)
     if blend:
-        bpy.ops.wm.save_as_mainfile(filepath=blend, compress=True)
+        fr.save_blend(blend, compress=True)
     for t in only:
         if t == "icons":
             render_icons(spec, out, quick)

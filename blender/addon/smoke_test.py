@@ -55,7 +55,7 @@ def in_blender(argv):
         bpy.data.objects.remove(o)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    bpy.ops.wm.save_as_mainfile(filepath=str(out / f"smoke-{a.kind}.blend"))   # so //factorio/ resolves
+    importlib.import_module(pkg + ".deps").fr.save_blend(str(out / f"smoke-{a.kind}.blend"))   # so //factorio/ resolves
     scene = bpy.context.scene
     bpy.context.preferences.edit.keyframe_new_interpolation_type = "LINEAR"
     s = scene.factorio_art

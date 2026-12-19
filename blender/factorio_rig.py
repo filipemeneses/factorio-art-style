@@ -90,6 +90,24 @@ def log(*a):
     print("[factorio-rig]", *a, flush=True)
 
 
+def save_blend(filepath=None, **kw):
+    """Save the open file (or a copy, with copy=True) without a preview. A preview also goes to
+    Blender's thumbnail cache, and on Windows Blender sometimes resolves that cache's folder to a
+    garbled name relative to the working directory: empty folders holding .thumbnails/large and
+    .thumbnails/fail/blender, left in the repo root by builds. Build files need no preview. The
+    preference is put back afterwards, so a user's own Blender keeps theirs."""
+    paths = bpy.context.preferences.filepaths
+    before = paths.file_preview_type
+    paths.file_preview_type = "NONE"
+    try:
+        if filepath is None:
+            bpy.ops.wm.save_mainfile(**kw)
+        else:
+            bpy.ops.wm.save_as_mainfile(filepath=filepath, **kw)
+    finally:
+        paths.file_preview_type = before
+
+
 def merged_config(cfg=None):
     out = json.loads(json.dumps(DEFAULTS))
     for k, v in (cfg or {}).items():
@@ -1430,7 +1448,7 @@ def _cli(argv):
             wreck_scene(bpy.context.scene, cfg)
         render_entity(cfg, a.out, only=a.only.split(",") if a.only else None)
     if a.save:
-        bpy.ops.wm.save_mainfile()
+        save_blend()
         log("saved", bpy.data.filepath)
 
 

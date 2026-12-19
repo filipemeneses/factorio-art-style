@@ -40,7 +40,7 @@ def main(argv):
         traceback.print_exc()
         return 2
     os.makedirs(os.path.dirname(os.path.abspath(a.blend)), exist_ok=True)
-    bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(a.blend), compress=True)
+    fr.save_blend(os.path.abspath(a.blend), compress=True)
     if a.config:
         # NAME.render.json for the main config, NAME-pedestal.render.json etc. for the others
         stem = a.config[:-len(".render.json")] if a.config.endswith(".render.json") else a.config

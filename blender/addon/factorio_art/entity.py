@@ -448,7 +448,7 @@ def save_snapshot(paths):
     """Save a copy of the scene as build/NAME.blend: what background renders and
     `tools/kit.py render NAME.json` read. The open file and its path stay as they are."""
     os.makedirs(paths.build, exist_ok=True)
-    bpy.ops.wm.save_as_mainfile(filepath=paths.blend, copy=True, compress=True)
+    fr.save_blend(paths.blend, copy=True, compress=True)
 
 
 def clear_render_dir(path):
