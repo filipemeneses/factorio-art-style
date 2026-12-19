@@ -310,6 +310,28 @@ def form(L, op, maps=None, min_len=10, step=8.0):
             "outline_straight_pct": float(rim_straight.sum() / max(rim.sum(), 1) * 100)}
 
 
+FORM = ("straight_pct", "outline_straight_pct")
+
+
+def form_numbers(im):
+    """The form metrics of one RGBA frame at 64 px per tile."""
+    from spritesheet import lab
+    a = np.asarray(im.convert("RGBA"), dtype=np.float32) / 255.0
+    return form(lab(a[..., :3].astype(np.float64))[..., 0], a[..., 3] > 0.5)
+
+
+def reference_bands(kind="building"):
+    """{metric: (lo, hi, median)} for a kind's default peers from the bundled vanilla
+    measurements (docs/peers.json): no game needed."""
+    ref = json.loads(REFERENCE.read_text(encoding="utf-8"))
+    if ref["metrics_version"] != METRICS_VERSION:
+        raise ValueError("stale peer reference. Regenerate it with tools/calibrate.py --export docs/peers.json")
+    default = [n for group in gamedata.PEER_SETS.values() for n in group]
+    pool = {n: ref["peers"][n] for n in default if n in ref["peers"]}
+    peers = {n: pool[n] for f in FAMILY[kind] for n in gamedata.PEER_SETS[f] if n in pool}
+    return make_bands(peers, pool, profile=VEHICLE_PROFILE if kind == "vehicle" else STANDARD_PROFILE)
+
+
 def metrics(im, maps=None):
     from spritesheet import lab
     a = np.asarray(im.convert("RGBA"), dtype=np.float32) / 255.0

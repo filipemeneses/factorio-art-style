@@ -308,6 +308,8 @@ def cmd_look(a, spec, P):
         out = P.look / ("r" + suffix)
         cmd_render(a, spec, P, out=out, quick=True, frames=(1, 1), config=look_cfg)
         shots[suffix] = (out, [L["name"] for L in cfg["layers"]], cfg.get("directions", 1))
+    if not rotated and "" in shots:
+        look_form(spec, P, shots[""][0], getattr(a, "blockout", False))
     bg = (92, 82, 66, 255)
     path = None
     if "-remnants" in shots:                        # the corpse, beside the building's look
@@ -346,6 +348,61 @@ def cmd_look(a, spec, P):
     im.convert("RGB").save(path)
     print(f"look: {path}")
     return path
+
+
+# On a grey model, % straight lines reads higher than on the painted sprite: with no texture edges,
+# box edges are a larger share. Measured on the north looks of eight example buildings (2026-12-18),
+# grey minus final score: median +5.4 points, from -1 to +10. The painted look and the outline read
+# within about 2 points of the final score, so they need no allowance. With the allowance the
+# rejected Reedworks v1 and v2 (51 and 44 grey) are over the limit and every accepted design
+# (21-29 grey) is inside it.
+BLOCKOUT_STRAIGHT_ALLOWANCE = 5.4
+
+
+def look_form(spec, P, render_dir, blockout=False):
+    """A building's form numbers on its look, finished as the packer finishes the sprite, so they
+    read as score.py's: % straight lines and % straight outline against vanilla's range, and the
+    share of the footprint with no machinery over it. Prints them, with the fix for a number out
+    of range, and writes NAME-form.json."""
+    import score, spritesheet, style_checks         # noqa: E401,E402
+    argv = [x for k, v in pack_options(spec).items() for x in (f"--{k.replace('_', '-')}", v)]
+    im = spritesheet.packed_still(render_dir, argv)
+    if im is None:
+        return None
+    try:
+        bands = score.reference_bands("building")
+    except (ValueError, OSError) as e:
+        print(f"form: {e}")
+        return None
+    rep = json.loads(P.report.read_text(encoding="utf-8"))
+    nums = score.form_numbers(im)
+    if rep.get("part_boxes"):                       # a hand-made model has no parts to measure
+        nums["bare_pct"] = style_checks.bare_share(spec, rep) * 100
+    lo, hi, med = bands["straight_pct"]
+    if blockout:
+        lo, hi, med = (v + BLOCKOUT_STRAIGHT_ALLOWANCE for v in (lo, hi, med))
+    ranges = {"straight_pct": (lo, hi, med), "outline_straight_pct": tuple(bands["outline_straight_pct"]),
+              "bare_pct": (0.0, style_checks.BARE_LIMIT * 100, None)}
+    labels = {"straight_pct": "straight lines", "outline_straight_pct": "straight outline",
+              "bare_pct": "bare ground"}
+    parts, fixes, ok = [], [], {}
+    ranges = {k: r for k, r in ranges.items() if k in nums}
+    for k, (l, h, m) in ranges.items():
+        v = nums[k]
+        ok[k] = l <= v <= h
+        span = f"limit {h:.0f}" if m is None else f"vanilla {l:.0f}-{h:.0f}, median {m:.0f}"
+        if k == "straight_pct" and blockout:
+            span = f"grey model {l:.0f}-{h:.0f}, median {m:.0f}: vanilla's +{BLOCKOUT_STRAIGHT_ALLOWANCE:g}"
+        parts.append(f"{labels[k]} {v:.0f}% ({span})" + ("" if ok[k] else " TOO HIGH" if v > h else " TOO LOW"))
+        tip = score.FIX.get(k, (None, None))[v > h] if not ok[k] else None
+        if tip:
+            fixes.append(f"  {labels[k]}: {tip}")
+    line = f"form, {P.name}: " + "; ".join(parts)
+    print("\n".join([line, *fixes]))
+    P.build.mkdir(parents=True, exist_ok=True)
+    (P.build / f"{P.name}-form.json").write_text(json.dumps(
+        {"blockout": blockout, "numbers": nums, "ok": ok, "ranges": ranges}, indent=1), encoding="utf-8")
+    return line
 
 
 def facing_sheet(looks, out, margin=12):

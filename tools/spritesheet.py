@@ -878,7 +878,7 @@ draw();requestAnimationFrame(tick);
 
 
 # ---------------------------------------------------------------------------------------------
-def main(argv=None):
+def parser():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("render_dir")
     ap.add_argument("--out", help="folder for sheets + Lua (default: RENDER_DIR/../sheets)")
@@ -911,6 +911,38 @@ def main(argv=None):
                          "to show beside yours in preview.html; repeatable")
     ap.add_argument("--no-gif", action="store_true")
     ap.add_argument("--no-html", action="store_true")
+    return ap
+
+
+def packed_still(render_dir, argv=(), direction=0):
+    """Frame 0 of the render's main layers as the packer finishes them (downsampled, contact AO
+    merged, processed), composited in order: the image score.py measures, without the sheets.
+    argv: packer options, e.g. from kit.py's pack_options."""
+    args = parser().parse_args([str(render_dir), *map(str, argv)])
+    rdir = os.path.abspath(args.render_dir)
+    with open(os.path.join(rdir, "manifest.json")) as f:
+        manifest = json.load(f)
+    ss = int(manifest["supersample"])
+    out = None
+    for layer in manifest["layers"]:
+        if layer["pass"] != "main":
+            continue
+        files = sorted(glob(os.path.join(rdir, layer["path"], str(direction), "*.png")))
+        if not files:
+            continue
+        frame = load_frame(files[0], ss)
+        ao = sorted(glob(os.path.join(rdir, layer["ao_path"], str(direction), "*.png"))) if layer.get("ao_path") else []
+        if ao and args.ao_strength > 0:
+            frame = merge_contact_ao(frame, load_frame(ao[0], ss), args)
+        sigma = (layer.get("flags") or {}).get("soften_px")
+        frame = soften(frame, sigma) if sigma else process(frame, "main", args)
+        im = Image.fromarray((np.clip(frame, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA")
+        out = im if out is None else Image.alpha_composite(out, im)
+    return out
+
+
+def main(argv=None):
+    ap = parser()
     args = ap.parse_args(argv)
 
     rdir = os.path.abspath(args.render_dir)

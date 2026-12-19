@@ -29,6 +29,14 @@ vessel standing over it, in all four facings. It passes the build checks from th
 the work starts at the form. `kit.py parts` lists every part type with its defaults, one line a
 type (`kit.py parts TYPE` for one in full).
 
+`kit.py look` prints a `form` line for each facing: % straight lines, % straight outline and the
+share of bare ground, against vanilla's range, with the fix for a number out of range. They are
+measured on the look finished as the packer finishes the sprite, so they read as `score.py`'s:
+the painted look and the outline come within about 2 points of the final score. A grey
+`--blockout` model reads about 5 points higher on straight lines (no texture edges), and its
+range is moved up by that much. A boxy design shows up here, a minute in, not after the full
+render and score. The numbers are also in `build/NAME-form.json`.
+
 ```powershell
 .venv\Scripts\python tools/kit.py new examples/my-works/my_works.yaml --copy assembling-machine/chemical-plant
 ```

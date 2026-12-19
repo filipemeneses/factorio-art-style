@@ -59,8 +59,12 @@ Use the YAML path for `SPEC`, the mod folder for `MOD` and the example folder fo
 1. Run `python tools/kit.py look SPEC --blockout`. Open the PNG it prints last: with
    `directions: 4` that is one sheet of all four facings. Fix all validation errors
    (footprint, floating parts, loop closure, strobing) and relevant warnings, style warnings
-   included (ports, bare footprint, square boxes: looks already rejected). Check the
-   silhouette and occlusion in every facing. `--facings east,west` narrows a rerun.
+   included (ports, bare footprint, square boxes: looks already rejected). Each facing also
+   prints a `form` line: % straight lines, % straight outline and bare ground against
+   vanilla's range, measured as the score measures the packed sprite (a grey model gets +5.4
+   on straight lines). Fix a `TOO HIGH` here with the fix printed under it, before any
+   materials work. Check the silhouette and occlusion in every facing. `--facings east,west`
+   narrows a rerun.
 2. Run `python tools/kit.py look SPEC`. Inspect the palette and light/dark balance.
 3. Run `python tools/kit.py all SPEC --mod MOD` in the background and verify completion.
    For optional paint-over, run `python tools/paintover.py EXAMPLE/build/renders` and repack
