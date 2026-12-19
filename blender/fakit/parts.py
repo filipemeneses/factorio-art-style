@@ -996,8 +996,8 @@ def valve(b, p):
 def fan(b, p):
     """Horizontal fan in a round shroud, seen from above (mount on a top face)."""
     r = p["radius"]
-    b.ring("shroud", r + 0.08, 0.06, 0.22, (0, 0, 0.11), "@metal", verts=48)
-    b.cyl("shroud_lip", r + 0.12, 0.05, (0, 0, 0.215), "@metal", verts=48, caps=False)
+    b.ring("shroud", r + 0.08, 0.06, 0.22, (0, 0, 0.11), p["paint"], verts=48)
+    b.cyl("shroud_lip", r + 0.12, 0.05, (0, 0, 0.215), p["paint"], verts=48, caps=False)
     b.cyl("well", r + 0.02, 0.03, (0, 0, 0.02), "rubber", verts=48, bevel=0.0)
     for i in range(4):
         a = math.pi / 4 + i * math.pi / 2
