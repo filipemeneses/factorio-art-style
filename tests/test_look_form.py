@@ -135,5 +135,71 @@ class LookFormTests(unittest.TestCase):
         self.assertNotIn("bare_pct", saved["numbers"])
 
 
+def directions_dir(images, layer="main"):
+    """A rotated render folder: one frame per direction of one main layer."""
+    d = Path(tempfile.mkdtemp())
+    for i, im in enumerate(images):
+        (d / layer / str(i)).mkdir(parents=True)
+        im.save(d / layer / str(i) / "0000.png")
+    man = {"supersample": 1, "layers": [{"name": layer, "pass": "main", "path": layer}]}
+    (d / "manifest.json").write_text(json.dumps(man), encoding="utf-8")
+    return d
+
+
+def panels(g):                                      # a box with banded panels: all straight edges
+    g.rectangle((40, 40, 160, 160), fill=(60, 60, 60, 255))
+    for i in range(10):
+        g.rectangle((40, 40 + 12 * i, 160, 45 + 12 * i), fill=(180, 180, 180, 255))
+
+
+class RotatedLookFormTests(unittest.TestCase):
+    """Turrets and vehicles: judged facing north, as score.py measures them, against their kind's peers."""
+    BANDS = {"straight_pct": (10.0, 50.0, 25.0), "outline_straight_pct": (10.0, 80.0, 40.0)}
+
+    def run_form(self, kind, views, blockout=False, base=None):
+        d = Path(tempfile.mkdtemp())
+        P = mock.Mock(name="P")
+        P.name, P.build = "fa-x", d
+        P.report = d / "r.json"
+        P.report.write_text(json.dumps({"tiles": [2, 2], "part_boxes": {}}), encoding="utf-8")
+        spec = {"name": "fa-x", "kind": kind, "tiles": [2, 2]}
+        out, kinds = [], []
+        with mock.patch.object(score, "reference_bands", side_effect=lambda k: kinds.append(k) or self.BANDS), \
+                mock.patch("builtins.print", side_effect=lambda *a: out.append(" ".join(map(str, a)))):
+            kit.look_form(spec, P, directions_dir(views), blockout, base_dir=base, directions=len(views))
+        return "\n".join(out), json.loads((d / "fa-x-form.json").read_text(encoding="utf-8")), kinds
+
+    def test_head_over_its_pedestal(self):
+        head = frame(lambda g: g.ellipse((80, 80, 120, 120), fill=(200, 40, 40, 255)))
+        ped = frame(lambda g: g.ellipse((10, 60, 250, 200), fill=(100, 100, 100, 255)), size=(260, 260))
+        im = kit.rotated_look({"kind": "turret"}, directions_dir([head]), directions_dir([ped], "base"))
+        a = np.asarray(im)
+        self.assertEqual(im.size, (260, 260))
+        self.assertGreater(a[130, 20, 3], 0)                       # the pedestal past the head's canvas
+        self.assertGreater(a[130, 130, 0], a[130, 130, 1] + 80)    # the head on top, centred
+
+    def test_north_is_judged_and_every_direction_measured(self):
+        drum = frame(lambda g: g.ellipse((40, 40, 160, 160), fill=(120, 120, 120, 255)))
+        views = [frame(panels)] + [drum] * 7
+        text, saved, kinds = self.run_form("turret", views)
+        self.assertEqual(kinds, ["turret"])
+        self.assertIn("north", text)
+        self.assertIn("TOO HIGH", text)
+        self.assertIn("all 8 directions", text)
+        self.assertEqual(list(saved["directions"]), list(kit.LOOK_HEADINGS))
+        self.assertEqual(saved["numbers"], saved["directions"]["N"])
+        self.assertLess(saved["directions"]["E"]["outline_straight_pct"], saved["numbers"]["outline_straight_pct"])
+        self.assertNotIn("bare_pct", saved["numbers"])            # no footprint to fill
+
+    def test_vehicle_bands_and_grey_allowance(self):
+        drum = frame(lambda g: g.ellipse((40, 40, 160, 160), fill=(120, 120, 120, 255)))
+        text, saved, kinds = self.run_form("vehicle", [drum], blockout=True)
+        self.assertEqual(kinds, ["vehicle"])
+        self.assertNotIn("directions", saved)
+        lo, hi, _ = saved["ranges"]["straight_pct"]
+        self.assertAlmostEqual(hi, 50.0 + kit.BLOCKOUT_STRAIGHT["vehicle"])
+        self.assertIn("grey model", text)
+
+
 if __name__ == "__main__":
     unittest.main()

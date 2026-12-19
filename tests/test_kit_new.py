@@ -260,6 +260,101 @@ class TypeStarterTests(unittest.TestCase):
         self.assertFalse([p for p in spec["parts"] if p["type"] == "fan"])
 
 
+GUN = {"name": "gun-turret", "type": "ammo-turret", "collision_box": [[-0.7, -0.7], [0.7, 0.7]],
+       "attack_parameters": {"range": 18}}
+LASER = {"name": "laser-turret", "type": "electric-turret", "collision_box": [[-0.7, -0.7], [0.7, 0.7]]}
+CAR = {"name": "car", "type": "car", "collision_box": [[-0.7, -1], [0.7, 1]], "max_health": 450}
+BATTLE_TANK = {"name": "tank", "type": "car", "collision_box": {"left_top": {"x": -0.9, "y": -1.3},
+                                                               "right_bottom": {"x": 0.9, "y": 1.3}}}
+
+
+class RotatedStarterTests(unittest.TestCase):
+    """Turret and vehicle starters, shaped as the autocannon turret and the ore hauler."""
+
+    def test_turret_pedestal_and_head(self):
+        _, spec = write(GUN)
+        self.assertEqual((spec["kind"], spec["tiles"], spec["directions"]), ("turret", [2, 2], 64))
+        self.assertNotIn("layout", spec)                 # metres from the centre, as the example
+        self.assertEqual(spec["prototype"], {"copy": "ammo-turret/gun-turret"})   # the mod keeps its stats
+        base = [p for p in spec["parts"] if p.get("base")]
+        self.assertEqual([p["type"] for p in base], ["pedestal"])
+        self.assertIsNone(base[0]["trim"])
+        self.assertLessEqual(base[0]["radius"], min(spec["tiles"]) / 2)
+        ids = {p["id"]: p for p in spec["parts"]}
+        self.assertEqual(ids["head"]["on"], "pedestal.top")
+        self.assertEqual(ids["head"]["top"], "dome")
+        guns = [p for p in spec["parts"] if p["type"] == "barrel"]
+        self.assertEqual(len(guns), 2)
+        self.assertTrue(all(p["on"] == "mantlet.north" for p in guns))          # they point north
+        self.assertGreater(ids["mantlet"]["corner"], 0)
+        self.assertTrue([p for p in spec["parts"] if p["type"] == "mask_panel"])
+
+    def test_every_part_on_an_earlier_one(self):
+        for proto in (GUN, LASER, CAR, BATTLE_TANK):
+            _, spec = write(proto)
+            seen = set()
+            for p in spec["parts"]:
+                if "on" in p:
+                    self.assertIn(p["on"].partition(".")[0], seen, (proto["name"], p["id"]))
+                seen.add(p["id"])
+            self.assertEqual(len(seen), len(spec["parts"]))                   # ids are unique
+
+    def test_laser_turret_has_one_emitter(self):
+        _, spec = write(LASER)
+        self.assertEqual([p["id"] for p in spec["parts"] if p["type"] == "barrel"], ["emitter"])
+        self.assertEqual(spec["prototype"], {"copy": "electric-turret/laser-turret"})
+
+    def test_vehicle_around_the_collision_box(self):
+        for proto, tiles, box in ((CAR, [2, 2], (1.4, 2.0)), (BATTLE_TANK, [2, 3], (1.8, 2.6))):
+            path, spec = write(proto)
+            self.assertEqual((spec["kind"], spec["tiles"], spec["directions"]), ("vehicle", tiles, 64))
+            self.assertEqual(spec["prototype"], {"copy": f"car/{proto['name']}"})
+            self.assertIn(f"collision box, {box[0]:g} x {box[1]:g} tiles", path.read_text(encoding="utf-8"))
+            wheels = [p for p in spec["parts"] if p["type"] == "wheel"]
+            self.assertEqual(len(wheels), 4)
+            for w in wheels:                         # astride its sides, front and back
+                self.assertGreater(abs(w["at"][0]) + w["width"] / 2, box[0] / 2)
+                self.assertLess(abs(w["at"][0]) - w["width"] / 2, box[0] / 2)
+            ids = {p["id"]: p for p in spec["parts"]}
+            self.assertGreaterEqual(ids["chassis"]["size"][1], box[1])
+            for pid in ("chassis", "cab"):
+                self.assertGreater(ids[pid]["corner"], 0, pid)
+            self.assertEqual((ids["rear"]["type"], ids["rear"]["axis"]), ("cylinder", "y"))     # round from behind
+            self.assertNotIn("rims", ids["rear"])
+            self.assertLessEqual(ids["rear"]["radius"], ids["chassis"]["size"][0] / 2)
+            self.assertGreater(ids["cab"]["at"][1], 0)                         # the cab is at the front
+            self.assertTrue(ids["cab"]["mask"])
+            self.assertEqual("tank" in proto["name"], "turret_animation" in path.read_text(encoding="utf-8"))
+
+    def test_without_game_data(self):
+        d = Path(tempfile.mkdtemp())
+        with self.assertRaises(SystemExit) as e:
+            kn.new_spec(d / "a.yaml", "car/car", game=lambda c: None)
+        self.assertNotIn("ports", str(e.exception))
+        kn.new_spec(d / "b.yaml", "car/car", game=lambda c: None, tiles=[2, 2])
+        self.assertIn("collision box, 1.4 x 2 tiles", (d / "b.yaml").read_text(encoding="utf-8"))
+        kn.new_spec(d / "c.yaml", "ammo-turret/gun-turret", game=lambda c: None, tiles=[2, 2])
+        self.assertEqual(load(d / "c.yaml")["kind"], "turret")
+
+    def test_types_the_mod_cannot_draw(self):
+        for copy in ("artillery-turret/artillery-turret", "fluid-turret/flamethrower-turret",
+                     "locomotive/locomotive", "spider-vehicle/spidertron"):
+            with self.assertRaises(SystemExit) as e:
+                write(CAR, copy=copy)
+            for t in ("ammo-turret", "electric-turret", "car", copy.partition("/")[0]):
+                self.assertIn(t, str(e.exception))
+
+    def test_the_mod_keeps_the_copied_stats(self):
+        for proto, field in ((GUN, "e.attacking_animation = head"), (CAR, "e.animation = graphics.animation")):
+            _, spec = write(proto)
+            spec["factorio_version"] = "2.1"
+            lua, _, _ = mod_text(spec)
+            self.assertIn(f'data.raw["{proto["type"]}"]["{proto["name"]}"]', lua)
+            self.assertIn(field, lua)
+            self.assertNotIn("collision_box", lua)
+            self.assertTrue(blocks_close(lua))
+
+
 def mod_text(spec, mod=None, force=False):
     """data.lua (and data-final-fixes.lua or '') kit_mod writes for a spec, and what it printed."""
     d = Path(mod or tempfile.mkdtemp())

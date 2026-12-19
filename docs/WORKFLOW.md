@@ -40,6 +40,18 @@ even without pipes, as the place it drops its output turns with it. Storage tank
 and containers show one still picture, the render's first frame, so their starter has no fan,
 and the tank ships without vanilla's fluid window. Any other type stops with the list of these.
 
+`--copy ammo-turret/gun-turret` or `electric-turret/laser-turret` starts a turret instead, shaped
+as the autocannon turret example: a legged `pedestal` with `base: true` inside the footprint (it
+never turns) and on it a round head with a domed top, a cupola, a mantlet with the guns pointing
+north (one thick emitter for the laser turret), a drum on its side, a tint panel and a louvre.
+`--copy car/car` or `car/tank` starts a vehicle, shaped as the ore hauler without its ore bed:
+four wheels astride the sides of the peer's collision box (1.4 x 2 tiles for the car, 1.8 x 2.6
+for the tank), a chassis with rounded corners, fenders, a cab at the front that narrows to its
+roof, and a lying drum behind it. Both render in 64 directions. The mod keeps every stat of the
+copied turret or car, its collision box included, so their `prototype` block is only `copy`;
+it draws no turret on a tank. Flamethrower and artillery turrets, spidertrons, locomotives and
+wagons have picture fields the mod writer does not set.
+
 `kit.py look` prints a `form` line for each facing: % straight lines, % straight outline and the
 share of bare ground, against vanilla's range, with the fix for a number out of range. They are
 measured on the look finished as the packer finishes the sprite, so they read as `score.py`'s:
@@ -47,6 +59,17 @@ the painted look and the outline come within about 2 points of the final score. 
 `--blockout` model reads about 5 points higher on straight lines (no texture edges), and its
 range is moved up by that much. A boxy design shows up here, a minute in, not after the full
 render and score. The numbers are also in `build/NAME-form.json`.
+
+A turret or vehicle gets its `form` line facing north, as `score.py` scores it (a turret's head
+over its pedestal), against its kind's peers: turrets share the buildings' range, vehicles have
+the car's, tank's, locomotive's and wagons' (12-54 % straight lines). A second line gives the
+spread over the look's 8 directions; `form.json` keeps each. On the grey model the straight
+lines read higher by a measured +1.3 for turrets and +12.6 for vehicles (the median of grey
+minus final score over three turrets and four vehicles: a small vehicle is mostly box edges until
+it is painted), and the range moves up by that. The straight outline reads 4-8 points under the
+final score, and a grey vehicle's up to 16 under: read it as a floor. The starters' final scores
+(straight lines / outline) are 23 / 24 for the gun turret, 25 / 14 for the laser turret, 31 / 44
+for the car and 34 / 54 for the tank, against vanilla medians of 20 / 28 and 27 / 44.
 
 A request that comes with a concept image starts with `kit.py ref`. It cuts the subject out with
 a local segmentation model (about a second, shadows left out) and writes one card in place of

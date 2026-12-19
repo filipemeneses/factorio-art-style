@@ -13,8 +13,8 @@ layers were measured from vanilla's own sprites. An LLM agent starts at [AGENTS.
 | Kind | Example, in game beside its vanilla peer | Start with |
 |---|---|---|
 | Buildings: crafting machines, drills, tanks, labs, beacons, solar panels, accumulators, containers | [Chemical works](examples/chemical-works/chemical_works.yaml) <img src="examples/chemical-works/ingame/day.png" height="80" alt="Chemical works beside the oil refinery and chemical plant"> | `kit.py new NAME.yaml --copy TYPE/NAME` |
-| Turrets: a 64-direction head on a still pedestal | [Autocannon turret](examples/autocannon-turret/autocannon_turret.yaml) <img src="examples/autocannon-turret/ingame/day.png" height="80" alt="Autocannon turret beside the gun turret"> | a copy of its spec |
-| Vehicles in 64 directions | [Ore hauler](examples/ore-hauler/ore_hauler.yaml) <img src="examples/ore-hauler/ingame/day.png" height="80" alt="Ore hauler beside the car"> | a copy of its spec |
+| Turrets: a 64-direction head on a still pedestal | [Autocannon turret](examples/autocannon-turret/autocannon_turret.yaml) <img src="examples/autocannon-turret/ingame/day.png" height="80" alt="Autocannon turret beside the gun turret"> | `kit.py new NAME.yaml --copy ammo-turret/gun-turret` |
+| Vehicles in 64 directions | [Ore hauler](examples/ore-hauler/ore_hauler.yaml) <img src="examples/ore-hauler/ingame/day.png" height="80" alt="Ore hauler beside the car"> | `kit.py new NAME.yaml --copy car/car` |
 | Creatures with nests and tiers | [Arc mite](examples/arc-mite/arc_mite.yaml) <img src="examples/arc-mite/ingame/nest.png" height="80" alt="Arc mite nest, copper with blue arcs, beside a vanilla spawner"> | `creature_kit.py new NAME.yaml --ref FOLDER` |
 | Resources: ore, plate, molten metal | [Gold](examples/gold/gold.yaml) <img src="examples/gold/ingame/day.png" height="80" alt="Gold ore patch, belt, items and tank beside iron and copper"> | a copy of its spec, then `resource_kit.py all` |
 

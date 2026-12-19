@@ -405,6 +405,9 @@ def cmd_look(a, spec, P):
         if not P.facing and still is not None:     # the concept shows the building as placed
             look_concept(spec, P, still, P.build / f"{P.name}-vs-reference.png",
                          colours=not getattr(a, "blockout", False), model=getattr(a, "model", None))
+    elif "" in shots:
+        look_form(spec, P, shots[""][0], getattr(a, "blockout", False),
+                  base_dir=shots["-pedestal"][0] if "-pedestal" in shots else None, directions=shots[""][2])
     bg = (92, 82, 66, 255)
     path = None
     if "-remnants" in shots:                        # the corpse, beside the building's look
@@ -452,13 +455,39 @@ def cmd_look(a, spec, P):
 # rejected Reedworks v1 and v2 (51 and 44 grey) are over the limit and every accepted design
 # (21-29 grey) is inside it.
 BLOCKOUT_STRAIGHT_ALLOWANCE = 5.4
+# Turrets and vehicles, measured facing north as score.py measures them (2026-12-19), grey minus
+# final score: turrets +4.7 (autocannon), +0.4 and +1.3 (gun and laser turret starters), median
+# +1.3; vehicles +2.1 (ore hauler, whose ore load is texture on the grey model too), +12.1, +13.2
+# (car starters) and +15.3 (tank starter), median +12.6: a small vehicle is mostly box edges until
+# it is painted. The painted look reads within about 2 points of the final score. Its straight
+# outline reads 4-8 points under the final score, a grey vehicle's 7-16 (with no bevels a dotted
+# one-pixel fringe breaks the runs), a grey turret's 0-4 over: no allowance, read it as a floor.
+BLOCKOUT_STRAIGHT = {"building": BLOCKOUT_STRAIGHT_ALLOWANCE, "turret": 1.3, "vehicle": 12.6}
+LOOK_HEADINGS = ("N", "NE", "E", "SE", "S", "SW", "W", "NW")   # the look's 8 directions, clockwise
 
 
-def packed_look(spec, render_dir):
+def packed_look(spec, render_dir, direction=0):
     """Frame 0 of a render's main layers, finished as the packer finishes the sprite."""
     import spritesheet                               # noqa: E402
     argv = [x for k, v in pack_options(spec).items() for x in (f"--{k.replace('_', '-')}", v)]
-    return spritesheet.packed_still(render_dir, argv)
+    return spritesheet.packed_still(render_dir, argv, direction)
+
+
+def rotated_look(spec, render_dir, base_dir=None, direction=0):
+    """A turret's or vehicle's look in one direction, finished as the packer finishes the sprite:
+    a turret's head over its pedestal, both centred on the entity as the game draws them."""
+    from PIL import Image
+    head = packed_look(spec, render_dir, direction)
+    base = packed_look(spec, base_dir) if head is not None and base_dir is not None else None
+    if base is None:
+        return head
+    w, h = max(head.width, base.width), max(head.height, base.height)
+    layers = []
+    for part in (base, head):
+        canvas = Image.new("RGBA", (w, h))
+        canvas.paste(part, ((w - part.width) // 2, (h - part.height) // 2))
+        layers.append(canvas)
+    return Image.alpha_composite(*layers)
 
 
 def look_concept(spec, P, still, out, colours=True, model=None):
@@ -471,28 +500,38 @@ def look_concept(spec, P, still, out, colours=True, model=None):
     return lines
 
 
-def look_form(spec, P, render_dir, blockout=False, im=None):
-    """A building's form numbers on its look, finished as the packer finishes the sprite, so they
-    read as score.py's: % straight lines and % straight outline against vanilla's range, and the
-    share of the footprint with no machinery over it. Prints them, with the fix for a number out
-    of range, and writes NAME-form.json. im: the finished still, when the caller has it."""
+def look_form(spec, P, render_dir, blockout=False, im=None, base_dir=None, directions=1):
+    """An entity's form numbers on its look, finished as the packer finishes the sprite, so they
+    read as score.py's: % straight lines and % straight outline against vanilla's range for the
+    kind, and for a building the share of the footprint with no machinery over it. Prints them,
+    with the fix for a number out of range, and writes NAME-form.json. im: a building's finished
+    still, when the caller has it. A turret or vehicle is judged facing north, as score.py
+    measures it (a turret's head over base_dir, its pedestal render), and its other `directions`
+    of the look are measured beside it."""
     import score, style_checks                      # noqa: E401,E402
-    if im is None:
-        im = packed_look(spec, render_dir)
+    kind = spec.get("kind", "building")
+    views = []
+    if kind == "building":
+        if im is None:
+            im = packed_look(spec, render_dir)
+    else:
+        views = [rotated_look(spec, render_dir, base_dir, d) for d in range(max(1, directions))]
+        im = views[0]
     if im is None:
         return None
     try:
-        bands = score.reference_bands("building")
-    except (ValueError, OSError) as e:
+        bands = score.reference_bands(kind)
+    except (ValueError, OSError, KeyError) as e:
         print(f"form: {e}")
         return None
     rep = json.loads(P.report.read_text(encoding="utf-8"))
     nums = score.form_numbers(im)
-    if rep.get("part_boxes"):                       # a hand-made model has no parts to measure
+    if kind == "building" and rep.get("part_boxes"):  # a hand-made model has no parts to measure
         nums["bare_pct"] = style_checks.bare_share(spec, rep) * 100
     lo, hi, med = bands["straight_pct"]
+    allowance = BLOCKOUT_STRAIGHT.get(kind, 0.0)
     if blockout:
-        lo, hi, med = (v + BLOCKOUT_STRAIGHT_ALLOWANCE for v in (lo, hi, med))
+        lo, hi, med = (v + allowance for v in (lo, hi, med))
     ranges = {"straight_pct": (lo, hi, med), "outline_straight_pct": tuple(bands["outline_straight_pct"]),
               "bare_pct": (0.0, style_checks.BARE_LIMIT * 100, None)}
     labels = {"straight_pct": "straight lines", "outline_straight_pct": "straight outline",
@@ -504,16 +543,25 @@ def look_form(spec, P, render_dir, blockout=False, im=None):
         ok[k] = l <= v <= h
         span = f"limit {h:.0f}" if m is None else f"vanilla {l:.0f}-{h:.0f}, median {m:.0f}"
         if k == "straight_pct" and blockout:
-            span = f"grey model {l:.0f}-{h:.0f}, median {m:.0f}: vanilla's +{BLOCKOUT_STRAIGHT_ALLOWANCE:g}"
+            span = f"grey model {l:.0f}-{h:.0f}, median {m:.0f}: " + (
+                f"vanilla's +{allowance:g}" if allowance else "as vanilla's")
         parts.append(f"{labels[k]} {v:.0f}% ({span})" + ("" if ok[k] else " TOO HIGH" if v > h else " TOO LOW"))
         tip = score.FIX.get(k, (None, None))[v > h] if not ok[k] else None
         if tip:
             fixes.append(f"  {labels[k]}: {tip}")
-    line = f"form, {P.name}: " + "; ".join(parts)
+    line = f"form, {P.name}" + (", north" if views else "") + ": " + "; ".join(parts)
+    saved = {"blockout": blockout, "numbers": nums, "ok": ok, "ranges": ranges}
+    if len(views) > 1:                              # the other directions, for a head or body that turns
+        per = {LOOK_HEADINGS[d * 8 // len(views)] if 8 % len(views) == 0 else str(d): score.form_numbers(v)
+               for d, v in enumerate(views) if v is not None}
+        saved["directions"] = per
+        span = {k: (min(n[k] for n in per.values()), max(n[k] for n in per.values())) for k in score.FORM}
+        line += (f"\n  all {len(per)} directions: straight lines {span['straight_pct'][0]:.0f}-"
+                 f"{span['straight_pct'][1]:.0f}%, outline {span['outline_straight_pct'][0]:.0f}-"
+                 f"{span['outline_straight_pct'][1]:.0f}%")
     print("\n".join([line, *fixes]))
     P.build.mkdir(parents=True, exist_ok=True)
-    (P.build / f"{P.name}-form.json").write_text(json.dumps(
-        {"blockout": blockout, "numbers": nums, "ok": ok, "ranges": ranges}, indent=1), encoding="utf-8")
+    (P.build / f"{P.name}-form.json").write_text(json.dumps(saved, indent=1), encoding="utf-8")
     return line
 
 
@@ -636,7 +684,9 @@ def cmd_new(a):
     new_spec(a.spec, a.copy, title=a.title, tiles=a.tiles, game=game_prototype, force=a.force)
     spec = load_spec(a.spec)
     ports = sum(1 for p in spec["parts"] if p.get("type") == "port")
-    print(f"wrote {a.spec}: {spec['name']}, {spec['tiles'][0]}x{spec['tiles'][1]} tiles, {ports} port(s), "
+    kind = spec.get("kind", "building")
+    what = f"{ports} port(s)" if kind == "building" else f"a {kind} in {spec.get('directions')} directions"
+    print(f"wrote {a.spec}: {spec['name']}, {spec['tiles'][0]}x{spec['tiles'][1]} tiles, {what}, "
           f"{len(spec['parts'])} parts")
     print(f"next: python tools/kit.py look {a.spec} --blockout")
 
@@ -693,7 +743,8 @@ def main(argv=None):
     ap.add_argument("--recipe", help="verify: recipe for the in-game check (ingame_shot --recipe)")
     ap.add_argument("--no-game", action="store_true", help="verify: lint and score only")
     ap.add_argument("--copy", default="assembling-machine/assembling-machine-2",
-                    help="new: vanilla prototype to build around, TYPE/NAME")
+                    help="new: vanilla prototype to build around, TYPE/NAME: a building's, "
+                         "ammo-turret/gun-turret, electric-turret/laser-turret, car/car or car/tank")
     ap.add_argument("--title", help="new: the entity's title (default: from the file name)")
     ap.add_argument("--tiles", type=lambda v: [int(x) for x in v.lower().split("x")],
                     help="new: footprint WxD when the game's data is not available")

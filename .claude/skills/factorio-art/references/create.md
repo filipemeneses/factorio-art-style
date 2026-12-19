@@ -24,8 +24,11 @@ For an existing entity, start at the affected step and repeat downstream checks 
    (or `furnace`, `mining-drill`, `storage-tank`, `lab`, `beacon`, `solar-panel`, `accumulator`,
    `container`): it writes the footprint, the peer's stats, a `port` and a vessel over
    each of the peer's pipe connections, and a body to replace, and it passes the build checks.
-   Keep the ports and vessels; reshape the rest. For turrets and vehicles, copy
-   `autocannon-turret/autocannon_turret.yaml` or `ore-hauler/ore_hauler.yaml`. Run
+   Keep the ports and vessels; reshape the rest. For a turret use `--copy ammo-turret/gun-turret`
+   or `electric-turret/laser-turret` (a `base: true` pedestal inside the footprint, a round head
+   with its guns north); for a vehicle `--copy car/car` or `car/tank` (wheels around the peer's
+   collision box, rounded chassis, cab and rear body). Both render in 64 directions, keep the
+   peer's stats and pass the build checks. Run
    `python tools/kit.py parts` for every part type and its defaults on one page (`parts TYPE`
    for one in full), and read [SPEC](../../../../docs/SPEC.md) only for placement rules or
    what a part does. `chemical-works/chemical_works.yaml` is an accepted building. Consult the
@@ -70,8 +73,10 @@ Use the YAML path for `SPEC`, the mod folder for `MOD` and the example folder fo
    included (ports, bare footprint, square boxes: looks already rejected). Each facing also
    prints a `form` line: % straight lines, % straight outline and bare ground against
    vanilla's range, measured as the score measures the packed sprite (a grey model gets +5.4
-   on straight lines). Fix a `TOO HIGH` here with the fix printed under it, before any
-   materials work. Check the silhouette and occlusion in every facing. `--facings east,west`
+   on straight lines). A turret or vehicle prints one facing north, as scored, against its
+   kind's peers (grey: +1.3 turret, +12.6 vehicle), then its spread over 8 directions; its
+   outline reads 4-8 under the final score. Fix a `TOO HIGH` here with the fix printed under
+   it, before any materials work. Check the silhouette and occlusion in every facing. `--facings east,west`
    narrows a rerun; four facings can pass 2 minutes, so run those as in step 3. With
    `reference: {image: ...}` it also prints a `reference` line (silhouette overlap, how much
    taller or lower the concept is at the same width) and the features to keep, and writes

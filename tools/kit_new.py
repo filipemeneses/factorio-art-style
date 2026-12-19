@@ -12,6 +12,13 @@ mining drills, storage tanks, labs, beacons, solar panels, accumulators and cont
 from the kit's measured render settings, so `kit.py build` passes the style checks
 (tools/style_checks.py) from the first run. It is a skeleton to reshape, not a design: keep the
 ports and the vessels over them, and replace the rest.
+
+`--copy ammo-turret/NAME` or `electric-turret/NAME` writes a turret instead (kind: turret, as
+examples/autocannon-turret): a pedestal with `base: true` inside the footprint and a round head
+on it that turns in 64 directions, barrels north. `--copy car/NAME` writes a vehicle (kind:
+vehicle, as examples/ore-hauler): wheels, chassis, cab and rear body around the car's or tank's
+collision box, in 64 directions. The mod keeps every stat of the copied turret or car, its
+collision box included, so their `prototype` block is only `copy`.
 """
 
 import ast
@@ -24,6 +31,11 @@ FAKIT = ROOT / "blender" / "fakit"
 SPEC_MD = ROOT / "docs" / "SPEC.md"
 PLACEMENT = "id, type, at, on, z, rot, out, base, wear, burnish, assembly, playback, driven_by"
 SQ2 = math.sqrt(2)
+# Turret and vehicle types the starter writes, and their kind. The mod writer puts the head in every
+# turret state and the body in a car's `animation`; these types share those fields. Left out:
+# fluid-turret (its 2x3 base turns with its pipes, the mod gives it one pedestal picture),
+# artillery-turret, spider-vehicle, locomotives and wagons (other picture fields).
+ROTATED = {"ammo-turret": "turret", "electric-turret": "turret", "car": "vehicle"}
 
 
 # ---------------------------------------------------------------------------------- catalogue
@@ -220,6 +232,8 @@ def row_fillers(vessels, W, D, least=0.8, r_max=0.45):
 
 
 def _yaml(v):
+    if v is None:
+        return "null"
     if isinstance(v, bool):
         return "true" if v else "false"
     if isinstance(v, str):
@@ -340,6 +354,138 @@ def starter(name, title, copy, tiles, connections=(), fields=None, *, four=None,
     return "\n".join(lines) + "\n"
 
 
+def _commands(what):
+    return ["#", f"#   python tools/kit.py look   THIS.yaml --blockout    # grey model, {what}",
+            "#   python tools/kit.py all    THIS.yaml --mod mods/NAME",
+            "#   python tools/kit.py verify THIS.yaml --mod mods/NAME"]
+
+
+def turret_starter(name, title, copy, tiles, ptype="ammo-turret"):
+    """The YAML text of a turret starter, shaped as examples/autocannon-turret (accepted): a
+    pedestal with `base: true` inside the footprint, which never turns, and a round domed head on
+    it with a cupola, a mantlet and the guns pointing north, a drum on its side, a tint panel and a
+    louvre. An electric turret gets one thick emitter in place of the two guns."""
+    W, D = tiles
+    s = min(W, D) / 2                                # 1 for the 2x2 gun and laser turrets
+    laser = ptype == "electric-turret"
+    m = lambda v: round(v * s, 2)                    # noqa: E731 (the autocannon's sizes, scaled)
+    lines = [
+        f"# {title}: a turret starter from `kit.py new`, around {copy}. Reshape it: keep a pedestal",
+        f"# with `base: true` (it never turns and stays inside the {W:g}x{D:g} tiles) and a head on it, which",
+        "# the game turns in 64 directions with its guns north. Positions are [x east, y north] in metres",
+        "# from the turret's centre (`kit.py parts` lists the part types). Vanilla turrets are round, bare,",
+        "# worn metal, with their colour in a few accents (brass rims, an ammo belt), not painted boxes.",
+        *_commands("8 directions"),
+        f"name: {name}", f"title: {title}", "kind: turret", f"tiles: [{W}, {D}]",
+        "directions: 64                 # the head's; the pedestal is one still picture",
+        "loop: 1",
+        "palette: {paint: steel, light: cream, accent: red, frame: steel, metal: bare_steel}",
+        f"prototype: {{copy: {copy}}}    # the mod keeps every stat of it",
+        "", "parts:",
+        "  # pedestal: never turns (base: true)",
+        _part({"id": "pedestal", "type": "pedestal", "base": True, "radius": round(0.4 * min(W, D), 2),
+               "height": m(0.42), "trim": None}),
+        "", "  # head: everything else turns with the aim. A drum with a domed top, not a box",
+        _part({"id": "head", "type": "cylinder", "on": "pedestal.top", "radius": m(0.46), "height": m(0.4),
+               "rims": True, "bolts": 12, "top": "dome", "band_paint": "brass"}),
+        _part({"id": "cupola", "type": "cylinder", "on": "head.top", "at": [m(-0.12), m(-0.08)], "radius": m(0.13),
+               "height": m(0.12), "rims": True, "paint": "@metal", "band_paint": "@frame"}),
+        _part({"id": "mantlet", "type": "box", "on": "head.north", "at": [0, m(0.06)], "out": m(-0.12),
+               "size": [m(0.6 if laser else 0.7), m(0.2), m(0.36)], "paint": "@metal", "corner": m(0.06)}),
+    ]
+    if laser:
+        lines.append(_part({"id": "emitter", "type": "barrel", "on": "mantlet.north", "at": [0, m(0.08)],
+                            "length": m(0.75), "radius": m(0.09), "jacket": m(0.15)}))
+    else:
+        lines += [_part({"id": f"gun-{side}", "type": "barrel", "on": "mantlet.north", "at": [m(x), m(0.08)],
+                         "length": m(0.95), "radius": m(0.06), "jacket": m(0.1)})
+                  for side, x in (("left", -0.18), ("right", 0.18))]
+    lines += [
+        _part({"id": "capacitor" if laser else "ammo-drum", "type": "cylinder", "on": "head.east",
+               "at": [m(0.05), m(0.02)], "out": m(-0.06), "radius": m(0.17), "height": m(0.5), "axis": "y",
+               "bands": 2, "rims": True, "paint": "green", "band_paint": "@frame"}),
+        _part({"id": "tint", "type": "mask_panel", "on": "head.south", "at": [0, m(0.12)], "out": m(-0.05),
+               "size": [m(0.4), m(0.14)]}),
+        _part({"id": "vent", "type": "louvre", "on": "head.west", "at": [0, m(0.1)], "out": m(-0.08),
+               "size": [m(0.36), m(0.22)], "slats": 4}),
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def vehicle_starter(name, title, copy, tiles, box):
+    """The YAML text of a vehicle starter, shaped as examples/ore-hauler (accepted) without its
+    ore bed: four wheels astride the sides of the copied vehicle's collision box (box: [width,
+    length] in tiles), a chassis with rounded corners, fenders, a cab at the front that narrows
+    to its roof, windows, bumper and lamps facing north, a lying drum behind it and tail lamps."""
+    W, D = tiles
+    cw, cl = box
+    k = cw / 1.4                                     # widths scale from the car's 1.4 tiles
+    h = _clamp(cl / 2, 1.0, 1.3)                     # heights from its 2 tiles of length
+    L = round(1.15 * cl, 2)                          # the ore hauler is 2.3 m long around the car
+    r = round(_clamp(0.13 * L, 0.25, 0.36), 2)
+    wx, fy, ry = round(cw / 2 - 0.04, 2), round(0.34 * L, 2), round(-0.31 * L, 2)
+    body_w = round(cw - 0.32, 2)
+    lines = [
+        f"# {title}: a vehicle starter from `kit.py new`, around {copy}. Reshape it: the game turns it",
+        f"# in 64 directions and keeps the {copy.partition('/')[2]}'s collision box, {cw:g} x {cl:g} tiles: the wheels",
+        "# stand astride its sides. Its front faces north. Positions are [x east, y north] in metres from its",
+        "# centre (`kit.py parts` lists the part types). Vanilla vehicles have rounded corners and cabs",
+        "# that narrow to the roof: no CAD boxes.",
+        *(["# The mod draws no turret on it (turret_animation = nil): model one on the body if it needs one."]
+          if "tank" in copy else []),
+        *_commands("8 directions"),
+        f"name: {name}", f"title: {title}", "kind: vehicle", f"tiles: [{W}, {D}]",
+        "directions: 64",
+        "loop: 1",
+        "palette: {paint: steel, light: cream, accent: red, frame: iron, metal: steel}",
+        f"prototype: {{copy: {copy}}}    # the mod keeps every stat of it, its collision box too",
+        "", "parts:",
+    ]
+    lines += [_part({"id": f"wheel-{a}{b}", "type": "wheel", "at": [sx * wx, y], "radius": r, "width": round(0.24 * k, 2)})
+              for a, y in (("f", fy), ("r", ry)) for b, sx in (("l", -1), ("r", 1))]
+    lines += [
+        "  # rounded corners and a cab that narrows to the roof",
+        _part({"id": "chassis", "type": "box", "at": [0, round(0.01 * L, 2)], "z": round(0.73 * r, 2),
+               "size": [body_w, L, 0.2], "paint": "@metal", "bevel": 0.03, "corner": 0.1}),
+        *[_part({"id": f"fender-{a}{b}", "type": "box", "on": "chassis.top", "at": [sx * round(cw / 2 - 0.08, 2), y],
+                 "z": -0.02, "size": [round(0.3 * k, 2), round(0.3 * L, 2), 0.16], "paint": "@paint", "corner": 0.1,
+                 "batter": 0.04})
+          for a, y in (("f", fy), ("r", ry)) for b, sx in (("l", -1), ("r", 1))],
+        "", "  # cab at the front, windscreen facing north",
+        _part({"id": "cab", "type": "housing", "on": "chassis.top", "at": [0, round(0.27 * L, 2)],
+               "size": [round(cw - 0.4, 2), round(0.33 * L, 2), round(0.58 * h, 2)], "panels": True, "roof": "flat",
+               "roof_paint": "bare_steel", "greebles": 3, "mask": True, "corner": 0.18, "batter": 0.08}),
+        _part({"id": "windscreen", "type": "box", "on": "cab.north", "at": [0, round(0.22 * h, 2)],
+               "size": [round(cw - 0.6, 2), 0.04, round(0.26 * h, 2)], "paint": "glass", "bevel": 0.0}),
+        *[_part({"id": f"side-window-{b}", "type": "box", "on": f"cab.{face}", "at": [x, round(0.25 * h, 2)],
+                 "size": [round(0.18 * L, 2), 0.03, round(0.22 * h, 2)], "paint": "glass", "bevel": 0.0})
+          for b, face, x in (("l", "west", 0.05), ("r", "east", -0.05))],
+        _part({"id": "bumper", "type": "box", "on": "chassis.north", "at": [0, 0.0], "size": [round(cw - 0.2, 2), 0.12, 0.16],
+               "paint": "bare_steel", "bevel": 0.02, "corner": 0.05}),
+        *[_part({"id": f"lamp-{b}", "type": "lamp", "on": "cab.north", "at": [sx * round(0.38 * k, 2), 0.04],
+                 "color": "orange", "size": 0.1}) for b, sx in (("l", -1), ("r", 1))],
+        "", "  # rear body: what it carries or what drives it. A lying drum: seen from behind (the scored",
+        "  # view) a flat-roofed box there read 51 % straight lines on the car's grey model, this 44. No rims:",
+        "  # their ends lie flush with the drum's and render black. Steel with iron bands: a rusty-iron",
+        "  # drum this size put chroma, warmth and strong colour over the car's and tank's",
+        _part({"id": "rear", "type": "cylinder", "on": "chassis.top", "at": [0, round(-0.22 * L, 2)],
+               "radius": round(min(0.36 * h, body_w / 2 - 0.05), 2), "height": round(0.48 * L, 2), "axis": "y",
+               "bands": 3, "paint": "@paint", "band_paint": "@frame"}),
+        *[_part({"id": f"tail-{b}", "type": "lamp", "on": "chassis.south", "at": [sx * round(cw / 2 - 0.22, 2), 0.1],
+                 "color": "red", "size": 0.08}) for b, sx in (("l", -1), ("r", 1))],
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def collision_size(proto):
+    """[width, length] in tiles of a prototype's collision box."""
+    box = proto["collision_box"]
+    if isinstance(box, dict):
+        box = [box["left_top"], box["right_bottom"]]
+    (x0, y0), (x1, y1) = ((p["x"], p["y"]) if isinstance(p, dict) else p for p in box)
+    return [round(x1 - x0, 2), round(y1 - y0, 2)]
+
+
 def type_notes(ptype, proto):
     """Comment lines for the starter about what the copied type shows in the game."""
     import kit_mod                                   # noqa: E402
@@ -363,18 +509,31 @@ def new_spec(path, copy, *, title=None, tiles=None, game=None, force=False):
         raise SystemExit(f"{path} exists: pass --force to overwrite it")
     import kit_mod                                   # noqa: E402
     ptype = copy.partition("/")[0]
-    if ptype not in kit_mod.TYPES:
+    kind = ROTATED.get(ptype, "building")
+    if kind == "building" and ptype not in kit_mod.TYPES:
+        turrets = ", ".join(t for t, k in ROTATED.items() if k == "turret")
         raise SystemExit(f"new: --copy TYPE/NAME takes a type the kit's mod writer ships: "
-                         f"{', '.join(kit_mod.TYPES)}; not {ptype}")
+                         f"{', '.join(kit_mod.TYPES)} (buildings), {turrets} (turrets), car (vehicles, "
+                         f"the car or tank); not {ptype}")
     proto = game(copy) if game else None
     if proto is None and not tiles:
-        raise SystemExit(f"new: no game data for {copy}: pass --tiles WxD (and add ports by hand)")
+        raise SystemExit(f"new: no game data for {copy}: pass --tiles WxD"
+                         + (" (and add ports by hand)" if kind == "building" else ""))
     if tiles is None:
         import gamedata                              # noqa: E402
         tiles = list(gamedata.footprint(proto))
     stem = path.stem.replace("_", "-")
     name = stem if stem.startswith("fa-") else f"fa-{stem}"
     title = title or stem.replace("-", " ").capitalize()
+    if kind != "building":
+        if kind == "turret":
+            text = turret_starter(name, title, copy, tiles, ptype)
+        else:                                        # without game data: the car's margins on WxD
+            box = collision_size(proto) if proto else [round(tiles[0] - 0.6, 2), tiles[1]]
+            text = vehicle_starter(name, title, copy, tiles, box)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        return text
     conns = [(sd, off + 0.0, flow) for sd, off, flow in style_checks.connections(proto)] if proto else []
     fields = {k: proto.get(k) for k in kit_mod.TYPES[ptype]["fields"]} if proto else None
     facings = kit_mod.TYPES[ptype]["facings"]

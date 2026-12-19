@@ -425,8 +425,8 @@ the compiler checks the result:
 | Kind | Renders | Mod (`kit.py mod`) |
 |---|---|---|
 | building | `base` (still), `anim` (moving parts, loop), `shadow`, `glow`, `mask` | copy of `prototype.copy` (default assembling-machine-2) with `graphics_set`; `prototype.crafting_categories`, `crafting_speed`. A mining drill, storage tank, lab, beacon, solar panel, accumulator or container gets its own picture fields, and the stats `kit.py new` lists under `prototype` (`mining_speed`, `researching_speed`, `module_slots`...) |
-| turret | head: `main`, `shadow`, `mask` in N directions. `-pedestal`: still `base`, `shadow` from the `base: true` parts | copy of gun-turret: pedestal in `base_visualisation`, head in every turret state |
-| vehicle | `main`, `shadow`, `glow`, `mask` in N directions | copy of car with `animation` |
+| turret | head: `main`, `shadow`, `mask` in N directions. `-pedestal`: still `base`, `shadow` from the `base: true` parts | copy of `prototype.copy` (default gun-turret; `kit.py new` also starts an `electric-turret`): pedestal in `base_visualisation`, head in every turret state, every stat kept |
+| vehicle | `main`, `shadow`, `glow`, `mask` in N directions | copy of `prototype.copy` (default car; `car/tank` too) with `animation`, every stat kept, collision box included; no `turret_animation` |
 
 `kit.py pack` runs the packer with stand-ins for Wube's paint-over (FFF-146), set by kind:
 
