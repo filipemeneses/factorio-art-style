@@ -25,7 +25,7 @@ Add to this file whenever a post is read. Keep notes in your own words, with a l
 | Block compression turns frame-to-frame noise into shimmer. | 281 | Seeded, static noise in materials |
 | Terrain stays low-saturation so entities stand out; night is a colder, desaturated colour grade. | 320 | Check sprites on dark ground and at night |
 | Creatures: the walk loop matches the in-game speed so feet don't slide, legs bend at hip and knee instead of stretching, one shell sheet serves every tier through tint masks, and anatomy stays close to what could have evolved on Earth. | 268, 279, 424, 425 | `tools/creature_kit.py` (docs/CREATURES.md) |
-| Water is a cheap, stylised shader: the old water sprite sampled as noise, summed at a few scales and clamped into light and dark patches that drift slowly. It is not meant to be photoreal. | 323 | `surface: physical` water ([STYLE_GUIDE](STYLE_GUIDE.md#water-measured)) aims for vanilla's hue and low contrast; its looping waves still move faster than vanilla's patches |
+| Water is a cheap, stylised shader: the old water sprite sampled as noise, summed at a few scales and clamped into light and dark patches that drift slowly. It is not meant to be photoreal. | 323 | `surface: physical` water ([STYLE_GUIDE](STYLE_GUIDE.md#water-measured)) aims for vanilla's hue, low contrast and patches that come and go in place; a working fall still keeps a quarter of its pool changing |
 
 ## Pipeline and pixels
 

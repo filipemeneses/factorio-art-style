@@ -24,23 +24,23 @@ Bands extend the observed peer range by half the robust spread of the reference 
 
 | Metric | Measured | Band | Peer median | Result | Suggested change |
 |---|---|---|---|---|---|
-| mean brightness | 0.335 | 0.217 to 0.379 | 0.305 | ok |  |
+| mean brightness | 0.334 | 0.217 to 0.379 | 0.305 | ok |  |
 | bright end (p95) | 0.761 | 0.589 to 0.995 | 0.759 | ok |  |
 | highlights (p99) | 0.922 | 0.779 to 1.000 | 0.941 | ok |  |
-| % pixels above 0.85 | 2.545 | 0.000 to 11.860 | 2.700 | ok |  |
-| colour (chroma C*) | 13.805 | 3.647 to 23.052 | 9.255 | ok |  |
-| warmth (R-B) | 0.088 | 0.013 to 0.216 | 0.075 | ok |  |
+| % pixels above 0.85 | 2.544 | 0.000 to 11.860 | 2.700 | ok |  |
+| colour (chroma C*) | 13.928 | 3.647 to 23.052 | 9.255 | ok |  |
+| warmth (R-B) | 0.087 | 0.013 to 0.216 | 0.075 | ok |  |
 | fine detail | 0.096 | 0.075 to 0.208 | 0.139 | ok |  |
 | shape contrast @16px/tile | 0.198 | 0.149 to 0.273 | 0.186 | ok |  |
 | mid detail (2-4 px) | 0.058 | 0.036 to 0.107 | 0.064 | ok |  |
 | fine / coarse detail | 0.550 | 0.362 to 1.193 | 0.679 | ok |  |
-| colour grain | 4.585 | 2.737 to 9.831 | 4.903 | ok |  |
-| % hard 1-px edges | 4.320 | 0.935 to 14.252 | 6.776 | ok |  |
-| % strong colour (accents) | 9.748 | 0.000 to 28.315 | 6.966 | ok |  |
-| % cool colour | 30.849 | 0.000 to 58.237 | 8.444 | ok |  |
-| % straight lines | 18.034 | 4.867 to 38.438 | 19.695 | ok |  |
+| colour grain | 4.638 | 2.737 to 9.831 | 4.903 | ok |  |
+| % hard 1-px edges | 4.325 | 0.935 to 14.252 | 6.776 | ok |  |
+| % strong colour (accents) | 9.770 | 0.000 to 28.315 | 6.966 | ok |  |
+| % cool colour | 30.772 | 0.000 to 58.237 | 8.444 | ok |  |
+| % straight lines | 18.138 | 4.867 to 38.438 | 19.695 | ok |  |
 | % straight outline | 31.515 | 0.000 to 55.050 | 28.213 | ok |  |
-| palette distance (CIELAB) | 3.5 | up to 6.9 | 2.5 | ok |  |
+| palette distance (CIELAB) | 3.4 | up to 6.9 | 2.5 | ok |  |
 
 ## Where to look
 

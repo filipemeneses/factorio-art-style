@@ -326,7 +326,7 @@ disappears.
 | `moss` | `size: [w,d]`, `seed` 1 | Static cushions along a damp seam. Pair with [local wear](REFERENCE.md#placing-wear-and-vegetation-from-a-reference) on the host. |
 | `solar` | `size: [w,d]` | Tilted six-by-four cell rack. Rotate on a roof. Decorative only. |
 | `garden` | `width`, `drop` .7, `size` 1, `seed` 1 | Rooted fronds, moss, trailing ivy. Use `drop: 0` for roof beds and [ambient playback](REFERENCE.md#reusing-the-reedworks-ii-parts) for wind. Leave room around edges for the leaves. |
-| `cistern` | `size: [w,d]`, `raw` false, `surface` (none, `glints` or `physical`) | Animated surface 0.19 m above bed. Select raw for olive settling water. [`surface: physical`](#physical-water) adds `chop` .055, `wind` .6 rad, `seed` 17. |
+| `cistern` | `size: [w,d]`, `raw` false, `surface` (none, `glints` or `physical`) | Animated surface 0.19 m above bed. Select raw for olive settling water. [`surface: physical`](#physical-water) adds `chop` .012, `wind` .6 rad, `seed` 17. |
 | `cascade` | `width`, `into`, `offset`, `recess` as for spillway, `surface` | Animated sheet, aerated impact and travelling wake. Target a cistern or basin with a south-facing drop. With `surface: physical`, a streaked transmissive sheet and foam drawn at the impact. |
 | `mist` | `height`, `density` .72 (0 exclusive to 2 inclusive), `width` .73, `wind` [.37,0], `profile` puffs / plume | Local XY drift in metres over the rise. A working plume gets its own softened layer. |
 | `worklight` | `height` .44 (min .24), `reach` .18 (min .1), `watts` 1.2, `color` amber / warm / cool | Single-facing buildings. Arm extends toward local −Y. Reflected light fades out when production stops. |
@@ -355,9 +355,16 @@ disappears.
 `blender/fakit/water.py`. Without it a part keeps its painted water, so older specs look as they
 did. The water is transmissive (IOR 1.33) over a pebbled sediment bed 15 cm down and absorbs
 with depth. Its roughness of .35 stands for ripples smaller than a pixel (Cox and Munk's slopes
-for a light breeze). `raw: true` gives turbid olive water with a drifting scum that, like an oil
-slick, calms the ripples under it. Shadow rays pass the surface, so the sun lights the bed as
-refracted light would (no caustics).
+for a light breeze). `raw: true` gives turbid olive water, its hue near vanilla's `water-green`,
+with a drifting scum that, like an oil slick, calms the ripples under it. Shadow rays pass the
+surface, so the sun lights the bed as refracted light would (no caustics). A falling sheet
+scatters light from the lip on, as the bubbles a sluice entrains do, so its top reads as water
+rather than clear glass over the recess behind it.
+
+Still water moves like vanilla's ([measured](STYLE_GUIDE.md#water-measured)): cat's paws,
+patches about .4 m across where gusts roughen the surface, come and go in place, and nothing
+crosses the pool. Waves short enough to see would have to travel about a metre a second to
+close a 2 s loop, so the mesh carries only a long, low swell.
 
 Everything loops on the spec's `loop`:
 
@@ -365,16 +372,20 @@ Everything loops on the spec's `loop`:
   whole multiples of 2π per loop, with wavenumbers from the finite-depth dispersion relation.
   No component makes more than `loop / 4` cycles, so no crest moves over a quarter wavelength a
   frame. Horizontal (choppy) displacement sharpens crests, and a `foam` attribute from the
-  Jacobian marks where they fold. `chop` sets the slope (.055 is a calm pool), `wind` the
-  direction in radians.
-* A fall with `into` adds rings that spread from where it lands. A `working` fall into an
-  `ambient` pool puts them on a patch of the pool in the fall's own layer: the patch carries
-  the pool's waves plus the rings, out to where the rings fade under 2% of their height, and
-  covers the pool while the machine works. Otherwise (other layers, or with `frozen`, which
-  takes the ambient layer off the constant clock) they go in the pool's own waves.
-* Still water drifts by running time around a circle in 4D noise space; a fall's streaks and
-  its foam flow downstream as two scrolling copies of a noise, each fading out while the other
-  fades in, a whole number of times per loop.
+  Jacobian marks where they fold. By default the pool carries the two slowest harmonics, a
+  swell too gentle to see from above. `chop` sets the slope (.012 by default; .055 gives the
+  quicker, glittering chop of the first physical water), `wind` the direction in radians.
+* A fall with `into` adds rings that spread from where it lands, on the third and fourth
+  harmonics: long and low, they rock the view of the bed near the impact. A `working` fall
+  into an `ambient` pool puts them on a patch of the pool in the fall's own layer: the patch
+  carries the pool's waves plus the rings, out to where the rings fade under 2% of their
+  height, and covers the pool while the machine works. Otherwise (other layers, or with
+  `frozen`, which takes the ambient layer off the constant clock) they go in the pool's own
+  waves.
+* Still water's cat's paws evolve by running time around a small circle in 4D noise space, so
+  they change in place and never play backwards. A fall's streaks (.35 m/s) and its foam
+  (.12 m/s) flow downstream as two scrolling copies of a noise, each fading out while the other
+  fades in, twice per loop: slower than the water would fall, so no streak jumps pixels.
 
 When the machine stops, the sheet, its foam and the rings fade out with the working layer, and
 the pool keeps its wind waves in the ambient layer.

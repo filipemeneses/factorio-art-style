@@ -76,9 +76,13 @@ rest = {tuple(round(c, 5) for c in v.co): i for i, v in enumerate(pond.data.vert
 edge = [(rest[tuple(round(c, 5) for c in v.co)], j) for j, v in enumerate(patch.data.vertices)
         if math.dist(v.co.xy, rings[0]["center"]) > 3.6 * rings[0]["decay"]]
 assert edge, "no patch vertices near its edge"
+# Past 3.6 decay lengths each ring keeps under e^-3.6 (2.7%) of its height, and its sideways
+# chop at most as much again: a few percent of the rings' height, a fraction of a millimetre.
+height = sum(r["amp"] for r in rings)
 for frame in (1, 9):
     below, above = evaluated(pond, frame)[0], evaluated(patch, frame)[0]
-    assert max(math.dist(below[i], above[j]) for i, j in edge) < 1e-4, frame
+    gap = max(math.dist(below[i], above[j]) for i, j in edge)
+    assert gap < .04 * height and gap < 5e-4, (frame, gap, height)
 # The covered pond sits in Pools: the ambient layer and the passes that see ambient effects draw
 # it, and the working layer leaves it out and holds the ambient effects (plants) out.
 layers = {layer["name"]: layer for layer in configs[""]["layers"]}

@@ -217,15 +217,17 @@ parts:
 ```
 
 `surface: physical` builds [physical water](SPEC.md#physical-water): transmissive, with
-looping waves in the mesh, absorption with depth and a visible bed. Put the pools in
+cat's paws that come and go in place, a long low swell in the mesh, absorption with depth and
+a visible bed. Put the pools in
 `ambient` so they keep moving when the machine stops, and the fall in `working`: its rings
 then stop with it, on a patch of the pool in the fall's layer.
 Compare it with vanilla water in game, not only with the refinery: lay a patch of `water`
-tiles beside the subject in the check scene, as [XI's](../examples/reedworks-v11/check.lua)
-does. `tools/measure_water.py` measures colour, contrast, fine detail, ripple size and how
-much changes a frame, on boxes about each machine's centre (`--region`, as in
-`compare_highlights.py`) and on the patch (`--tiles`, in map tiles). Compare the numbers
-with the [measured targets](STYLE_GUIDE.md#water-measured).
+tiles, and `water-green` for murky water, beside the subject in the check scene, as
+[XI's](../examples/reedworks-v11/check.lua) does. `tools/measure_water.py` measures colour,
+contrast, fine detail, ripple size and how much changes a frame, on boxes about each machine's
+centre (`--region`, as in `compare_highlights.py`) and on the patches (`--tiles`, in map
+tiles). Measure by day and night (`--night`) at both zooms, and compare the numbers with the
+[measured targets](STYLE_GUIDE.md#water-measured).
 
 ## Chipped silhouettes and quieter surfaces
 
@@ -409,7 +411,7 @@ parts:
 ```
 
 - Use `playback: ambient` for motion that should persist without input and `playback: working` for effects that fade when production stops. These apply to animated parts on single-facing buildings. Without a playback key, normal kit animation freezes on the last frame when idle. Both extra layers use the spec loop length and speed. The working sheet draws over the ambient sheet. Static geometry occludes both. Avoid crossing the layers where one must pass behind the other.
-- The cascade follows the south edge of an axis-aligned block. `into` computes the fall and checks splash and wake clearance. Keep other solids out of its path. Pool waves and falls are periodic mesh deformations with animated shaders. They do not simulate fluid inventory, so the decorative water level remains constant. `surface: physical` swaps the painted water for [physical water](SPEC.md#physical-water): transmissive, with looping Gerstner waves, a visible bed and a streaked fall (tested by `tests/blender_water.py`).
+- The cascade follows the south edge of an axis-aligned block. `into` computes the fall and checks splash and wake clearance. Keep other solids out of its path. Pool waves and falls are periodic mesh deformations with animated shaders. They do not simulate fluid inventory, so the decorative water level remains constant. `surface: physical` swaps the painted water for [physical water](SPEC.md#physical-water): transmissive, with cat's paws over a long Gerstner swell, a visible bed and a streaked fall (tested by `tests/blender_water.py`).
 - Use `raw: true` for a settling pool, `wet: false` for dry terraces, `drop: 0` for upright fronds, `ribs` for a reinforced vertical cylinder and `solar` for a tilted panel. See [part parameters](SPEC.md).
 - Mark unobstructed regions under `motion_checks` in the target spec using `box: [left, top, right, bottom]` in 64 px/tile offsets from the entity centre, positive right and down. Re-measure after reframing. The motion test reports the fraction of pixels with a range above eight levels in any RGB channel over all frames. At least 1% counts as moving. This catches frozen or leaking effects, not aesthetic problems.
 

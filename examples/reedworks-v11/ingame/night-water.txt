@@ -1,11 +1,12 @@
-Region  Entity  State  sRGB  value-p10/p50/p90  chroma  detail  wavelength-px  changed/frame  changed/loop  corr+1/+2/+4/+8
-vanilla  tiles  -  (6, 29, 53)  0.20/0.21/0.22  19.0  0.006  7.1  1.2%  14.3%  0.96/0.92/0.84/0.68
-pool  fa-reedworks-v10  working  (13, 36, 46)  0.11/0.18/0.23  10.5  0.033  5.3  31.6%  95.7%  0.52/0.37/0.44/0.25
-pool  fa-reedworks-v11  working  (9, 38, 59)  0.10/0.25/0.32  16.3  0.023  5.7  20.2%  91.9%  0.90/0.87/0.82/0.84
-pool  fa-reedworks-v11  fluid_ingredient_shortage  (5, 21, 39)  0.07/0.17/0.20  13.6  0.009  5.8  1.9%  58.1%  0.97/0.96/0.93/0.94
-raw  fa-reedworks-v10  working  (20, 26, 25)  0.07/0.11/0.14  4.8  0.018  5.7  6.8%  81.9%  0.90/0.73/0.70/0.63
-raw  fa-reedworks-v11  working  (15, 16, 15)  0.03/0.07/0.11  2.8  0.014  6.2  0.0%  17.8%  0.99/0.99/0.99/0.98
-raw  fa-reedworks-v11  fluid_ingredient_shortage  (13, 15, 15)  0.02/0.07/0.11  2.6  0.012  5.9  0.0%  17.5%  0.99/0.99/0.98/0.96
-fall  fa-reedworks-v10  working  (16, 28, 37)  0.07/0.14/0.21  8.1  0.017  9.7  18.4%  86.5%  0.93/0.85/0.70/0.67
-fall  fa-reedworks-v11  working  (18, 28, 40)  0.07/0.16/0.24  9.6  0.018  7.0  9.5%  67.9%  0.96/0.93/0.92/0.93
-fall  fa-reedworks-v11  fluid_ingredient_shortage  (5, 6, 11)  0.00/0.03/0.07  2.3  0.008  10.5  0.0%  1.0%  1.00/1.00/1.00/1.00
+Region  Entity  State  sRGB  value-p10/p50/p90  chroma  detail  wavelength-px  ripple-px  changed/frame  changed/loop  corr+1/+2/+4/+8
+vanilla  tiles  -  (6, 29, 53)  0.20/0.21/0.22  19.0  0.006  7.1  12.0  1.2%  14.3%  0.96/0.92/0.84/0.68
+water-green  tiles  -  (8, 15, 6)  0.04/0.06/0.06  4.3  0.004  7.0  9.3  0.0%  2.6%  0.99/0.97/0.95/0.88
+pool  fa-reedworks-v10  working  (13, 36, 46)  0.11/0.18/0.23  10.5  0.033  5.3  11.0  31.6%  95.7%  0.52/0.37/0.44/0.25
+pool  fa-reedworks-v11  working  (8, 38, 59)  0.09/0.25/0.32  16.6  0.023  6.6  9.8  10.7%  78.1%  0.97/0.93/0.83/0.82
+pool  fa-reedworks-v11  fluid_ingredient_shortage  (5, 22, 39)  0.07/0.17/0.21  13.4  0.008  7.2  11.0  0.4%  27.9%  0.99/0.98/0.96/0.93
+raw  fa-reedworks-v10  working  (20, 26, 25)  0.07/0.11/0.14  4.8  0.018  5.7  8.6  6.8%  81.9%  0.90/0.73/0.70/0.63
+raw  fa-reedworks-v11  working  (9, 14, 7)  0.02/0.06/0.11  5.2  0.013  5.8  12.0  0.0%  4.1%  1.00/1.00/0.99/0.99
+raw  fa-reedworks-v11  fluid_ingredient_shortage  (9, 13, 7)  0.02/0.05/0.11  4.9  0.012  6.1  12.0  0.0%  3.5%  1.00/0.99/0.99/0.97
+fall  fa-reedworks-v10  working  (16, 28, 37)  0.07/0.14/0.21  8.1  0.017  9.7  12.2  18.4%  86.5%  0.93/0.85/0.70/0.67
+fall  fa-reedworks-v11  working  (18, 27, 39)  0.07/0.16/0.24  9.2  0.017  7.4  12.2  1.5%  41.5%  0.99/0.97/0.96/0.96
+fall  fa-reedworks-v11  fluid_ingredient_shortage  (5, 6, 10)  0.00/0.03/0.07  2.2  0.008  10.6  14.2  0.0%  0.1%  1.00/1.00/1.00/1.00

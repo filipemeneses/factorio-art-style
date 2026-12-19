@@ -304,33 +304,54 @@ noise from the old water sprite, summed at a few scales, clamped into soft light
 and drifted slowly. Its prototype (`base/prototypes/tile/tiles.lua`, effect `water`) sets
 `animation_speed` 0.07, `animation_scale` 0.006 and an effect colour of `{21, 147, 167}`.
 Measured with `tools/measure_water.py` on the [Reedworks XI capture](../examples/reedworks-v11/ingame/water.txt):
-a patch of `water` tiles beside the machines at 64 px per tile, 24 frames 5 ticks apart.
+patches of `water` and `water-green` tiles beside the machines at 64 px per tile, 24 frames
+5 ticks apart, with [night](../examples/reedworks-v11/ingame/night-water.txt) and
+[32 px per tile](../examples/reedworks-v11/ingame/gameplay-water.txt) captures of the same boxes.
 
-| | vanilla `water` | Reedworks X, painted water | Reedworks XI, `surface: physical` |
-|---|---|---|---|
-| mean colour, pool | `#117484`, blue-teal (sRGB 17, 116, 132) | grey-green (51, 92, 82) | blue-teal (33, 93, 99) |
-| mean colour, settling bed | | lawn green (77, 93, 50) | murky olive (60, 59, 28) |
-| value p10 / p50 / p90 | 0.48 / 0.51 / 0.54: a narrow band | 0.25 / 0.36 / 0.46 | 0.22 / 0.42 / 0.53 |
-| chroma | 26 | 18 (bed 28) | 19 (bed 20) |
-| fine detail (as in the capture report) | 0.022: soft | 0.089 | 0.058; 0.033 with the fall stopped |
-| mean wavelength | 7 px | 5 px | 6 px |
-| pixels changing more than 8 levels a frame | 1.2% | 58% | 45%; 26% with the fall stopped |
-| change over the loop | 42% of pixels | 97% | 96% |
-| correlation with frame 1 after 1, 2, 4, 8 frames | 0.97, 0.93, 0.84, 0.69 | 0.47, 0.33, 0.41, 0.17: flicker | 0.87, 0.83, 0.77, 0.80: waves over a still bed |
+| | vanilla `water` | vanilla `water-green` | Reedworks X, painted water | Reedworks XI, `surface: physical` |
+|---|---|---|---|---|
+| mean colour, pool | `#117484`, blue-teal (sRGB 17, 116, 132) | | grey-green (51, 92, 82) | blue-teal (29, 94, 101) |
+| mean colour, settling bed | | `#233A0A`, murky green (35, 58, 10) | lawn green (77, 93, 50) | murky green (37, 54, 13) |
+| value p10 / p50 / p90 | 0.48 / 0.51 / 0.54: a narrow band | 0.15 / 0.24 / 0.25 | 0.25 / 0.36 / 0.46 (bed 0.28 / 0.38 / 0.46) | 0.21 / 0.43 / 0.53 (bed 0.09 / 0.22 / 0.36) |
+| chroma | 26 | 31 | 18 (bed 28) | 19 (bed 26) |
+| fine detail (as in the capture report) | 0.022: soft | 0.014 | 0.089 | 0.058; 0.029 with the fall stopped |
+| mean wavelength | 7 px | 7 px | 5 px | 7 px |
+| ripple: size of what changes over 4 frames | 12 px | 9 px | 11 px | 10 px; 11 px with the fall stopped |
+| pixels changing more than 8 levels a frame | 1.2% | 0.9% | 58% (bed 42%) | 26% (bed 3.5%); 8% with the fall stopped |
+| the same at night | 1.2% | 0.0% | 32% | 11%; 0.4% with the fall stopped |
+| the same at 32 px per tile | 0.5% | 0.3% | 58% | 26%; 8% with the fall stopped |
+| change over the loop | 42% of pixels | 19% | 97% | 94%; 90% with the fall stopped |
+| correlation with frame 1 after 1, 2, 4, 8 frames | 0.97, 0.93, 0.84, 0.69 | 0.99, 0.98, 0.95, 0.90 | 0.47, 0.33, 0.41, 0.17: flicker | 0.96, 0.91, 0.80, 0.78; 0.99, 0.98, 0.96, 0.92 with the fall stopped |
 
 So vanilla water is calm, low in contrast and blue-teal, and its pattern changes slowly and
 smoothly, without drifting. Kit water should keep those traits: a building's pool may be
 shallower and show its bed, but it should not flicker, glitter or read as grass. Lay `water`
-tiles beside the subject in the check scene ([XI's](../examples/reedworks-v11/check.lua) does) and
-measure the same boxes on every version with `measure_water.py`.
+tiles beside the subject in the check scene ([XI's](../examples/reedworks-v11/check.lua) does,
+with `water-green` for murky water) and measure the same boxes on every version with
+`measure_water.py`, by day and night, at both zooms.
 
-Physical water gets the hue close to vanilla's, cuts the painted water's fine detail by a third
-and, with the fall stopped, its frame-to-frame change by more than half. The settling bed reads
-as murky water instead of lawn. Below a working fall the rings, the sheet's moving shade and
-the sheet seen under the surface keep 45% of the pool's pixels changing; they play in the fall's
-layer and stop with it. It still moves faster and finer than vanilla: its waves fit whole
-cycles into a 2 s loop, so the slowest travel about a metre a second, where vanilla's patches
-only evolve. A fall's sheet whitens downward and shows the dark recess behind it near the lip.
+Ripple is the size at which the difference between frames 4 apart has the most power, after a
+1 px blur at 64 px per tile. A box resolves sizes up to two thirds of its short side, about
+13 px in these boxes, so read vanilla's 12 px as at least 12. The mean wavelength measures the
+whole frame, still bed included.
+
+Still physical water moves like vanilla's: soft patches of rougher surface about .4 m across,
+cat's paws, come and go in place. Waves short enough to see would have to travel about a metre
+a second to loop in 2 s, so the mesh carries only a long, low swell, which the rig's even sky
+hardly shows. With the fall stopped 8% of the pool changes a frame by day and 0.4% at night,
+against 26% and 1.9% for the first physical water, which rippled a fine bump. The game draws a
+sprite about one level off its sheet, differently each frame, probably the block compression of
+[FFF-281](https://factorio.com/blog/post/fff-281): in a still pool box that alone
+turns a few percent of the pixels, where the sheet turns under 2%. Vanilla's shader water has no
+such floor. Below a working fall the foam where the sheet plunges and the sheet's streaks keep
+26% of the pool changing (first physical water 45%); they play in the fall's layer and stop
+with it.
+
+The settling bed has `water-green`'s hue and chroma and its value too, so it reads as dark as
+vanilla's murky water, which is the peer. The first physical water's bed had the same value but
+read darker, brown and dull at chroma 20. The falling sheet's bubbles scatter light from the
+lip down, so its top reads as pale water instead of the dark recess behind it, and it changes
+11% a frame instead of 32%. Darker streaks still run down the middle of the sheet.
 
 ### Materials & weathering
 * **Rusted, painted steel** is the default. Paint is worn through on edges and corners, and
