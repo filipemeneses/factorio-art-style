@@ -295,9 +295,9 @@ class Study(unittest.TestCase):
         self.assertGreater(top.mask.sum(), 0.95 * math.pi * 100 ** 2)
         self.assertTrue(top.how["convex"])
 
-    def test_revolve_rounds_a_dome(self):
-        # a drum of radius 3 m and 3 m high under a half-ellipse dome 1.5 m high, as alpha
-        # silhouettes: the front elevation and the round plan
+    def dome(self, revolve=False):
+        """A drum of radius 3 m and 3 m high under a half-ellipse dome 1.5 m high, as alpha
+        silhouettes: the front elevation and the round plan."""
         px = 20
         def save(name, inside, w, h):
             uu = (np.arange(w) + 0.5) / px - w / px / 2
@@ -310,15 +310,36 @@ class Study(unittest.TestCase):
         save("top.png", lambda u, v: u ** 2 + (v - 3.5) ** 2 <= 9, 160, 160)
         cfg = {"name": "dome", "views": {"front": {"image": "front.png", "px_per_m": px},
                                          "top": {"image": "top.png", "px_per_m": px}}}
+        if revolve:
+            cfg["revolve"] = True
         (self.dir / "dome.yaml").write_text(yaml.safe_dump(cfg), encoding="utf-8")
+        return bp.Study(self.dir / "dome.yaml")
+
+    def test_revolve_rounds_a_dome(self):
         exact = math.pi * 9 * 3 + 2 / 3 * math.pi * 9 * 1.5
-        vault = bp.carve(bp.Study(self.dir / "dome.yaml"), res=96)
-        cfg["revolve"] = True
-        (self.dir / "dome.yaml").write_text(yaml.safe_dump(cfg), encoding="utf-8")
-        round_ = bp.carve(bp.Study(self.dir / "dome.yaml"), res=96)
+        vault = bp.carve(self.dome(), res=96)
+        round_ = bp.carve(self.dome(revolve=True), res=96)
         vol = [float(o.sum()) * p ** 3 for o, p, _ in (vault, round_)]
         self.assertGreater(vol[0] / exact, 1.04)                # the cross vault
         self.assertAlmostEqual(vol[1] / exact, 1.0, delta=0.03)
+
+    def test_lathe_turns_the_profile(self):
+        z, r = bp.profile(self.dome())
+        self.assertAlmostEqual(float(np.interp(1.5, z, r)), 3.0, delta=0.08)
+        self.assertAlmostEqual(float(np.interp(3.75, z, r)), 3 * math.sqrt(0.75), delta=0.08)
+        crown = bp.lathe(z, r, 3.0)                        # the dome alone, its floor at 0
+        self.assertTrue(crown.is_watertight)
+        self.assertAlmostEqual(crown.extents[2], 1.5, delta=0.08)
+        self.assertAlmostEqual(crown.extents[0], 6.0, delta=0.15)
+        self.assertAlmostEqual(crown.volume / (2 / 3 * math.pi * 9 * 1.5), 1.0, delta=0.05)
+        whole = bp.lathe(z, r)
+        exact = math.pi * 9 * 3 + 2 / 3 * math.pi * 9 * 1.5
+        self.assertAlmostEqual(whole.volume / exact, 1.0, delta=0.04)
+        tall = bp.lathe(z, r, 3.0, stretch=1.5)            # raised for the game's view
+        self.assertAlmostEqual(tall.extents[2], 1.5 * crown.extents[2], delta=0.01)
+        self.assertAlmostEqual(tall.extents[0], crown.extents[0], delta=0.01)
+        with self.assertRaises(ValueError):
+            bp.lathe(z, r, 5.0, 6.0)                       # above the drawing
 
     def test_a_changed_model_scores_lower(self):
         s = bp.Study(write_study(self.dir))
@@ -372,6 +393,13 @@ class KitWiring(unittest.TestCase):
             cfg = yaml.safe_load((Path(tmp) / "study.yaml").read_text(encoding="utf-8"))
             self.assertEqual(set(cfg["views"]), {"front", "side", "top"})
             self.assertTrue((Path(tmp) / "drawings").is_dir())
+
+    def test_blueprint_key(self):
+        self.assertEqual(bp.blueprint_ref({"blueprint": "s.yaml"}), ("s.yaml", []))
+        self.assertEqual(bp.blueprint_ref({"blueprint": {"file": "s.yaml", "skip": ["stack", "fire"]}}),
+                         ("s.yaml", ["stack", "fire"]))
+        self.assertEqual(bp.blueprint_ref({"blueprint": {"file": "s.yaml", "skip": "stack"}}), ("s.yaml", ["stack"]))
+        self.assertEqual(bp.blueprint_ref({}), (None, []))
 
     def test_vanilla_sizes_table(self):
         sizes = bp.load_sizes()

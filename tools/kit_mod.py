@@ -333,6 +333,48 @@ def type_graphics(spec, ptype):
     raise ValueError(ptype)
 
 
+LIGHT_PARTS = ("furnace_mouth",)
+LIGHT_DEFAULTS = {"intensity": 0.4, "size": 4, "color": [1.0, 0.55, 0.2], "flicker": True}
+
+
+def light_lua(spec, report, ptype):
+    """`light:` in a building spec: its working glow flickers like fire and lights the ground at
+    night, as vanilla's furnaces do. One light stands at the foot of each glowing part (every
+    furnace_mouth, or the ids in `parts:`), placed on screen as the camera sees it: the render's
+    centre is the model's ground point (0, 0.2071 D), and a metre of depth or of height is 0.71
+    tiles up the screen. `light: true` takes the defaults (LIGHT_DEFAULTS)."""
+    cfg = spec.get("light")
+    if not cfg:
+        return []
+    cfg = {**LIGHT_DEFAULTS, **(cfg if isinstance(cfg, dict) else {})}
+    if ptype not in CRAFTING:
+        raise ValueError(f"light: only crafting machines and furnaces have a working glow to light, not {ptype}")
+    if four_way(spec):
+        raise ValueError("light: one facing only for now (the lights would have to turn with the facings)")
+    boxes = report.get("part_boxes") or {}
+    ids = cfg.get("parts") or [k for k, b in boxes.items() if b.get("type") in LIGHT_PARTS]
+    if not ids:
+        raise ValueError("light: no furnace_mouth in the spec; name the glowing parts in light: {parts: [...]}")
+    aim = (math.sqrt(2) - 1) / 2 * float(report["tiles"][1])
+    r, g, b = (float(c) for c in cfg["color"])
+    lights = []
+    for pid in ids:
+        box = boxes.get(pid)
+        if box is None:
+            raise ValueError(f"light: no part {pid!r}")
+        x = (box["lo"][0] + box["hi"][0]) / 2
+        y = (box["lo"][1] + box["hi"][1]) / 2
+        sx, sy = x, -math.sqrt(0.5) * (y - aim)           # its foot, on the ground
+        lights.append(f"{{ intensity = {float(cfg['intensity']):g}, size = {float(cfg['size']):g}, "
+                      f"shift = {{ {sx:.3f}, {sy:.3f} }}, color = {{ {r:g}, {g:g}, {b:g} }} }}")
+    lines = ["-- the fire lights the ground while it works (spec `light:`)",
+             "for _, v in pairs(e.graphics_set.working_visualisations or {}) do"]
+    if cfg.get("flicker"):
+        lines.append('  v.effect = "flicker"')
+    lines += ["  v.light = {", *[f"    {L}," for L in lights], "  }", "  break", "end"]
+    return lines
+
+
 def write_mod(mod, mod_name, spec, report, force=False):
     mod = Path(mod)
     name = spec["name"]
@@ -434,6 +476,7 @@ def write_mod(mod, mod_name, spec, report, force=False):
         ext = max(0.0, top - D / 2)
         if ext > 0.5:
             body.append(f"e.drawing_box_vertical_extension = {round(ext, 1):g}")
+        body += light_lua(spec, report, ptype)
     elif kind == "turret":
         body += [
             "-- one rotated head animation serves every turret state; the pedestal never turns",

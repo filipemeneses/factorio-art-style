@@ -33,7 +33,8 @@ for studying real buildings and machines. `python tools/kit.py blueprint make ST
 each view's line art, calibrates it and checks the views against each other on their shared axes.
 It then carves a visual hull (`meshes/NAME-hull.glb`, a `type: mesh` part for the blockout) and
 writes a proportions card: the overall size and ratios, the masses per height band as part lines,
-and a compression to Factorio size against vanilla's footprints and heights. With `blueprint:
+and a compression to Factorio size against vanilla's footprints and heights. `blueprint lathe`
+turns a part of revolution (a crown, a tank head) straight from the drawn profile. With `blueprint:
 STUDY.yaml` in a spec, every `kit.py look` draws the build over the drawings with an overlap per
 view. Sources, rules (keep drawings local, no franchise designs, no recreations of vanilla) and a
 first study of a kiln, a BWR containment, a tracked vehicle and a clarifier are in

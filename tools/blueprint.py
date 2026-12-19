@@ -537,6 +537,70 @@ def write_glb(m, out):
     mfi.write(m, Path(out))
 
 
+def profile(study, smooth_px=2.0):
+    """(z, r), metres from the floor up: the elevations' half-width at each height, at the study's
+    mean scale (each view stretched to the mean, as the hull is). Two elevations are averaged. A
+    row's half-width is taken about its own middle, so a vent set off the axis still counts."""
+    from scipy import ndimage
+    height = study.extent["z"]
+    rows = []
+    for name, view in study.views.items():
+        if name == "top":
+            continue
+        s = view.tight()[::-1]                               # rows from the bottom up
+        n_rows, n_cols = s.shape
+        idx = np.arange(n_cols)[None, :]
+        filled = s.any(axis=1)
+        lo = np.where(filled, np.where(s, idx, n_cols).min(axis=1), 0)
+        hi = np.where(filled, np.where(s, idx, -1).max(axis=1) + 1, 0)
+        half = (hi - lo) / 2.0 * (study.extent[view.axes[0]] / n_cols)
+        if smooth_px:
+            half = ndimage.gaussian_filter1d(half.astype(float), smooth_px, mode="nearest")
+        rows.append(((np.arange(n_rows) + 0.5) * (height / n_rows), half))
+    if not rows:
+        raise ValueError("lathe: needs an elevation (front or side) for the profile")
+    z = rows[0][0] if len(rows) == 1 else np.linspace(0, height, max(len(zz) for zz, _ in rows))
+    return z, np.mean([np.interp(z, zz, hh) for zz, hh in rows], axis=0)
+
+
+def lathe(z, r, z0=None, z1=None, segments=64, rings=48, stretch=1.0):
+    """A closed surface of revolution about z through the profile (z, r) between heights z0 and
+    z1, its floor moved to z = 0. The profile is resampled evenly along its length, so a step (a
+    vent cap's shoulder, a ring) keeps its rings, and both ends are capped: watertight. `stretch`
+    scales the heights and keeps the radii: a shallow crown raised to read in the game's view."""
+    import trimesh
+    z0 = float(z[0]) if z0 is None else float(z0)
+    z1 = float(z[-1]) if z1 is None else float(z1)
+    keep = (z >= z0) & (z <= z1) & (r > 1e-6)
+    if keep.sum() < 2:
+        raise ValueError(f"lathe: no profile between {z0:.2f} and {z1:.2f} m")
+    pz, pr = z[keep], r[keep]
+    dz = float(pz[1] - pz[0])
+    bottom, top = max(z0, pz[0] - dz / 2), min(z1, pz[-1] + dz / 2)
+    pz = np.concatenate([[bottom], pz, [top]])
+    pr = np.concatenate([[pr[0]], pr, [pr[-1]]])
+    run = np.concatenate([[0.0], np.cumsum(np.hypot(np.diff(pr), np.diff(pz)))])
+    at = np.linspace(0, run[-1], max(2, rings))
+    rr, zz = np.interp(at, run, pr), (np.interp(at, run, pz) - bottom) * float(stretch)
+    a = np.linspace(0, 2 * np.pi, segments, endpoint=False)
+    ring = np.stack([np.cos(a), np.sin(a)], axis=1)
+    V = [np.column_stack([ring * rk, np.full(segments, zk)]) for rk, zk in zip(rr, zz)]
+    V = np.concatenate(V + [[[0, 0, 0]], [[0, 0, zz[-1]]]])
+    n, S = len(rr), segments
+    j = np.arange(S)
+    F = []
+    for k in range(n - 1):
+        a_, b_ = k * S + j, k * S + (j + 1) % S
+        c_, d_ = (k + 1) * S + (j + 1) % S, (k + 1) * S + j
+        F += [np.stack([a_, b_, c_], 1), np.stack([a_, c_, d_], 1)]
+    lo_c, hi_c = n * S, n * S + 1
+    F += [np.stack([np.full(S, lo_c), (j + 1) % S, j], 1),
+          np.stack([np.full(S, hi_c), (n - 1) * S + j, (n - 1) * S + (j + 1) % S], 1)]
+    m = trimesh.Trimesh(V, np.concatenate(F), process=True)
+    m.fix_normals()
+    return m
+
+
 def load_mesh(path):
     """A mesh file in kit axes (the y-up formats turned as Blender imports them)."""
     import trimesh
@@ -1117,6 +1181,27 @@ def cmd_make(a):
     print("\n".join(report(study, saved, Path(a.out) if a.out else study.dir)))
 
 
+def cmd_lathe(a):
+    study = Study(a.study, a.model)
+    z, r = profile(study)
+    m = lathe(z, r, a.z_from, a.z_to, a.segments, a.rings, a.stretch)
+    out = Path(a.out) if a.out else study.dir / "meshes" / f"{study.name}-lathe.glb"
+    write_glb(m, out)
+    ext = m.extents
+    comp = compression(study.extent, a.kind or study.kind, load_sizes(), a.tiles)
+    k = comp["k"]
+    try:
+        rel = out.resolve().relative_to(study.dir).as_posix()
+    except ValueError:
+        rel = out.as_posix()
+    print(f"lathe: {ext[0]:.2f} m across, {ext[2]:.2f} m high, {len(m.faces)} faces, "
+          f"{'watertight' if m.is_watertight else 'NOT watertight'} -> {out.as_posix()}")
+    print(f"at the study's compression ({k:.4f} game units a metre), for a spec beside the study "
+          "(paths are the study folder's):")
+    print(f"  - {{id: lathe, type: mesh, file: {rel}, fit: box, "
+          f"size: [{ext[0] * k:.2f}, {ext[1] * k:.2f}, {ext[2] * k:.2f}], paint: \"@paint\"}}")
+
+
 def spec_paths(spec_path):
     sys.path.insert(0, str(ROOT / "tools"))
     import kit
@@ -1124,9 +1209,11 @@ def spec_paths(spec_path):
     return kit, spec, kit.Paths(spec_path, spec)
 
 
-def export_build(blend, out, collections=(), blender=None):
-    """The built model's triangles in kit axes, from Blender: (V, F)."""
+def export_build(blend, out, collections=(), blender=None, skip=()):
+    """The built model's triangles in kit axes, from Blender: (V, F). `skip` leaves out those part ids."""
     cmd = [blender, "--factory-startup", str(blend), "-b", "--python", str(EXPORT_PY), "--", str(out), *collections]
+    if skip:
+        cmd.append("--skip=" + ",".join(skip))
     r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if r.returncode or not Path(out).is_file():
         tail = "\n".join((r.stdout + r.stderr).strip().splitlines()[-15:])
@@ -1165,11 +1252,22 @@ def kit_view(V, F, spec, min_z=0.03):
     return V, F
 
 
+def blueprint_ref(spec):
+    """A spec's `blueprint:` as (study file, part ids to leave out): `blueprint: STUDY.yaml`, or
+    `{file: STUDY.yaml, skip: [ID, ...]}` for parts the drawings do not show (a stack added beside)."""
+    ref = spec.get("blueprint")
+    if isinstance(ref, dict):
+        skip = ref.get("skip") or []
+        if isinstance(skip, str):
+            skip = [skip]
+        return ref.get("file"), [str(s) for s in skip]
+    return ref, []
+
+
 def look_blueprint(spec, P, blender, min_z=0.03):
     """kit.py look's hook: with `blueprint: STUDY.yaml` in the spec, the build against the
     drawings. Prints a line and writes build/NAME-vs-blueprint.png and .json."""
-    ref = spec.get("blueprint")
-    ref = ref.get("file") if isinstance(ref, dict) else ref
+    ref, skip = blueprint_ref(spec)
     if not ref:
         return None
     path = P.dir / ref
@@ -1179,7 +1277,7 @@ def look_blueprint(spec, P, blender, min_z=0.03):
     try:
         study = Study(path)
         npz = P.build / f"{P.name}-triangles.npz"
-        V, F = export_build(P.blend, npz, model_collections(P.config), blender)
+        V, F = export_build(P.blend, npz, model_collections(P.config), blender, skip)
         V, F = kit_view(V, F, spec, min_z)
         nums, pic = compare(study, V, F, "build")
     except (ValueError, RuntimeError, OSError) as e:
@@ -1205,7 +1303,7 @@ def cmd_compare(a):
         if not P.blend.exists():
             sys.exit(f"{P.blend} is missing: run python tools/kit.py look {a.spec} --blockout first")
         V, F = export_build(P.blend, P.build / f"{P.name}-triangles.npz", model_collections(P.config),
-                            kit.find_blender(a.blender))
+                            kit.find_blender(a.blender), blueprint_ref(spec)[1])
         V, F = kit_view(V, F, spec, a.min_z)
         label, out = "build", P.build / f"{P.name}-vs-blueprint.png"
     nums, pic = compare(study, V, F, label)
@@ -1298,6 +1396,17 @@ def parser():
     s.add_argument("--smooth", type=int, default=6, help="Taubin steps over the hull, 0 for raw voxels (default 6)")
     s.add_argument("--out", help="folder for meshes/ and build/ (default: the study's)")
     s.add_argument("--model", help="segmentation model for photo views (tools/concept.py)")
+    s = sub.add_parser("lathe", help="a surface of revolution through the elevations' profile")
+    s.add_argument("study")
+    s.add_argument("--from", dest="z_from", type=float, help="lowest height, metres at the drawing's scale")
+    s.add_argument("--to", dest="z_to", type=float, help="highest height, metres at the drawing's scale")
+    s.add_argument("--segments", type=int, default=64, help="steps around (default 64)")
+    s.add_argument("--rings", type=int, default=48, help="steps along the profile (default 48)")
+    s.add_argument("--stretch", type=float, default=1.0, help="scale the heights, keep the radii (default 1)")
+    s.add_argument("--tiles", type=float, help="the longest side in game units, for the printed size")
+    s.add_argument("--kind", choices=list(SIZE_RULE), help="override the study's kind")
+    s.add_argument("--out", help="the .glb to write (default: meshes/NAME-lathe.glb beside the study)")
+    s.add_argument("--model")
     s = sub.add_parser("compare", help="a kit build or a mesh against the drawings")
     s.add_argument("study")
     s.add_argument("--spec", help="a spec built with kit.py build or look")
@@ -1314,7 +1423,8 @@ def parser():
 def main(argv=None):
     a = parser().parse_args(argv)
     try:
-        {"init": cmd_init, "make": cmd_make, "compare": cmd_compare, "sizes": cmd_sizes}[a.command](a)
+        {"init": cmd_init, "make": cmd_make, "lathe": cmd_lathe, "compare": cmd_compare,
+         "sizes": cmd_sizes}[a.command](a)
     except ValueError as e:
         sys.exit(f"blueprint: {e}")
 

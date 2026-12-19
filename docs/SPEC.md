@@ -31,9 +31,12 @@ pack: {edges: 0.1}             # packer options: highlights, cavity, edges, cont
                                # clarity, sharpen, vapor_glow, texture_damping, masks (see below)
 frozen: {snow: 0.65}           # buildings: also render Space Age's frozen patch (below)
 remnants: true                 # buildings: also render the corpse it leaves when destroyed
+light: {intensity: 0.4, size: 4}  # furnaces, crafting machines: the working glow flickers and lights
+                               # the ground at each furnace_mouth (or `parts: [ID]`); `light: true`
 reference: {image: reference.png, features: [twin stacks, drum on a toothed wheel]}
                                # a concept to compare every look against (kit.py ref writes it)
-blueprint: kiln.yaml           # measured drawings to compare every look against (docs/BLUEPRINTS.md)
+blueprint: kiln.yaml           # measured drawings to compare every look against (docs/BLUEPRINTS.md);
+                               # {file: kiln.yaml, skip: [stack]} leaves out parts they do not show
 parts:
   - {id: base, type: plinth}
   - {id: hall, type: housing, on: base.top, at: [0, 0.5], size: [3, 2, 1.5], mask: true}

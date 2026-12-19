@@ -9,6 +9,7 @@ Factorio entity. It does not copy the machine.
 
     python tools/kit.py blueprint init    examples/NAME/NAME.yaml      # a study file to fill in
     python tools/kit.py blueprint make    examples/NAME/NAME.yaml      # hull, proportions, comparison
+    python tools/kit.py blueprint lathe   examples/NAME/NAME.yaml --from 2.5   # a turned part from the profile
     python tools/kit.py look              examples/NAME/SPEC.yaml --blockout   # with `blueprint:`
     python tools/kit.py blueprint compare examples/NAME/NAME.yaml --spec examples/NAME/SPEC.yaml
     python tools/kit.py blueprint sizes                                # vanilla footprints and heights
@@ -149,6 +150,23 @@ model's change of proportion, which may be deliberate (a taller chimney reads be
 `blueprint compare STUDY --spec SPEC` does the same from a built spec, and `--mesh FILE` does it
 for any mesh in kit axes.
 
+Parts the drawings do not show would pull that scale and the overlap off. Name them, and say so in
+the spec: `blueprint: {file: NAME.yaml, skip: [stack, firebox_se]}` leaves those part ids out of
+the comparison (the kit names each object `PART_ID/NAME`). Skip only what you added on purpose,
+never a part that disagrees with the drawing.
+
+## Turned parts from the profile
+
+A body of revolution (a kiln's crown, a tank head, a cooling tower, a hopper) can be taken straight
+from the drawings. `blueprint lathe STUDY --from Z0 --to Z1` reads the elevations' half-width at
+each height (the two averaged, at the study's mean scale, as `revolve` reads it), turns it about z
+and writes a closed mesh, its floor at z = 0, to `meshes/NAME-lathe.glb` (`--out` for another
+path). The profile is resampled along its length (`--rings`, 48), so a step such as a vent cap's
+shoulder keeps its edge; `--segments` (64) sets the steps around. `--stretch K` scales the heights
+and keeps the radii, for a shallow crown that the game's view flattens (say so in the spec). It prints the `type: mesh` line
+at the study's compression; scale `size` to the part it sits on. Heights are metres at the
+drawing's scale: print them first if the step you want is not on the proportions card.
+
 ## Sources
 
 Sources that are public domain or openly published. Checked 2026-12-19. Check the rights of each
@@ -211,13 +229,45 @@ scale is the sheet's graphic bar, 0–5 ft over 267.5 px.
   one mesh part. On `kit.py look --blockout`, its grey look reads 21 % straight lines and
   35 % straight outline, both inside vanilla's range. The build overlaps the drawings by 95 %
   (front), 99 % (side) and 98 % (top), and its proportions are within 3 %.
-- **Parts:**
-  - The drum maps to `tank` with `top: dome`, or `cylinder` with `bands` for the iron hoops.
-  - The buckstays and tie rods map to `beam` and `cable`.
-  - The two arched doors and the fire holes map to `furnace_mouth`.
-  - The vent maps to `chimney`.
-  - **Missing:** a dome of a given rise on a drum (`tank`'s dome has a fixed shape), and a
-    brick-coursing material.
+- **Entity:** [`examples/brick-kiln/brick_kiln.yaml`](../examples/brick-kiln/brick_kiln.yaml), the
+  Brick kiln: a 2 × 2 coal-fired furnace (the stone furnace's stats; furnaces do not rotate). The
+  drum keeps the drawing's proportions at 0.353 game units a metre (radius 0.95 m, 0.87 m of
+  wall), and its front sits on the footprint's front edge. Its parts:
+  - **Drum:** a `cylinder` with `bands` (the iron hoops) and `rims` (the ring at the springing).
+    `cylinder`'s own `top: dome` stops at 0.4 of the radius, so it read as a flat-topped tank.
+    The crown is turned from the drawing instead
+    (`blueprint lathe ../kiln-study/kiln.yaml --from 2.47 --stretch 1.4`): the wall's top course,
+    the ledge it springs from and the vent cap, as a `mesh` part. At the drawing's 0.31 m of rise
+    it read as a lid in game, so it is raised 1.4 times: the one change of proportion. An iron
+    ring at the springing (`rims`) read as a lid's edge and was taken off.
+  - **Buckstays:** eight `beam`s. The bricked-up wicket is a `box` with a lying `cylinder` for its
+    arch.
+  - **Fire:** the fire holes are `furnace_mouth`s on brick firebox housings (`box`) at the
+    diagonals. On the sheet the fireboxes sit inside the thick wall. Here they stand out of it, to
+    fill the footprint's corners and put the fire at the front. The spec's `light:` key (new,
+    in `tools/kit_mod.py`) makes the glow flicker and lights the ground at each mouth at night,
+    as the stone furnace's fire does.
+  - **Stack:** a downdraft kiln draws through its floor to a stack, which the sheet leaves out
+    below grade. It stands in the back corner (`chimney` on a brick base), where the smoke rises.
+  - **Brick:** concrete tinted brick-red, with heavy grain, soot stains and a few patches. The walls
+    are darker than the crown, which keeps vanilla's light top over darker walls at 16 px a tile.
+  - **Comparison:** the stack and the firebox housings are left out
+    (`blueprint: {file: ..., skip: [...]}`). Against the drawings the build overlaps by 94 %
+    (front), 93 % (side) and 94 % (top). Its height is 8 % over, from the raised crown;
+    width and depth are within 2 %.
+  - **Score:** 7/7 rules and 17/17 metrics in band. The closest vanilla peers by the numbers are
+    the storage tank, heat exchanger and beacon: a drum.
+  - **In game:** it works beside the stone furnace (`kit.py verify`), and lint is clean. By day it
+    reads as a round brick kiln with its stack. It is darker and far less saturated than the stone
+    furnace's yellow stone (mean 0.38 against 0.47, chroma 14 against 31): the brick is held to
+    vanilla buildings' usual range. By night the two fire holes light the ground in front.
+  - **Still off:**
+    - Close up, the brick reads as a mottled render, not bricks.
+    - The fire is a steady glow that flickers, where the stone furnace has an animated flame.
+    - The rig's edge highlights give the crown's springing a pale, metal-like ring.
+  - **Missing:** a brick-coursing material. One course is about 1.5 px in game, so bricks would
+    have to be drawn larger than life, as vanilla's stone furnace draws its stones. Also a
+    `lathe` kit part, so that a spec could give a profile without a drawing.
 
 ### Reactor containment: BWR Mark I
 
@@ -332,7 +382,7 @@ No minimum diameter was verified.
 
 | Type | For |
 |---|---|
-| `lathe` (a profile `[[r, z], ...]` turned about z) | Reactor drywell, cooling towers, domes of any rise (kiln), hoppers |
+| `lathe` (a profile `[[r, z], ...]` turned about z) | Reactor drywell, cooling towers, hoppers. From a drawing, `blueprint lathe` makes one now (the kiln's crown); a kit part would let a spec give the profile |
 | `torus` (or a closed `pipe` ring) | BWR suppression chamber, clarifier launders, kiln hoops |
 | `annulus` (open-top ring wall) | Clarifier and feedwell walls, open tanks |
 | `wedge` (one sloped face) | Glacis plates, sloped decks, hoppers in section |

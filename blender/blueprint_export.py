@@ -1,12 +1,14 @@
 """Write a built model's triangles in world (kit) axes, for tools/blueprint.py's comparison.
 
-    blender BUILD.blend -b --python blender/blueprint_export.py -- OUT.npz [COLLECTION ...]
+    blender BUILD.blend -b --python blender/blueprint_export.py -- OUT.npz [COLLECTION ...] [--skip=ID,ID]
 
 OUT.npz holds v (float32, n x 3) and f (int32, m x 3). With collections named, only their objects
 count (the collections the main render draws: tools/blueprint.py reads them from the render
 config), and they are switched on in the view layer first so that a collection the saved file
 left excluded still evaluates. Without them, everything outside the rig (FA_Rig, FA_* objects).
-Instances (geometry nodes, collection instances) count as the objects that make them.
+Instances (geometry nodes, collection instances) count as the objects that make them. `--skip`
+leaves out the kit parts with those ids (the kit names each object PART_ID/NAME): parts the
+drawings do not show.
 """
 import sys
 
@@ -24,6 +26,8 @@ def walk(lc):
 
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:]
+    skip_ids = {i for a in argv if a.startswith("--skip=") for i in a[len("--skip="):].split(",") if i}
+    argv = [a for a in argv if not a.startswith("--skip=")]
     out, wanted = argv[0], argv[1:]
     missing = [n for n in wanted if bpy.data.collections.get(n) is None]
     if missing:
@@ -42,7 +46,8 @@ def main():
                 lc.collection.hide_viewport = False
     else:
         keep = {o for o in bpy.context.scene.objects}
-    keep = {o for o in keep if o not in skip and not o.name.startswith("FA_") and not o.hide_render}
+    keep = {o for o in keep if o not in skip and not o.name.startswith("FA_") and not o.hide_render
+            and o.name.split("/")[0] not in skip_ids}
     for o in keep:
         o.hide_set(False)
         o.hide_viewport = False
