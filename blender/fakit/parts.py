@@ -17,6 +17,8 @@ import math
 import random
 import zlib
 
+import bpy
+import numpy as np
 from mathutils import Vector
 from . import living, wetlands, reclamation, understory, organics
 
@@ -54,8 +56,11 @@ DEFAULTS = {
     "railing":   {"length": 1.5, "height": 0.4, "posts": 4, "paint": "@trim"},
     "furnace_mouth": {"size": [0.7, 0.5], "color": "orange", "paint": "@metal"},
     "mask_panel": {"size": [0.8, 0.5]},
-    "cable":     {"path": None, "radius": 0.025, "paint": "rubber"},
-    "ammo_belt": {"path": None, "radius": 0.022, "length": 0.11, "pitch": 0.055, "paint": "brass", "link": "@frame"},
+    "cable":     {"path": None, "radius": 0.025, "paint": "rubber", "shape": "drape", "slack": 0.04, "pin": "all",
+                  "stiffness": 0.3},
+    "ammo_belt": {"path": None, "radius": 0.022, "length": 0.11, "pitch": 0.055, "paint": "brass", "link": "@frame",
+                  "tip": "copper#8c5434", "shape": "drape", "slack": 0.04, "pin": "all", "stiffness": 0.5,
+                  "twist": 0.0, "belt": "links", "strap": "#4b3423", "jitter": 1.0},
     "valve":     {"radius": 0.14, "paint": "@accent"},
     "greebles":  {"area": [1.0, 1.0], "count": 6, "seed": 1},
     "mesh":      {"file": None, "size": 1.0, "paint": "@metal", "fit": "height", "orient": [0, 0, 0],
@@ -609,7 +614,45 @@ def pipe(b, p):
     return {"body": (tuple(lo), tuple(hi))}
 
 
+PATH_SHAPES = ("drape", "polyline")
+
+
+def _check_shape(p):
+    if p.get("shape", "drape") not in PATH_SHAPES:
+        raise ValueError(f"part '{p['id']}': shape must be {' or '.join(PATH_SHAPES)}, not {p['shape']!r}")
+    pin = p.get("pin", "all")
+    if not (pin in ("all", "ends") or isinstance(pin, (list, tuple))):
+        raise ValueError(f"part '{p['id']}': pin is all, ends or a list of path indices, not {pin!r}")
+    return p.get("shape", "drape")
+
+
+def _drape(b, p, radius, spacing):
+    """Solve a cable's or belt's path (rope.py) through its points, resting on the parts built
+    before it: it sags between held points by `slack` and keeps `stiffness` against bending."""
+    from . import rope
+    obstacles = getattr(b, "obstacles", None)
+    collide = rope.bvh_collider(obstacles) if (p.get("collide", True) and obstacles) else None
+    return rope.solve([tuple(v) for v in p["path"]], slack=float(p["slack"]), spacing=spacing, pin=p["pin"],
+                      stiffness=float(p["stiffness"]), collide=collide, radius=radius,
+                      twist=float(p.get("twist", 0.0)), seed=rope.seed_of(f"{p['id']}:{p.get('seed', 0)}"))
+
+
+def _rope_body(points, pad):
+    lo = tuple(float(points[:, i].min()) - pad for i in range(3))
+    hi = tuple(float(points[:, i].max()) + pad for i in range(3))
+    return lo, hi
+
+
 def cable(b, p):
+    """A hose or cable through its points. shape: drape (the default) hangs it between them with
+    `slack`, clear of the parts built before it, drawn as a smooth curve; polyline is the old
+    straight-segment look that specs written before 2026-12-19 pin."""
+    if _check_shape(p) == "drape":
+        r = p["radius"]
+        rp = _drape(b, p, r, min(0.03, max(0.012, 1.2 * r)))
+        b.curve("cable", [tuple(v) for v in rp.points], r, p["paint"], smooth=True)
+        return {"body": _rope_body(rp.points, r), "notes": [f"draped {rp.length:.2f} m, "
+                                                            f"{int(rp.contact.sum())} nodes resting on parts"]}
     b.curve("cable", [tuple(v) for v in p["path"]], p["radius"], p["paint"])
     pts = [Vector(v) for v in p["path"]]
     lo = tuple(min(v[i] for v in pts) for i in range(3))
@@ -617,9 +660,216 @@ def cable(b, p):
     return {"body": (lo, hi)}
 
 
+def _metal_tones(b, key, jitter):
+    """Tones of a metal (or any) paint for per-cartridge polish and tarnish: [(key, weight)].
+    A library name or hex gives four (polished, as is, dull, tarnished); anything else just itself."""
+    import factorio_rig as fr
+    from .geo import PALETTE, ROLES
+    k = str(key)
+    for _ in range(4):
+        if not k.startswith("@"):
+            break
+        k = str({**ROLES, **(b.roles or {})}.get(k[1:], k))
+    hx = fr.parse_hex(k)
+    if hx:
+        h, base = hx[0], (PALETTE.get(hx[1], hx[1]) if hx[1] else None)
+    elif PALETTE.get(k, k) in fr.MATERIALS:
+        base = PALETTE.get(k, k)
+        h = fr.MATERIALS[base][0]
+    else:
+        return [(key, 1.0)]
+    if jitter <= 0 or (base is not None and base not in fr.HEX_BASES):
+        return [(key, 1.0)]
+    c = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    tarnish = (0.42, 0.38, 0.24)
+
+    def tone(f, t):
+        f = 1 + (f - 1) * jitter
+        t = t * jitter
+        rgb = [min(1.0, max(0.0, (x * f) * (1 - t) + y * t)) for x, y in zip(c, tarnish)]
+        return f"{base or ''}#" + "".join("%02x" % round(v * 255) for v in rgb)
+    return [(tone(1.10, 0.0), 0.2), (key, 0.4), (tone(0.88, 0.0), 0.2), (tone(0.97, 0.35), 0.2)]
+
+
+def _cartridges(b, p, P, T, N, W, rng):
+    """All cartridges of a belt in one mesh: a case of the belt's paint (in seeded tones) and a
+    darker bullet, each on its own frame from the solved belt, nudged a little so the row does not
+    repeat perfectly."""
+    import bmesh
+    from mathutils import Matrix
+    from .geo import resolve_material
+    r, ln, jit = p["radius"], p["length"], float(p["jitter"])
+    tones = _metal_tones(b, p["paint"], jit)
+    keys, weights = [k for k, _ in tones], [w for _, w in tones]
+    lc, lt = 0.70 * ln, 0.30 * ln                              # case, then bullet
+    bm = bmesh.new()
+    for k in range(len(P)):
+        t, n, w = Vector(T[k]), Vector(N[k]), Vector(W[k])
+        roll = math.radians(rng.uniform(-4, 4) * jit)          # about the belt, in the belt's plane
+        yaw = math.radians(rng.uniform(-3, 3) * jit)           # cartridge not quite square to the belt
+        axis = (Matrix.Rotation(roll, 3, t) @ Matrix.Rotation(yaw, 3, n) @ w).normalized()
+        y = n - axis * n.dot(axis)
+        y.normalize()
+        x = y.cross(axis)
+        c = Vector(P[k]) + axis * (rng.uniform(-0.04, 0.04) * ln * jit)
+        frame = Matrix((x, y, axis)).transposed().to_4x4()
+        frame.translation = c
+        tone = rng.choices(range(len(keys)), weights)[0]
+        for rad1, rad2, depth, z, mi in ((r, r, lc, -ln / 2 + lc / 2, tone),
+                                         (0.82 * r, 0.3 * r, lt, -ln / 2 + lc + lt / 2, len(keys))):
+            made = bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=10, radius1=rad1,
+                                         radius2=rad2, depth=depth,
+                                         matrix=frame @ Matrix.Translation((0, 0, z)))
+            for f in {f for v in made["verts"] for f in v.link_faces}:
+                f.material_index = mi
+    me = bpy.data.meshes.new("cartridges")
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(me)
+    bm.free()
+    set_smooth(me, 50)
+    o = b.add("cartridges", me, None)
+    for key in keys + [p["tip"]]:
+        me.materials.append(resolve_material(key, b.blockout, b.roles))
+    return o
+
+
+def _profile(half_w, half_t, chamfer, v0=0.0):
+    a, t, c = half_w, half_t, min(chamfer, half_w * 0.5, half_t * 0.5)
+    return [(-a, v0 - t + c), (-a + c, v0 - t), (a - c, v0 - t), (a, v0 - t + c),
+            (a, v0 + t - c), (a - c, v0 + t), (-a + c, v0 + t), (-a, v0 + t - c)]
+
+
+def _leather(b, h):
+    """Dark leather for a webbing strap: rougher where worn, lighter on scuffed edges (leather wears
+    lighter, unlike paint), a slight coat where handled, darker creases where the belt bends.
+    The strap carries `edge` (0 centre, 1 edge) and `crease` (0-1) point attributes."""
+    if b.blockout:
+        return resolve_material("@frame", True, b.roles)
+    import factorio_rig as fr
+    name = f"FA_Leather{h}"
+    mat = bpy.data.materials.get(name)
+    if mat is not None:
+        return mat
+    base = fr.hex_lin(h)
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    Nd, L = nt.nodes, nt.links
+    bsdf = next(n for n in Nd if n.bl_idname == "ShaderNodeBsdfPrincipled")
+    crease, edge = Nd.new("ShaderNodeAttribute"), Nd.new("ShaderNodeAttribute")
+    crease.attribute_name, edge.attribute_name = "crease", "edge"
+    wear = Nd.new("ShaderNodeTexNoise")
+    wear.inputs["Scale"].default_value = 45.0
+    wear.inputs["Detail"].default_value = 6.0
+    handled = Nd.new("ShaderNodeTexNoise")
+    handled.inputs["Scale"].default_value = 6.0
+
+    def math_node(op, a, b_, clamp=True):
+        m = Nd.new("ShaderNodeMath")
+        m.operation, m.use_clamp = op, clamp
+        for i, v in enumerate((a, b_)):
+            if isinstance(v, (int, float)):
+                m.inputs[i].default_value = v
+            else:
+                L.new(v, m.inputs[i])
+        return m.outputs[0]
+    # scuff: edges (squared, so it hugs them) plus worn specks
+    scuff = math_node("ADD", math_node("POWER", edge.outputs["Fac"], 2.0),
+                      math_node("MULTIPLY", math_node("SUBTRACT", wear.outputs["Fac"], 0.55), 1.2))
+    col = Nd.new("ShaderNodeMix")
+    col.data_type = "RGBA"
+    fr.sock(col.inputs, "A").default_value = (*base, 1.0)
+    fr.sock(col.inputs, "B").default_value = (*[min(1.0, x * 2.4 + 0.02) for x in base], 1.0)
+    L.new(math_node("MULTIPLY", scuff, 0.75), col.inputs[0])
+    dark = Nd.new("ShaderNodeMix")
+    dark.data_type = "RGBA"
+    dark.blend_type = "MULTIPLY"
+    fr.sock(dark.inputs, "B").default_value = (0.45, 0.42, 0.40, 1.0)
+    L.new(fr.sock(col.outputs, "Result"), fr.sock(dark.inputs, "A"))
+    L.new(crease.outputs["Fac"], dark.inputs[0])
+    L.new(fr.sock(dark.outputs, "Result"), bsdf.inputs["Base Color"])
+    rough = math_node("ADD", math_node("MULTIPLY", wear.outputs["Fac"], 0.35), 0.45)
+    rough = math_node("ADD", rough, math_node("MULTIPLY", scuff, 0.15))
+    L.new(rough, bsdf.inputs["Roughness"])
+    coat = math_node("MULTIPLY", math_node("SUBTRACT", handled.outputs["Fac"], 0.45), 0.6)
+    L.new(coat, bsdf.inputs["Coat Weight"])
+    bump = Nd.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.5
+    L.new(math_node("SUBTRACT", 1.0, crease.outputs["Fac"]), bump.inputs["Height"])
+    L.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+    bsdf.inputs["Specular IOR Level"].default_value = 0.35
+    mat.use_fake_user = True
+    return mat
+
+
+def _webbing(b, p, rp, P, N, W, rng):
+    """A leather strap under the cartridges and a loop round each one's middle."""
+    import bmesh
+    from mathutils import Matrix
+    r, ln = p["radius"], p["length"]
+    a, th = 0.36 * ln, 0.009
+    prof = _profile(a, th, 0.004, -(r + th * 0.6))
+    sm = rp.smooth(2)
+    S = np.concatenate(([0.0], np.cumsum(np.linalg.norm(np.diff(sm, axis=0), axis=1))))
+    _, t, n, w = rp.sample(S * (rp.length / max(S[-1], 1e-9)))
+    bend = np.interp(S * (rp.length / max(S[-1], 1e-9)), rp.s, rp.bend)
+    # creases across the strap where it curls: ridges every ~2 cm, as deep as the bend is tight
+    phase = rng.uniform(0, 2 * math.pi)
+    ridges = (0.5 + 0.5 * np.cos(2 * math.pi * S / 0.021 + phase + 0.8 * np.sin(S * 37))) ** 6
+    crease = np.clip(np.abs(bend) * 0.12, 0, 1) * ridges
+    edge = [abs(u) / a for u, _ in prof]
+    attrs = {"crease": np.repeat(crease, len(prof)), "edge": np.tile(edge, len(sm))}
+    leather = _leather(b, p["strap"])
+    strap = b.sweep("strap", sm, w, n, prof, None, attrs=attrs)
+    strap.data.materials.append(leather)
+    bm = bmesh.new()
+    for k in range(len(P)):
+        axis = Vector(W[k])
+        y = Vector(N[k])
+        frame = Matrix((y.cross(axis), y, axis)).transposed().to_4x4()
+        frame.translation = Vector(P[k])
+        bmesh.ops.create_cone(bm, cap_ends=False, segments=12, radius1=1.2 * r, radius2=1.2 * r, depth=0.42 * ln,
+                              matrix=frame)
+    me = bpy.data.meshes.new("loops")
+    bm.to_mesh(me)
+    bm.free()
+    me.attributes.new("edge", "FLOAT", "POINT").data.foreach_set("value", [0.6] * len(me.vertices))
+    set_smooth(me, 50)
+    b.add("loops", me, None).data.materials.append(leather)
+
+
 def ammo_belt(b, p):
-    """Belt of cartridges along a path (an ammo feed): brass cases lying across a dark link strip.
-    Vanilla's gun turret gets most of its strong colour from such a belt."""
+    """Belt of cartridges along a path (an ammo feed): brass cases with darker bullets across a dark
+    link strip (belt: links) or held in loops of a leather strap (belt: webbing). Vanilla's gun
+    turret gets most of its strong colour from such a belt. shape: drape (the default) hangs it
+    between its points, resting on the parts built before it, each cartridge on the solved belt's
+    frame; polyline is the old rigid ladder that specs written before 2026-12-19 pin."""
+    if _check_shape(p) == "polyline":
+        return _ammo_belt_polyline(b, p)
+    if p.get("belt", "links") not in ("links", "webbing"):
+        raise ValueError(f"part '{p['id']}': belt must be links or webbing, not {p['belt']!r}")
+    r, ln, pitch = p["radius"], p["length"], p["pitch"]
+    rng = _rng(p)
+    rp = _drape(b, p, r, min(0.03, pitch / 2))
+    jit = float(p["jitter"])
+    n = max(1, int(rp.length / pitch))
+    s = (rp.length - (n - 1) * pitch) / 2 + pitch * np.arange(n)
+    s = s + np.array([rng.uniform(-0.06, 0.06) * pitch * jit for _ in range(n)])
+    P, T, N, W = rp.sample(s)
+    _cartridges(b, p, P, T, N, W, rng)
+    if p["belt"] == "webbing":
+        _webbing(b, p, rp, P, N, W, rng)
+    else:
+        sm = rp.smooth(2)
+        S = np.concatenate(([0.0], np.cumsum(np.linalg.norm(np.diff(sm, axis=0), axis=1))))
+        _, t, nn, w = rp.sample(S * (rp.length / max(S[-1], 1e-9)))
+        # under the cases' axes and thinner than them: brass on top, dark between the cartridges
+        b.sweep("link", sm, w, nn, _profile(0.31 * ln, 0.5 * r, 0.006, -0.35 * r), p["link"])
+    return {"body": _rope_body(rp.points, ln / 2 + r),
+            "notes": [f"{n} cartridges on {rp.length:.2f} m of belt, {int(rp.contact.sum())} nodes resting on parts"]}
+
+
+def _ammo_belt_polyline(b, p):
     pts = [Vector(v) for v in p["path"]]
     r, ln, pitch = p["radius"], p["length"], p["pitch"]
     b.curve("link", [tuple(v) for v in pts], r * 0.55, p["link"])

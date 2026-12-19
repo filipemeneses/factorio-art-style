@@ -75,6 +75,28 @@ Path parts (`pipe`, `cable`, `ammo_belt`, `beam`) take points instead of a mount
 entity coordinates, `"ID.face"` (the centre of that face of ID's box), or
 `{at: ID.face, offset: [dx, dy, dz]}`.
 
+### Draped cables and belts
+
+`cable` and `ammo_belt` hang through their points (`shape: drape`, the default since
+2026-12-19). A rope solver (`blender/fakit/rope.py`: position-based dynamics run to rest with
+exact lengths, bending, gravity and pins) makes the path `slack` longer than the polyline through
+its points, sags it and rests it on the parts defined above it, then draws it as a smooth curve.
+A turret head's belt rests on the head, not on the still pedestal. A belt's face turns toward the
+surface it lies on and stays level where it hangs, so its cartridges lie across it. The build
+report notes each draped part's length and how many of its nodes rest on parts.
+
+| Key | Meaning |
+|---|---|
+| `slack` | Extra length over the polyline through the points, as a fraction (0.04 = 4 % longer). 0 pulls it taut. |
+| `pin` | `all`: every point holds it, and it sags between them (a hose clipped along a wall, a belt led over a dome). `ends`: only the first and last; the inner points shape the first guess, then it settles freely, so it can slide off a dome. Or a list of point indices to hold. |
+| `stiffness` | 0 (limp: a V at each held point) to 1 (rounds over them). A belt 0.5, a hose 0.3. |
+| `collide` | `false` lets it pass through other parts. |
+| `twist` | (belts) extra turns about its length, end to end. |
+| `shape` | `polyline`: straight segments with kinks at the points and rigid bars across them. The look before 2026-12-19, which older examples pin. |
+
+Put the held points on or just above the surfaces the path crosses: a point inside a part kinks
+the path where its neighbours are pushed out.
+
 ## Palette roles
 
 A material is a library name (`blue`, `cream`, `green`, `red`, `steel`, `bare_steel`, `iron`, `copper`, `brass`, `pipe`, `pipe_flange`,
@@ -296,8 +318,8 @@ disappears.
 | `pipe` | `path`, `radius` 0.25, `paint` pipe, `flanges` true, `bend` 2.5 × radius, `unions` [], `collars` true | Set `collars` to false or a list of [bend ends](REFERENCE.md#fine-detail-at-gameplay-zoom) while retaining end flanges. Use [bolted unions](REFERENCE.md#service-lights-pipe-routes-and-mist) between bends. See [pipe sizes](STYLE_GUIDE.md#pipes-measured). |
 | `port` | `side` south, `offset` 0, `length` 0.85, `height` 0.33, `radius` 0.315 | A fluid connection mouth: a short plain pipe in the game's colour, from the edge of the tile square inwards. Stand a body over its inner end. `offset` is the tile position along the side. Placed by `side`/`offset`, not `on`; use with `layout: tiles` ([Pipes](STYLE_GUIDE.md#pipes-measured)). It stands south of where it shows, so it casts nothing in the shadow layer (its shadow would fall past the tile edge, where vanilla's end); it keeps its contact AO. |
 | `beam` | `from`, `to`, `size` 0.12 | Strut between two points. |
-| `cable` | `path`, `radius` 0.025, `paint` rubber | |
-| `ammo_belt` | `path`, `radius` 0.022 (case), `length` 0.11, `pitch` 0.055, `paint` brass, `link` @frame | Brass cartridges lying across a dark link strip along the path: a turret's ammo feed. The gun turret gets most of its strong colour from one. |
+| `cable` | `path`, `radius` 0.025, `paint` rubber, `shape` drape, `slack` 0.04, `pin` all, `stiffness` 0.3 | Hangs through its points as a smooth tube, clear of other parts ([Draped cables and belts](#draped-cables-and-belts)). |
+| `ammo_belt` | `path`, `radius` 0.022 (case), `length` 0.11, `pitch` 0.055, `paint` brass, `tip` copper#8c5434, `link` @frame, `belt` links, `strap` #4b3423, `jitter` 1, `twist` 0, `shape` drape, `slack` 0.04, `pin` all, `stiffness` 0.5 | Cartridges along the draped belt, each on the belt's frame there: a case in seeded tones of `paint` (polished, dull, tarnished) and a darker bullet (`tip`), over a dark link strip. `belt: webbing` holds them in loops of a leather strap (`strap` colour) that wears lighter at its edges and creases where it curls. `jitter` scales the per-round variation in tone, spacing and angle (0: identical rounds). The gun turret gets most of its strong colour from one. |
 | `louvre` | `size` [0.8, 0.5], `slats` 5 | Wall vent; mount it on a wall. |
 | `motor` | `radius` 0.28, `length` 0.75, `paint` green | Electric motor lying along x; `rot: 90` turns it. |
 | `ladder` | `height` 1.2, `width` 0.34 | Mount it on a wall. |

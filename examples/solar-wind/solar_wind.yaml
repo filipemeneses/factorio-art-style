@@ -147,7 +147,7 @@ parts:
   - {id: coil, type: cylinder, axis: x, at: [0, -0.78], z: 0.40, radius: 0.082, height: 0.30, bands: 5, rims: true, paint: copper, band_paint: copper}
   - {id: endbell, type: cylinder, axis: y, at: [0, -0.925], z: 0.175, radius: 0.10, height: 0.065, rims: true, paint: bare_steel, band_paint: brass}
   - {id: feed_pipe, type: pipe, path: [[-0.15, -0.79, 0.27], [-0.30, -0.79, 0.27], [-0.30, -0.62, 0.27], [-0.30, -0.62, 0.38]], radius: 0.042, paint: pipe, bend: 0.10, flanges: true}
-  - {id: coil_cable, type: cable, path: [[0.145, -0.78, 0.48], [0.24, -0.76, 0.46], [0.29, -0.74, 0.42]], radius: 0.015, paint: copper}
+  - {id: coil_cable, type: cable, shape: polyline, path: [[0.145, -0.78, 0.48], [0.24, -0.76, 0.46], [0.29, -0.74, 0.42]], radius: 0.015, paint: copper}
   - {id: step_a, type: box, at: [-0.46, -0.82], z: 0.12, size: [0.22, 0.20, 0.055], paint: bare_steel, bevel: 0.010}
   - {id: step_b, type: box, at: [-0.48, -0.82], z: 0.175, size: [0.17, 0.17, 0.055], paint: steel, bevel: 0.010}
   - {id: step_c, type: box, at: [-0.50, -0.82], z: 0.23, size: [0.12, 0.14, 0.055], paint: bare_steel, bevel: 0.010}
@@ -161,7 +161,7 @@ parts:
   - {id: insulator_a, type: cylinder, at: [0.32, -0.72], z: 0.56, radius: 0.022, height: 0.13, bands: 2, rims: true, paint: cream, band_paint: copper}
   - {id: insulator_b, type: cylinder, at: [0.40, -0.72], z: 0.56, radius: 0.022, height: 0.13, bands: 2, rims: true, paint: cream, band_paint: copper}
   - {id: insulator_c, type: cylinder, at: [0.48, -0.72], z: 0.56, radius: 0.022, height: 0.13, bands: 2, rims: true, paint: cream, band_paint: copper}
-  - {id: bus_wire, type: cable, path: [[0.32, -0.72, 0.68], [0.40, -0.72, 0.70], [0.48, -0.72, 0.68]], radius: 0.012, paint: copper}
+  - {id: bus_wire, type: cable, shape: polyline, path: [[0.32, -0.72, 0.68], [0.40, -0.72, 0.70], [0.48, -0.72, 0.68]], radius: 0.012, paint: copper}
 
   # Rear service machinery: domed east buffer vessel and west capacitor enclosure.
   - {id: buffer, type: cylinder, at: [0.71, 0.42], z: 0.12, radius: 0.18, height: 0.34, bands: 2, rims: true, top: dome, paint: steel, band_paint: brass}
