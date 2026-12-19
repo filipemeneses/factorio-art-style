@@ -14,6 +14,12 @@ Start with one workflow. Follow a second only when the task reaches that step.
 
 For a specific score flag, look up the matching row in [metric fixes](references/metric-fixes.md).
 
+The bar is vanilla in game. Passing scores and lint do not prove a look: they never caught a pipe
+problem. Compare at full size, in every facing, beside a vanilla peer at the same spot, and
+measure colour and size claims. Fix causes in the model or the kit: no base-game sprites pasted
+over gaps, no features turned off (such as rotation), no gameplay changes to make the art pass.
+Say what still looks off.
+
 Run commands from the repo root. Reference commands write `python` as shorthand for the
 `requirements.txt` environment (`.venv\Scripts\python` on Windows, `.venv/bin/python` elsewhere);
 bare `python` may not be on `PATH`. Rendering needs Blender 5.x (`BLENDER_EXE`), game checks need

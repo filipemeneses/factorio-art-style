@@ -7,6 +7,12 @@ for the requested outcome. Use Create for art changes, Audit for evaluating spri
 for tooling, tests or calibration. Skip the art workflow for general repo questions.
 For a technical check of any mod's sprite definitions, run `tools/lint.py MOD` (see Audit).
 
+## Edit safely
+
+- Most text files are CRLF. Git Bash `sed -i` and some editors write LF: edit through a
+  byte-preserving script and check with `file`. Never convert line endings in PNG or GIF files:
+  the PNG signature contains CR LF.
+
 ## Keep context small
 
 - Search for relevant symbols and headings first. Read the necessary sections and reuse

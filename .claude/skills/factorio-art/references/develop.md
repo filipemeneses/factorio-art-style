@@ -27,3 +27,45 @@ for the offline suite. For docs-only work check links and command examples.
 - When updating published references, add `--out docs/CALIBRATION.md --export docs/peers.json`
   to the full calibration command. Review the diff and rerun offline tests. See
   [Score and iterate](../../../../docs/WORKFLOW.md#score-and-iterate) for flags and limitations.
+
+## Traps that each cost a run
+
+Python and files:
+- Read specs with `kit.load_spec` (or `kit._spec_loader`). Plain PyYAML reads the key `on:` as
+  `True`, which drops every mounted part.
+- `Image.fromarray(x, mode="F")` misreads float64 arrays (black or NaN images): cast to float32.
+- Python salts `hash()` per process: seed from `zlib.crc32`, as `parts._rng` does.
+
+Blender:
+- `visible_shadow = False` also hides an object from Cycles' AO node. To drop only a ground
+  shadow, turn it off for the shadow pass alone (`GroundShadowSwap` in `factorio_rig.py`).
+- Lathed meshes (`pressure_vessel`, swept pipes) can have inward normals: a normal-based mask
+  must flip on Backfacing.
+- Iterating a set of BMesh faces follows memory addresses, so the same seed gives different
+  results: walk faces in mesh order.
+- A new object's `bound_box` is empty until the depsgraph is evaluated.
+- The noise texture node's `W` socket exists only in 4D mode.
+- Bullet: a BOX shape is centred on the object origin; the rigid-body step uses
+  `scene.render.fps` and ignores `fps_base`; children of rigid bodies are not moved by the
+  simulation (compose their matrices by hand).
+- Build segments at their true length. A unit segment scaled to length stretches its noise
+  into bands.
+- `creature_mesh.py shell` keeps only the largest connected piece: a test mesh must grow its
+  parts out of the body, not add separate pieces.
+- The first Cycles render in a session can spend minutes compiling GPU kernels: time renders
+  after it.
+
+Factorio Lua (the API reference ships with the game: `doc-html/runtime-api.json` and the
+prototype docs beside it; check names there):
+- Factorio runs Lua 5.2: no `//`.
+- An empty optional table such as `target_effects = {}` fails to load ("Key type not found"):
+  leave the key out.
+- In a scenario's `control.lua`, `require` works only at load time, not inside `on_init`.
+- A scenario cannot write another mod's `settings.global`: give the mod a remote interface for
+  test overrides. Remote calls pass positions as `{x, y}` arrays: normalise them.
+- `LuaEntity.active` is read-only in 2.x: freeze an entity with `disabled_by_script = true`.
+- `create_entity` raises no build event unless `raise_built = true`; scripts that track entities
+  through those events miss the rest.
+- Nauvis cloud shadows move: screenshots need `hide_clouds = true`.
+- A scenario's Lua can be checked with no display: see the headless run in
+  [RESOURCES](../../../../docs/RESOURCES.md).

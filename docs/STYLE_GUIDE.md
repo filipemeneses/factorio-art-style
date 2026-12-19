@@ -277,6 +277,17 @@ graphics into both when the pipes went high-res):
   A smooth uniform tube reads as plastic.
 * **Colour:** connections and main runs use the game pipe's; smaller ones follow the machine
   (rusty iron, dark steel, copper).
+* **Stub length.** `port` `length` is metres of model, and a tile of depth is 1.41 m, so on a
+  north or south side the default 0.85 reaches about 0.6 tiles in. At 0.5 the game's flange sat on a short sleeve in
+  front of the vessel and the pipe looked loose.
+* **What did not work**, each judged beside the oil refinery in game: connections thinner than
+  the game's pipe or in another colour; stubs sticking out past the tile edge; raised elbows
+  (they read as overhead pipe); a sleeve, weld bead or flange plate where the game's pipe meets
+  the vessel (the game's own flange already sits there); a vessel stopping about 0.1 tiles short
+  of the stub, which shows ground and leaves the pipe floating; matte, pale stubs; and drawing
+  the game's pipe sprite into the machine while locking its rotation, which hides the problem
+  instead of solving it. Still open: the stubs read a little lighter and more speckled than the
+  game's pipe.
 
 Check a new machine with real pipes placed, beside a vanilla one with pipes
 (`ingame_shot.py --setup examples/chemical-works/setup-pipes.lua`).

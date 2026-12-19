@@ -66,7 +66,9 @@ Use the YAML path for `SPEC`, the mod folder for `MOD` and the example folder fo
    materials work. Check the silhouette and occlusion in every facing. `--facings east,west`
    narrows a rerun.
 2. Run `python tools/kit.py look SPEC`. Inspect the palette and light/dark balance.
-3. Run `python tools/kit.py all SPEC --mod MOD` in the background and verify completion.
+3. Run `python tools/kit.py all SPEC --mod MOD` in the background and verify completion. A
+   four-facing 5x5 takes about 6 minutes on a free GPU; a running game roughly doubles it, and
+   rendering facings in parallel gains little.
    For optional paint-over, run `python tools/paintover.py EXAMPLE/build/renders` and repack
    the `-painted` folder per [WORKFLOW](../../../../docs/WORKFLOW.md). For image-to-3D imports
    generate individual parts only and use `type: mesh`.

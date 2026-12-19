@@ -433,6 +433,10 @@ taken after the entities are removed, so the ground texture doesn't skew the num
 * **Shadow darkness should equal vanilla's (0.50).** The engine sets it. A lighter value means your
   shadow sprite has partial alpha.
 * **Shadow reach grows with height.** It's measured east of the footprint, in tiles.
+* **Contact AO counts as shadow.** The soft ring around a base is darker than bare ground, which
+  is why entities stand 4 tiles apart.
+* **A stopped animation** shows in `anim.gif` as one long last frame. The harness refills fluids
+  and empties outputs every 15 ticks, so look at the entity's status in `layout.json`.
 * **Fine detail and the p99 highlights** are where a plain render usually falls behind. With
   the material library's edge highlights, the demo scores 0.95× vanilla's detail and +0.03
   highlights. Before them it scored 0.72× and −0.08.
@@ -442,12 +446,16 @@ taken after the entities are removed, so the ground texture doesn't skew the num
   saves) in your temp folder. It's deleted afterwards.
 * **Base game only:** built-in expansions stay off unless your mod requires them (or you pass
   `--enable space-age`).
-* **Steam relaunch:** started outside Steam, Factorio relaunches itself through Steam. The script
-  follows the new process, and it only ever closes game processes that use the throwaway profile.
+* **Steam installs:** the script sets `SteamAppId` (as Steam does for the games it launches), so
+  the game starts directly instead of asking Steam to restart it, a handoff that can fail without
+  a log. If Steam relaunches it anyway, the script follows the new process. It only ever closes
+  game processes that use the throwaway profile.
 * **Load errors:** if your mod fails to load, it prints Factorio's error and closes the game.
 * **Screen check first:** on Windows it stops before launching when the session is disconnected,
   the screen is locked or has no display, or Factorio is already running, and says which
-  (`--no-preflight` launches anyway).
+  (`--no-preflight` launches anyway). A disconnected session usually means another account holds
+  the console: switch back to this account, or reconnect, before a run. Keeping the display awake
+  does not help.
 
 **All checks in one command.** For a kit entity, `kit.py verify` runs `lint.py`, `score.py` and
 this check beside the prototype the mod copies, with each tool's output in a log. It writes
@@ -473,6 +481,15 @@ next to the spec is used by default), and `--no-game` runs only lint and score.
 | `--frames` / `--every` / `--warmup` | `32` / `2` / `240` | Animation shots, ticks between them, ticks before the first shot. |
 | `--factorio PATH` | auto (Steam libraries, `FACTORIO_EXE`) | The game executable. |
 | `--masks`, `--keep-frames`, `--keep-profile` | off | Extra outputs. A kept profile may hold a copy of your Steam Cloud blueprint storage. |
+
+**Checking fluid connections.** Run with `--all-directions` and a `--setup` file that places real
+pipes on every connection of your building and of a vanilla peer
+([`setup-pipes.lua`](../examples/chemical-works/setup-pipes.lua) does it for the north facing).
+Use a recipe that uses every connection on both: an unused fluid box leaves the game's pipe as a
+dead end, whose cap reads as a gap (vanilla's do the same), while fluid in the pipe window proves
+the joint. Chemistry recipes never use all three oil refinery outputs, so test those with a
+scratch copy of the mod that adds `oil-processing` to its crafting categories; keep the real mod
+as it is.
 
 ---
 
