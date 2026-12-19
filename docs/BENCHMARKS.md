@@ -2,14 +2,14 @@
 
 The calibrated audit on Factorio 2.1.25 gives the [chemical works](../examples/chemical-works/score/scorecard.md)
 16/17 (highlights low), the [turret](../examples/autocannon-turret/score/scorecard.md)
-17/17 and the [hauler](../examples/ore-hauler/score/scorecard.md) 16/17 (bright pixel share high).
+17/17 and the [hauler](../examples/ore-hauler/score/scorecard.md) 17/17; the turret and hauler pack
+with [form masks](#form-passes-2026-12-19).
 All pass seven rules. These are the same packed assets measured with a larger reference group.
 A score such as 16/17 counts the scorecard's metrics in band, that is within the range measured
 on vanilla sprites.
 
-The hauler's [bright pixels](../examples/ore-hauler/score/where.png) are slightly too many, and
-its 2×3 design uses the game's 2×2 car collision footprint. The turret and hauler in-game shots
-predate the form pass. The last Gemini blind test predates the pixel-feel, colour and form passes
+The hauler's 2×3 design uses the game's 2×2 car collision footprint. The turret and hauler
+in-game shots are from the form-mask rebuild (2026-12-19). The last Gemini blind test predates the pixel-feel, colour and form passes
 and the chemical works; it identified the fan-made sprites every time.
 
 The chemical works replaced the first building benchmark, a 5×5 stamp mill, which ended at 15/17
