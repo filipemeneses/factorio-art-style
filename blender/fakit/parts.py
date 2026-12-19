@@ -1020,6 +1020,10 @@ def cylinder_part(b, p):
     r, h, ax = p["radius"], p["height"], p["axis"]
     r2 = p["top_radius"] if p["top_radius"] is not None else r
     bp, n = p["band_paint"], int(p["bands"])
+    # A rim is a capped 5 cm disc a little wider than the drum. Its outer cap sits 4 mm inside the
+    # drum's end: flush, the two caps share one plane, and Cycles renders that end black or mottled
+    # (a ray leaving one cap hits the other at once, so the end reads as fully shadowed).
+    rim_c = 0.025 + 0.004               # rim centre, in from the end it caps
     if ax == "z":
         b.cyl("cyl", r, h, (0, 0, h / 2), p["paint"], r2=r2, verts=40)
         for i in range(n):
@@ -1028,8 +1032,8 @@ def cylinder_part(b, p):
                   verts=40, bevel=0.006)
         top = h
         if p["rims"]:
-            b.cyl("rim_lo", r + 0.025, 0.05, (0, 0, 0.025), bp, verts=40, bevel=0.008)
-            b.cyl("rim_hi", r2 + 0.025, 0.05, (0, 0, h - 0.025), bp, verts=40, bevel=0.008)
+            b.cyl("rim_lo", r + 0.025, 0.05, (0, 0, 0.025), bp, verts=40, bevel=0.008)   # on the ground, unseen
+            b.cyl("rim_hi", r2 + 0.025, 0.05, (0, 0, h - rim_c), bp, verts=40, bevel=0.008)
         if p["bolts"]:
             bolt_ring(b, "bolt", (0, 0, h), max(r2 - 0.04, r2 * 0.85), int(p["bolts"]), "z", r=0.018)
         if p["top"] == "dome":
@@ -1055,7 +1059,7 @@ def cylinder_part(b, p):
         u = -h / 2 + h * (i + 1) / (n + 1)
         b.cyl(f"band{i}", r + 0.018, 0.04, along(u), bp, axis=ax, verts=40, bevel=0.006)
     if p["rims"]:
-        for k, u in (("a", -h / 2 + 0.025), ("b", h / 2 - 0.025)):
+        for k, u in (("a", -h / 2 + rim_c), ("b", h / 2 - rim_c)):
             b.cyl(f"rim_{k}", r + 0.025, 0.05, along(u), bp, axis=ax, verts=40, bevel=0.008)
     R = r + (0.025 if p["rims"] else 0)
     ext = (h / 2, R) if ax == "x" else (R, h / 2)

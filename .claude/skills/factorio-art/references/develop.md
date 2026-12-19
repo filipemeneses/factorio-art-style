@@ -47,6 +47,8 @@ Python and files:
 Blender:
 - `visible_shadow = False` also hides an object from Cycles' AO node. To drop only a ground
   shadow, turn it off for the shadow pass alone (`GroundShadowSwap` in `factorio_rig.py`).
+- Faces of two objects in one plane (a cap laid flush on a cap) render black or mottled in
+  Cycles, grey model too: set one a few mm in, as `cylinder_part`'s rims are.
 - Lathed meshes (`pressure_vessel`, swept pipes) can have inward normals: a normal-based mask
   must flip on Backfacing.
 - Iterating a set of BMesh faces follows memory addresses, so the same seed gives different
