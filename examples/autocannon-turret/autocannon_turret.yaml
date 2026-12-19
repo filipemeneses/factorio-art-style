@@ -42,8 +42,12 @@ parts:
   - {id: ammo-drum, type: cylinder, on: head.east, at: [0.05, 0.02], out: -0.06, radius: 0.17, height: 0.5,
      axis: y, bands: 2, rims: true, paint: green, band_paint: "@frame"}
   # brass belt from the drum up over the dome to the right gun, as vanilla's wraps over its turret:
-  # the turret's strong colour, against a plainer head
-  - {id: ammo-feed, type: ammo_belt, radius: 0.026, length: 0.13, pitch: 0.06,
+  # the turret's strong colour, against a plainer head. It drapes (rope solver): held at every
+  # point, stiff enough to round over them, lying on the dome between. Rounds as big and bright as
+  # the gun turret's, spaced so its dark links show between them; held only at the ends it slid
+  # off the dome, and a free loop between drum and gun hid behind them
+  - {id: ammo-feed, type: ammo_belt, radius: 0.03, length: 0.15, pitch: 0.072, stiffness: 0.8, slack: 0.03,
+     paint: "brass#c9a04e", tip: "copper#6e3c24",
      path: [{at: ammo-drum.top, offset: [0, -0.16, 0.02]}, {at: head.top, offset: [0.3, -0.2, -0.1]},
             {at: head.top, offset: [0.22, 0.02, -0.05]}, {at: head.top, offset: [0.2, 0.22, -0.08]},
             {at: mantlet.top, offset: [0.2, 0, 0.04]}]}

@@ -1,0 +1,59 @@
+{
+ "mod": "fa-autocannon-turret",
+ "game_version": "2.1.25",
+ "rows": [
+  {
+   "name": "gun-turret",
+   "role": "compare",
+   "direction": "north",
+   "tile": [
+    2,
+    2
+   ],
+   "box": [
+    -4,
+    0,
+    -2,
+    2
+   ],
+   "placed": true,
+   "status": "no_ammo",
+   "frozen": false,
+   "v_mean": 0.33728185296058655,
+   "v_p95": 0.8784313797950745,
+   "v_p99": 1.0,
+   "chroma": 12.405454361684463,
+   "detail": 0.16483430564403534,
+   "shadow": 0.5023474097251892,
+   "reach": 0.859375
+  },
+  {
+   "name": "fa-autocannon-turret",
+   "role": "subject",
+   "direction": "north",
+   "tile": [
+    2,
+    2
+   ],
+   "box": [
+    2,
+    0,
+    4,
+    2
+   ],
+   "placed": true,
+   "status": "no_ammo",
+   "frozen": false,
+   "v_mean": 0.29235631227493286,
+   "v_p95": 0.8509804010391235,
+   "v_p99": 0.9725490212440491,
+   "chroma": 8.042740663834211,
+   "detail": 0.1602945774793625,
+   "shadow": 0.5031646490097046,
+   "reach": 0.533437499999998
+  }
+ ],
+ "frames": 32,
+ "moving": 0.0,
+ "errors": {}
+}
