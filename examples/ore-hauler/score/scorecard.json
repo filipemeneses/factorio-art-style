@@ -14,9 +14,9 @@
     "artillery-wagon"
   ],
   "closest": [
-    "car",
     "tank",
-    "locomotive"
+    "locomotive",
+    "car"
   ],
   "source": "Frame 0, direction 0 (car)",
   "game_version": "2.1.25",
@@ -31,29 +31,29 @@
     "base"
   ],
   "metrics": {
-    "value_mean": 0.2690950334072113,
-    "value_p95": 0.8117647171020508,
-    "value_p99": 0.9882352948188782,
-    "bright_pct": 4.278115501519757,
-    "chroma": 5.065292134476175,
-    "warmth": 0.025649620220065117,
-    "detail": 0.16376344859600067,
-    "shape_contrast": 0.1873193383216858,
-    "mid_detail": 0.07215327024459839,
-    "fine_coarse": 1.0259017944335938,
-    "colour_grain": 3.2427690029144287,
-    "hard_edges": 11.738799017531973,
-    "strong_pct": 2.3636113783152397,
-    "cool_pct": 0.32980623883468463,
-    "straight_pct": 37.36794986571173,
+    "value_mean": 0.27214792370796204,
+    "value_p95": 0.7803921699523926,
+    "value_p99": 0.9820005893707275,
+    "bright_pct": 3.434650455927052,
+    "chroma": 5.144673083659578,
+    "warmth": 0.026430955156683922,
+    "detail": 0.15439756214618683,
+    "shape_contrast": 0.1876865178346634,
+    "mid_detail": 0.07210612297058105,
+    "fine_coarse": 0.953563928604126,
+    "colour_grain": 3.2601654529571533,
+    "hard_edges": 10.781739645972728,
+    "strong_pct": 2.2399136418836862,
+    "cool_pct": 0.4317905815679396,
+    "straight_pct": 39.752431476569406,
     "outline_straight_pct": 56.35964912280702,
     "pixels": 13160
   },
   "rule_measures": {
-    "light": 0.6472043328815037,
-    "light_halves": 0.05887901782989502,
-    "light_shading": 0.3325052261352539,
-    "light_runs": 0.10317185521125793,
+    "light": 0.6547508239746094,
+    "light_halves": 0.0595167875289917,
+    "light_shading": 0.3462108373641968,
+    "light_runs": 0.10149943828582764,
     "size": 0.84375,
     "footprint": -0.21875,
     "shadow_dx": 0.3711458766582023,
@@ -117,7 +117,7 @@
     "% pixels above 0.85": [
       0.0,
       4.1068485487665045,
-      false
+      true
     ],
     "colour (chroma C*)": [
       2.2457361937246034,
@@ -180,17 +180,15 @@
       true
     ]
   },
-  "palette_distance": 2.4402279832041804,
+  "palette_distance": 2.7193518106239636,
   "palette_band": [
     0.0,
     3.93667710189022,
     2.472493542820205
   ],
   "palette_ok": true,
-  "off": [
-    "bright_pct"
-  ],
-  "in_band": 16,
+  "off": [],
+  "in_band": 17,
   "of": 17,
   "rules_failed": [],
   "rules_untested": [],
@@ -209,6 +207,7 @@
     "p90": 4,
     "max": 4
   },
+  "heading": "N",
   "loops_close": true,
   "errors": 0
 }
