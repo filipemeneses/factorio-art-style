@@ -51,8 +51,10 @@ CLIPS = ("run", "feed", "death", "nest")
 TARGETS = CLIPS + ("icons",)
 LAYER_KINDS = ("main", "mask", "glow", "shadow")
 # packer options for creatures, see `pack:` in the spec to override. Contrast radius is in
-# sheet pixels: these sheets have twice the pixels per tile of a building's.
-PACK_DEFAULTS = {"highlights": 0.5, "cavity": 0.8, "edges": 0.35, "contrast_radius": 4.0, "clarity": 0.2}
+# sheet pixels: these sheets have twice the pixels per tile of a building's. Their renders write
+# no form passes: the contrast masks follow the image, as they were tuned.
+PACK_DEFAULTS = {"highlights": 0.5, "cavity": 0.8, "edges": 0.35, "contrast_radius": 4.0, "clarity": 0.2,
+                 "masks": "image"}
 PACK_KEYS = ("highlights", "sharpen", "clarity", "cavity", "edges", "contrast_radius")
 
 

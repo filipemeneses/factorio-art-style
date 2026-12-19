@@ -3,7 +3,7 @@ title: Reedworks II
 kind: building
 tiles: [5, 5]
 layout: tiles
-pack: {highlights: 0.4, cavity: 1.0, edges: 0.25, clarity: 0.3}
+pack: {highlights: 0.4, cavity: 1.0, edges: 0.25, clarity: 0.3, masks: image}
 loop: 24
 animation_speed: 0.2
 keywords: [cantilevered, overgrown, aerated]

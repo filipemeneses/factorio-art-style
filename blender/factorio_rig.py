@@ -74,6 +74,9 @@ DEFAULTS = {
     "contact_ao_distance": 0.45,   # metres; how far the dark skirt reaches from the base
     "integration_distance": 1.2,   # metres; for the separate integration_patch layer
     "main_emission": 0.0,          # emission multiplier in main passes (lamps "off", like vanilla)
+    "passes": True,                # main layers also write their form passes (FormPasses)
+    "pass_ao_distance": 0.2,       # metres; reach of the AO pass: crevices and contact lines, not whole undersides
+    "pass_height_m": 16.0,         # height pass: 16-bit value 65535 at this height
     "directions": 1,
     "direction_mode": "auto",      # "auto" | "4way" | "rotated"
     "pivot": "FA_Pivot",
@@ -1070,6 +1073,116 @@ class GroundShadowSwap:
 
 
 # --------------------------------------------------------------------------------------------
+# Form passes: what the packer's paint-over masks follow (AO and height passes, FFF-146, FFF-336)
+# --------------------------------------------------------------------------------------------
+FORM_PASSES = ("normal", "ao", "height", "id")
+
+
+class FormPasses:
+    """A main layer also writes the model's form for every frame, beside the image, as
+    `<layer>__passes/<direction>/<frame>_<name>.png`:
+
+    normal  world normal as 8-bit RGB, n * 0.5 + 0.5 (the shading normal: bevels included)
+    ao      ambient occlusion within `pass_ao_distance` metres, 8-bit grey (1 = open)
+    height  height above the ground, 16-bit grey, 65535 at `pass_height_m`
+    id      object number, 16-bit grey, 0 where no object is
+
+    Cycles gathers them in the same render, and a compositor File Output node writes them. The
+    packer builds its Multiply and Screen masks from them, so contrast follows form rather than
+    the colours of rust, grime or grain (tools/spritesheet.py form_masks). A scene that already
+    has a compositor keeps it and writes no passes: the packer then reads the image instead."""
+
+    def __init__(self, scene, cfg):
+        self.scene, self.vl = scene, bpy.context.view_layer
+        self.ok = getattr(scene, "compositing_node_group", False) is None     # Blender 5.0+ compositor API
+        if not self.ok:
+            log("no form passes: " + ("the scene has its own compositor" if hasattr(scene, "compositing_node_group")
+                                      else "they need Blender 5.0 or later") + " (the packer reads the image instead)")
+            return
+        vl = self.vl
+        self.flags = {k: getattr(vl, k) for k in ("use_pass_normal", "use_pass_position",
+                                                  "use_pass_ambient_occlusion", "use_pass_object_index")}
+        for k in self.flags:
+            setattr(vl, k, True)
+        ls = scene.world.light_settings
+        self.ao_distance, ls.distance = ls.distance, cfg["pass_ao_distance"]
+        self.use_comp, scene.render.use_compositing = scene.render.use_compositing, True
+        self.index = {}
+        for n, obj in enumerate(sorted(scene.objects, key=lambda o: o.name)):   # same numbers every run
+            self.index[obj.name] = obj.pass_index
+            obj.pass_index = n % 65535 + 1
+        tree = bpy.data.node_groups.new("FA_FormPasses", "CompositorNodeTree")
+        N, L = tree.nodes, tree.links
+        rl = N.new("CompositorNodeRLayers")
+        rl.layer = vl.name
+        fo = N.new("CompositorNodeOutputFile")
+        fo.format.media_type = "IMAGE"
+        fo.format.file_format = "PNG"
+        fo.format.color_mode = "RGB"
+        fo.format.color_depth = "8"
+        fo.save_as_render = False                       # data, not colour: no view transform
+
+        def math(op, a, b, clamp=False):
+            m = N.new("ShaderNodeMath")
+            m.operation, m.use_clamp = op, clamp
+            L.new(a, m.inputs[0])
+            m.inputs[1].default_value = b
+            return m.outputs[0]
+
+        enc = N.new("ShaderNodeVectorMath")
+        enc.operation = "MULTIPLY_ADD"
+        enc.inputs[1].default_value = enc.inputs[2].default_value = (0.5, 0.5, 0.5)
+        L.new(rl.outputs["Normal"], enc.inputs[0])
+        z = N.new("ShaderNodeSeparateXYZ")
+        L.new(rl.outputs["Position"], z.inputs[0])
+        sources = {"normal": enc.outputs[0], "ao": rl.outputs["Ambient Occlusion"],
+                   "height": math("DIVIDE", z.outputs["Z"], float(cfg["pass_height_m"]), clamp=True),
+                   "id": math("DIVIDE", rl.outputs["Object Index"], 65535.0)}
+        for name in FORM_PASSES:
+            item = fo.file_output_items.new("VECTOR" if name == "normal" else "FLOAT", name)
+            if name != "normal":
+                item.override_node_format = True
+                item.format.media_type = "IMAGE"
+                item.format.file_format = "PNG"
+                item.format.color_mode = "BW"
+                item.format.color_depth = "8" if name == "ao" else "16"
+            L.new(sources[name], fo.inputs[name])
+        self.tree, self.out = tree, fo
+        scene.compositing_node_group = tree
+
+    def frame(self, folder, i):
+        """Name the passes of the next render: folder/<i>_<name>.png."""
+        if self.ok:
+            self.out.directory = folder
+            self.out.file_name = f"{i:04d}_"
+
+    def restore(self):
+        if not self.ok:
+            return
+        self.scene.compositing_node_group = None
+        bpy.data.node_groups.remove(self.tree)
+        self.scene.render.use_compositing = self.use_comp
+        self.scene.world.light_settings.distance = self.ao_distance
+        for k, v in self.flags.items():
+            setattr(self.vl, k, v)
+        for name, v in self.index.items():
+            obj = bpy.data.objects.get(name)
+            if obj is not None:
+                obj.pass_index = v
+
+
+def form_pass_meta(rig, cfg):
+    """What the packer needs to read the passes: the camera's axes and the sun's direction in
+    world space (normals are world normals), and the height scale."""
+    cam = rig["camera"].rotation_euler.to_matrix()     # neither has a parent; matrix_world may be stale
+    sun = rig["sun"].rotation_euler.to_matrix() @ Vector((0.0, 0.0, 1.0))     # towards the sun
+    return {"names": list(FORM_PASSES), "height_m": float(cfg["pass_height_m"]),
+            "ao_distance": float(cfg["pass_ao_distance"]),
+            "camera_axes": [list(cam.col[0]), list(cam.col[1]), list(cam.col[2])],   # right, up, back
+            "sun": list(sun.normalized())}
+
+
+# --------------------------------------------------------------------------------------------
 # Frozen pass (blender/frost.py): Factorio's frozen_patch, lit like the main pass
 # --------------------------------------------------------------------------------------------
 FROZEN_LIGHTING = {"frozen": "main", "cover": "main"}
@@ -1307,6 +1420,9 @@ def render_entity(cfg, out_dir, only=None, scene=None):
             entries[layer["name"]]["flags"] = layer.get("flags", {})
 
     t0 = time.time()
+    pass_dirs = {}
+    if cfg["passes"]:
+        manifest["form_passes"] = form_pass_meta(rig, cfg)
     try:
         for layer in layers:
             fs, fe = layer_frames(scene, cfg, layer)
@@ -1324,6 +1440,9 @@ def render_entity(cfg, out_dir, only=None, scene=None):
                     frozen.enter(p)
                 mask_swap = MaskSwap(list(scene.objects)) if p == "mask" else None
                 casters = GroundShadowSwap(list(scene.objects)) if p == "shadow" else None
+                form = FormPasses(scene, cfg) if p == "main" and not frozen and cfg["passes"] else None
+                if form and form.ok:
+                    pass_dirs[layer["name"]] = subdir + "__passes"
                 try:
                     for k in range(n_dir):
                         if pivot is not None:
@@ -1339,6 +1458,8 @@ def render_entity(cfg, out_dir, only=None, scene=None):
                         for i, f in enumerate(range(fs, fe + 1)):
                             scene.frame_set(f)
                             scene.render.filepath = os.path.join(out_dir, subdir, str(k), f"{i:04d}.png")
+                            if form:
+                                form.frame(os.path.join(out_dir, subdir + "__passes", str(k)), i)
                             bpy.ops.render.render(write_still=True)
                         log(f"{subdir:>14} [{p}] dir {k + 1}/{n_dir}: {count} frame(s) "
                             f"({time.time() - t0:.0f}s elapsed)")
@@ -1347,6 +1468,8 @@ def render_entity(cfg, out_dir, only=None, scene=None):
                         mask_swap.restore()
                     if casters:
                         casters.restore()
+                    if form:
+                        form.restore()
                     if frozen and subdir == subpasses[-1][1]:
                         frozen.close()
             entries[layer["name"]] = {
@@ -1356,6 +1479,7 @@ def render_entity(cfg, out_dir, only=None, scene=None):
                 "frame_count": count,
                 "path": layer["name"],
                 "ao_path": layer["name"] + "__ao" if len(subpasses) > 1 and not frozen else None,
+                "passes_path": pass_dirs.get(layer["name"]),
                 **({"cover_path": subpasses[1][1], "cover_srgb": frozen.cover_srgb} if frozen else {}),
                 "collections": layer.get("collections"),
                 "holdout": layer.get("holdout"),

@@ -143,6 +143,12 @@ but flattened the highlights below every peer. An even softer packer (clarity 0.
 cavity 0.72) measured about the same on the chemical works and left the composter with too few
 near-black pixels (11 %). Turrets, vehicles and hand-made models keep the rig defaults.
 
+Since the renders carry form passes, the packer's masks follow the model, not its paint, and
+the building amounts moved to highlights 1.0, cavity 0.6 and edges 0.25. On the same controlled
+renders that kept both benchmarks in every band with fewer hard steps on the chemical works
+(4.6 % against 5.1 %) and its near-black share at the oil refinery's (21 %); the numbers are in
+[BENCHMARKS.md](BENCHMARKS.md#form-passes-2026-12-19).
+
 ---
 
 ## 4. Sprite layers (what vanilla ships)

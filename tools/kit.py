@@ -474,7 +474,7 @@ LOOK_HEADINGS = ("N", "NE", "E", "SE", "S", "SW", "W", "NW")   # the look's 8 di
 def packed_look(spec, render_dir, direction=0):
     """Frame 0 of a render's main layers, finished as the packer finishes the sprite."""
     import spritesheet                               # noqa: E402
-    argv = [x for k, v in pack_options(spec).items() for x in (f"--{k.replace('_', '-')}", v)]
+    argv = [x for k, v in pack_options(spec, render_dir).items() for x in (f"--{k.replace('_', '-')}", v)]
     return spritesheet.packed_still(render_dir, argv, direction)
 
 
@@ -618,22 +618,50 @@ def mod_paths(a, spec):
 #   With exposure +0.12 (BUILDING_RENDER) they kept the near-black share, hard 1 px steps and
 #   p95/p99 of the chemical works and composter within a few points of the oil refinery and
 #   assembling machine 2 (docs/STYLE_GUIDE.md section 3).
+# * masks: renders write form passes (blender/factorio_rig.py FormPasses), so cavity and edges
+#   follow the model's form, not its paint. A crevice there is darker than a rust patch was, so
+#   buildings take less cavity and more highlights; turrets and vehicles less cavity, vehicles
+#   more edges. Measured on the chemical works, composter, autocannon turret and ore hauler with
+#   their render and pack blocks left out: 17 of 17 metrics in the peers' bands for each
+#   (docs/BENCHMARKS.md, Form passes).
 PACK_DEFAULTS = {
+    "building": {"highlights": 1.0, "cavity": 0.6, "edges": 0.25, "clarity": 0.05},
+    "turret": {"highlights": 1.1, "cavity": 0.8, "edges": 0.5},
+    "vehicle": {"highlights": 1.2, "cavity": 0.45, "edges": 0.45, "clarity": 0.15},
+}
+# the defaults from when the masks followed the image's brightness: for renders without form
+# passes (before 2026-12-19, hand-made scenes with their own compositor) and `masks: image`
+IMAGE_PACK_DEFAULTS = {
     "building": {"highlights": 0.78, "cavity": 0.84, "edges": 0.14, "clarity": 0.05},
     "turret": {"highlights": 0.9, "cavity": 1.0, "edges": 0.5},
     "vehicle": {"highlights": 0.9, "cavity": 0.6, "edges": 0.3, "clarity": 0.15},
 }
 PACK_KEYS = ("highlights", "sharpen", "clarity", "cavity", "edges", "contrast_radius", "vapor_glow",
-             "texture_damping")
+             "texture_damping", "masks")
 
 
-def pack_options(spec):
-    """Packer options: the kind's defaults, then the spec's `pack:` block."""
-    opts = dict(PACK_DEFAULTS.get(spec.get("kind", "building"), PACK_DEFAULTS["building"]))
-    for key, val in (spec.get("pack") or {}).items():
+def has_form_passes(render_dir):
+    """Whether a render folder's main layers come with form passes for the packer's masks."""
+    path = Path(render_dir) / "manifest.json"
+    if not path.exists():
+        return False
+    man = json.loads(path.read_text(encoding="utf-8"))
+    return bool(man.get("form_passes")) and any(
+        layer.get("passes_path") for layer in man.get("layers", []) if layer.get("pass") == "main")
+
+
+def pack_options(spec, render_dir=None):
+    """Packer options: the kind's defaults for the masks the packer will use, then the spec's
+    `pack:` block. With no render folder to look at, the defaults assume form passes."""
+    pack = spec.get("pack") or {}
+    for key in pack:
         if key not in PACK_KEYS:
             sys.exit(f"pack: unknown option '{key}' ({', '.join(PACK_KEYS)})")
-        opts[key] = val
+    mode = pack.get("masks", "auto")
+    image = mode == "image" or (mode == "auto" and render_dir is not None and not has_form_passes(render_dir))
+    table = IMAGE_PACK_DEFAULTS if image else PACK_DEFAULTS
+    opts = dict(table.get(spec.get("kind", "building"), table["building"]))
+    opts.update(pack)
     return opts
 
 
@@ -646,7 +674,7 @@ def cmd_pack(a, spec, P):
         cmd = [sys.executable, str(PACKER), str(P.renders_for(suffix)), "--out", str(gfx),
                "--name", spec["name"] + suffix,
                "--mod-path", f"__{mod_name}__/graphics/entity/{spec.get('gfx', spec['name'])}", "--preview-dir", str(P.preview)]
-        for key, val in pack_options(spec).items():
+        for key, val in pack_options(spec, P.renders_for(suffix)).items():
             cmd += [f"--{key.replace('_', '-')}", str(val)]
         for r in a.reference or []:
             cmd += ["--reference", r]

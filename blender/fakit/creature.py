@@ -2016,6 +2016,7 @@ def base_config(spec, name, quick):
         "supersample": 2, "px_per_tile": r["px_per_tile"], "samples": 24 if quick else r["samples"],
         "denoise": True, "contact_ao": False, "directions": 4 if quick else r["directions"],
         "direction_mode": "rotated",
+        "passes": False,        # creatures keep the image's contrast masks (tools/creature_kit.py)
     }
 
 

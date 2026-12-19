@@ -337,6 +337,13 @@ Useful flags:
 
 Output: `renders/my_entity/<layer>/<direction>/<frame>.png` plus `manifest.json`.
 
+Main layers also write their **form passes** beside each frame, in
+`<layer>__passes/<direction>/<frame>_{normal,ao,height,id}.png`: world normals, ambient occlusion
+within 0.2 m (`pass_ao_distance`), height above the ground (16-bit, `pass_height_m`) and an object
+number (16-bit). They cost about a tenth more render time and leave the image as it was. The
+packer takes its contrast masks from them (section 5). `"passes": false` in the config skips
+them, as creatures do; a scene with its own compositor keeps it and gets no passes.
+
 ---
 
 ## 4. (Optional) paint-over, as Wube does
@@ -347,8 +354,8 @@ render is duplicated with *Multiply* and *Screen*, then painted through black ma
 * For static layers, open `renders/<entity>/base/0/0000.png` in Krita or Photoshop and paint. Keep
   the canvas size, and keep the file at 2× if you supersampled. Then run the packer.
 * For animated layers, do the same with a batch action or AE-style comp per frame. Or rely on the
-  packer's automatic stand-in for those masks: `--cavity` and `--edges` (Multiply into pixels
-  darker than their surroundings, Screen onto pixels lighter, at 1 to `--contrast-radius` px),
+  packer's automatic stand-in for those masks: `--cavity` and `--edges` (Multiply where the
+  form is darker than its surroundings, Screen where it is lighter, at 1 to `--contrast-radius` px),
   `--clarity` (local contrast) and `--highlights` (a Screen pass on bright local peaks, the
   paint-over's highlight strokes). `kit.py` sets them by kind ([SPEC.md](SPEC.md#kinds-and-what-gets-rendered)).
   `--sharpen` (a 1 px unsharp mask) is off by default: it adds the 1 px outlines and pixel noise
@@ -410,6 +417,15 @@ The packer also:
 * downsamples with premultiplied-alpha Lanczos;
 * adds local contrast and contrast masks (`--clarity`, `--cavity`, `--edges`) and, with
   `--highlights N`, screens bright local peaks toward white (main layers);
+* takes those masks from the form passes when the render has them (`--masks auto`, the
+  default). It shades the model in clay from the passes: sun and sky on the normals, darker in
+  the AO pass's crevices and just behind a part that stands in front (from the height and object
+  passes), with no paint, rust or grain. The clay image's band-pass between 1 and
+  `--contrast-radius` px is the mask, so a crevice darkens whatever its colour and a dark rust
+  patch on a flat plate doesn't. Without passes (hand-made scenes with their own compositor,
+  renders from before 2026-12-19) the masks follow the image's brightness, as `--masks image`
+  forces; `--masks passes` stops with an error instead. `kit.py` picks its pack defaults to
+  match ([SPEC.md](SPEC.md#kinds-and-what-gets-rendered));
 * makes shadows pure black with levelled alpha (`--shadow-levels`);
 * merges and levels contact AO (`--ao-levels`, `--ao-strength`);
 * trims every frame to one even-sized box;

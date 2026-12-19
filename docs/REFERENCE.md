@@ -233,6 +233,9 @@ Keep broad colour changes and local wear. If small marks still compete with
 the main forms, try `pack.texture_damping` between 0 and 1 on the rendered
 layers. Zero preserves the original pixels. Higher values attenuate low-contrast
 variation before the contrast pass, retaining alpha and strong highlights.
+With form masks (`pack.masks`, the default for new renders) the contrast pass no longer
+amplifies the marks, and about 0.05 less damping gives the same hard steps
+([BENCHMARKS.md](BENCHMARKS.md#form-passes-2026-12-19)).
 Compare the unfiltered and filtered sprites at 32 and 64 pixels per tile.
 Check the waterfall, fine rails and mist in motion as well as the still score.
 On Reedworks X, .83 softened the pressure vessel too much and pushed the still

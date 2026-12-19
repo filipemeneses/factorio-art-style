@@ -26,7 +26,7 @@ render:
   supersample: 2
   exposure: 0.08
   weathering: {chips: 0.55, streaks: 0.22, grain: 0.06, hue: 0.10, dust: 0.42, stains: 0.24, rust_tones: 0.35}
-pack: {highlights: 0.30, edges: 0.04, cavity: 0.50, clarity: 0.10}
+pack: {highlights: 0.30, edges: 0.04, cavity: 0.50, clarity: 0.10, masks: image}
 reference:
   regions:
     - {feature: Twisted helical vanes, box: [0.378, 0.055, 0.635, 0.645], parts: [rotor], decision: Four sleek Darrieus helical airfoil blades in a balanced vertical barrel curve around the mast, anchored at top, mid and bottom.}

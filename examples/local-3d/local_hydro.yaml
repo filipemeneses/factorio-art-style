@@ -8,7 +8,7 @@ title: River turbine station
 kind: building
 tiles: [4, 3]
 layout: metres
-pack: {highlights: 0.4, cavity: 1.0, edges: 0.25, clarity: 0.3}
+pack: {highlights: 0.4, cavity: 1.0, edges: 0.25, clarity: 0.3, masks: image}
 loop: 48
 animation_speed: 0.4
 keywords: [industrial, hydro, water, power]
