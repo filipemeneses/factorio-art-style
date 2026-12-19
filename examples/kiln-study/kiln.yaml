@@ -1,0 +1,30 @@
+# A first study from a measured drawing (docs/BLUEPRINTS.md): the experimental downdraft kiln of
+# the Jenkins Brick Company, Plant No. 2, Montgomery, Alabama (1906). HAER AL-185, sheet 10 of 12,
+# "Experimental Kiln, West Elevation, Plan and Section", delineated by Boris Deanovic, 1999.
+# Public domain (Historic American Engineering Record, National Park Service; Library of
+# Congress, https://www.loc.gov/item/al1289/). The 3840 px JPEG is Wikimedia Commons' rendition
+# of the Library's TIFF; download it into drawings/ (not committed):
+#   https://commons.wikimedia.org/wiki/File:Experimental_Kiln,_West_Elevation,_Plan_and_Section_-_Jenkins_Brick_Company,_Plant_No._2,_Furnace_Street,_Montgomery,_Montgomery_County,_AL_HAER_AL-185_(sheet_10_of_12).tif
+#
+#   python tools/kit.py blueprint make examples/kiln-study/kiln.yaml
+#
+# The sheet's graphic scale reads 0-5 ft over 267.5 px of this rendition (1/2" = 1'-0"). The west
+# elevation is the front: the kiln is round, so the section's outer outline is its side.
+name: kiln
+kind: building
+revolve: true               # round: each height is a disc of the elevations' half-width
+views:
+  front:                    # West Elevation, lower left
+    image: drawings/haer-al-185-sheet-10.jpg
+    crop: [456, 1512, 1512, 2160]
+    scale: "267.5 px = 5 ft"
+  side:                     # Section A, lower right: its outline, cut at grade above the flue
+    image: drawings/haer-al-185-sheet-10.jpg
+    crop: [2088, 1512, 3384, 2424]
+    scale: "267.5 px = 5 ft"
+    ground: 2134
+  top:                      # Plan, upper right: a cut plan, its wall ring broken by the doors
+    image: drawings/haer-al-185-sheet-10.jpg
+    crop: [2220, 283, 3264, 1284]
+    scale: "267.5 px = 5 ft"
+    convex: true

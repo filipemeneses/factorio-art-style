@@ -11,6 +11,8 @@
     python tools/kit.py verify SPEC.yaml --mod mods/my-mod  # lint, score, in game: one verify.md
     python tools/kit.py new    SPEC.yaml --copy assembling-machine/chemical-plant   # starter spec
     python tools/kit.py parts  [TYPE]                      # the part catalogue, one line a type
+    python tools/kit.py blueprint make STUDY.yaml          # measured drawings: hull and proportions
+                                                           # (tools/blueprint.py, docs/BLUEPRINTS.md)
 
 Everything generated goes into SPEC_DIR/build/ (ignored by git) except the packed sheets, which
 go into the mod, and the preview GIF, which goes into SPEC_DIR/preview/. render, pack, mod and
@@ -408,6 +410,9 @@ def cmd_look(a, spec, P):
     elif "" in shots:
         look_form(spec, P, shots[""][0], getattr(a, "blockout", False),
                   base_dir=shots["-pedestal"][0] if "-pedestal" in shots else None, directions=shots[""][2])
+    if spec.get("blueprint") and not P.facing:          # measured drawings (tools/blueprint.py)
+        import blueprint                                 # noqa: E402
+        blueprint.look_blueprint(spec, P, find_blender(a.blender))
     bg = (92, 82, 66, 255)
     path = None
     if "-remnants" in shots:                        # the corpse, beside the building's look
@@ -718,6 +723,11 @@ def cmd_verify(a, spec):
 
 
 def main(argv=None):
+    argv = sys.argv[1:] if argv is None else list(argv)
+    if argv[:1] == ["blueprint"]:                          # its own subcommands: tools/blueprint.py
+        sys.path.insert(0, str(ROOT / "tools"))
+        import blueprint                                    # noqa: E402
+        return blueprint.main(argv[1:])
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("command", choices=["build", "look", "render", "pack", "mod", "all", "verify", "new", "parts",
                                         "ref"])
