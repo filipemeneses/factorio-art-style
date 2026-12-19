@@ -320,7 +320,7 @@ class RotatedStarterTests(unittest.TestCase):
             for pid in ("chassis", "cab"):
                 self.assertGreater(ids[pid]["corner"], 0, pid)
             self.assertEqual((ids["rear"]["type"], ids["rear"]["axis"]), ("cylinder", "y"))     # round from behind
-            self.assertNotIn("rims", ids["rear"])
+            self.assertTrue(ids["rear"]["rims"])                               # lit ends since 5f49f7f
             self.assertLessEqual(ids["rear"]["radius"], ids["chassis"]["size"][0] / 2)
             self.assertGreater(ids["cab"]["at"][1], 0)                         # the cab is at the front
             self.assertTrue(ids["cab"]["mask"])
