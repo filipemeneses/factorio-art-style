@@ -178,6 +178,31 @@ render: {weathering: {chips: 1.4, rust_tones: 0.2, dust: 0.6}}
 Orange rust raises chroma and dust lowers it: if `score.py` says chroma is too high, lower
 `rust_tones` or raise `dust` before changing the palette.
 
+### Sky
+
+The rig lights every entity with the sun and a sky of one colour ([STYLE_GUIDE §3](STYLE_GUIDE.md#3-lighting-measured)).
+Metal and glass reflect that sky, so a mirror-like face shows the same grey whichever way it
+faces. `sky: gradient` gives reflections a sky that is brighter overhead than at the horizon, and
+leaves diffuse light on the calibrated uniform sky:
+
+```yaml
+render: {sky: gradient}            # the same as {sky: {ratio: 3, warm: 0.1}}
+```
+
+| Key | Default | Effect |
+|---|---|---|
+| `ratio` | 3 | zenith brightness over horizon brightness (3 is the CIE overcast sky) |
+| `warm` | 0.1 | the horizon warmer and the zenith cooler |
+
+Only glossy rays see the gradient: reflections, and refraction through glass or water. Its mean
+over the sky is the uniform sky's, and the ground plane still blocks everything below the horizon.
+It is off unless a spec asks for it (`sky: uniform`, the default), and no example uses it yet.
+In the controlled test painted faces moved by 0.01 or less. Copper, brass and glass gained a
+brighter highlight where they face the sky. The library's steel and pipe materials (metallic
+0.3–0.45, roughness 0.36 or more) gained 0.01–0.02 at most, and the turret, hauler and chemical
+works changed by 0.01 or less ([STYLE_GUIDE §3](STYLE_GUIDE.md#3-lighting-measured)). Try it on
+metal that really reflects.
+
 ### Frozen patch
 
 With Space Age, a building that has `heating_energy` freezes on Aquilo when it gets no heat.

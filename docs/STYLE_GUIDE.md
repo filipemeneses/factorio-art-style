@@ -149,6 +149,47 @@ renders that kept both benchmarks in every band with fewer hard steps on the che
 (4.6 % against 5.1 %) and its near-black share at the oil refinery's (21 %); the numbers are in
 [BENCHMARKS.md](BENCHMARKS.md#form-passes-2026-12-19).
 
+**Sky (measured 2026-12-19): not what makes metal read as paint.** Vanilla's metal is bright
+where it faces the sky and dark lower down. Down an east-west run of the game's pipe the value
+climbs from 0.46 at the top edge to 0.95 a quarter of the way down, then falls to 0.14–0.19. The
+band 20–45 % down averages 0.87 and the band 55–80 % down 0.32, a contrast of 0.55. The rig's sky
+is one colour, so a mirror-like face reflects the same grey whichever way it faces.
+`render: {sky: gradient}` ([SPEC](SPEC.md#sky)) shows reflections a sky that rises linearly with
+the sine of elevation to a zenith three times the horizon (the CIE overcast sky), with the uniform
+sky's mean, and leaves diffuse light on the uniform sky. A controlled test rendered a sphere, an
+upright cylinder, a bevelled box and bevelled pipes in each material at building exposure:
+
+| East-west pipe: band contrast / correlation with the game's pipe | Uniform | Gradient 3:1 | Gradient 6:1 |
+|---|---|---|---|
+| Game's pipe | 0.55 | | |
+| `pipe` (metallic 0.45, roughness 0.36) | 0.16 / 0.86 | 0.18 / 0.89 | 0.19 / 0.90 |
+| `bare_steel` (0.35, 0.38) | 0.18 / 0.85 | 0.20 / 0.87 | 0.21 / 0.88 |
+| `copper` (0.8, 0.35) | 0.14 / 0.85 | 0.19 / 0.90 | 0.22 / 0.92 |
+| `brass` (0.8, 0.35) | 0.20 / 0.91 | 0.25 / 0.94 | 0.27 / 0.95 |
+| `glass` (0.6, 0.12) | 0.10 / 0.76 | 0.13 / 0.84 | 0.14 / 0.87 |
+| blue and cream paint | 0.15–0.17 / 0.83–0.85 | 0.16–0.17 / 0.83–0.86 | 0.16–0.17 / 0.83–0.86 |
+
+Painted faces (top, west, east, south) stayed within 0.01. A gradient for every ray, scaled to
+keep a top face's light, darkened their east and south faces by 0.01–0.03 and reflected no
+better, so the option leaves diffuse light alone. Bare steel made reflective (metallic 0.85,
+roughness 0.3) went from correlation 0.83 to 0.92 at 6:1: the sky shows only in metal that reflects.
+
+On the examples' main layers (every direction, raw renders) the gradient moved no statistic by
+more than 0.01:
+
+| 3:1 / 6:1 against the uniform sky | Mean | p95 | p99 | Mean per-pixel change |
+|---|---|---|---|---|
+| Autocannon turret | +0.002 / +0.003 | +0.006 / +0.009 | +0.004 / +0.006 | 0.007 / 0.010 |
+| Ore hauler | +0.002 / +0.003 | +0.006 / +0.008 | +0.005 / +0.008 | 0.004 / 0.006 |
+| Chemical works, north base | +0.000 / +0.001 | 0 | 0 | 0.004 / 0.005 |
+| Reedworks v11, water layer | +0.006 / +0.009 | +0.004 | | fine detail ±0.0001 |
+
+The kit's metal reads as paint because the library's steel barely reflects, not because of the
+sky, and even copper and brass close only about a fifth of the gap to the game's pipe. The option
+stays off by default and changes no existing spec; it is not worth an in-game check until metal
+reflects. Physical water gains nothing visible either: its ripples tilt the reflection by a few
+degrees, too little for a smooth gradient to show, and the 6:1 sky only greys the pool slightly.
+
 ---
 
 ## 4. Sprite layers (what vanilla ships)
