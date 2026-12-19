@@ -249,8 +249,11 @@ scale is the sheet's graphic bar, 0–5 ft over 267.5 px.
     as the stone furnace's fire does.
   - **Stack:** a downdraft kiln draws through its floor to a stack, which the sheet leaves out
     below grade. It stands in the back corner (`chimney` on a brick base), where the smoke rises.
-  - **Brick:** concrete tinted brick-red, with heavy grain, soot stains and a few patches. The walls
-    are darker than the crown, which keeps vanilla's light top over darker walls at 16 px a tile.
+  - **Brick:** the `brick` material (coursed, `docs/SPEC.md`). The crown lays its courses in rings
+    and the drum's courses wrap it. Courses are 0.18 m, larger than life, as vanilla's stone furnace
+    draws its stones. The crown, stack and fireboxes are a paler brick than the walls: that keeps
+    vanilla's light top over darker walls, and gives the dome a sunlit side for the highlights.
+    The fittings are dark cast iron, and two hoops replace four, which hid the courses.
   - **Comparison:** the stack and the firebox housings are left out
     (`blueprint: {file: ..., skip: [...]}`). Against the drawings the build overlaps by 94 %
     (front), 93 % (side) and 94 % (top). Its height is 8 % over, from the raised crown;
@@ -258,16 +261,15 @@ scale is the sheet's graphic bar, 0–5 ft over 267.5 px.
   - **Score:** 7/7 rules and 17/17 metrics in band. The closest vanilla peers by the numbers are
     the storage tank, heat exchanger and beacon: a drum.
   - **In game:** it works beside the stone furnace (`kit.py verify`), and lint is clean. By day it
-    reads as a round brick kiln with its stack. It is darker and far less saturated than the stone
-    furnace's yellow stone (mean 0.38 against 0.47, chroma 14 against 31): the brick is held to
-    vanilla buildings' usual range. By night the two fire holes light the ground in front.
+    reads as a round brick kiln with a brick dome and stack, its bricks near the scale of the stone
+    furnace's stones. It is darker and less saturated than the stone furnace's yellow stone (mean
+    0.38 against 0.46, chroma 15 against 30): the brick is held to vanilla buildings' usual range.
+    By night the two fire holes light the ground in front.
   - **Still off:**
-    - Close up, the brick reads as a mottled render, not bricks.
+    - The ground dirt darkens the lower wall, so its courses read only near the top.
     - The fire is a steady glow that flickers, where the stone furnace has an animated flame.
-    - The rig's edge highlights give the crown's springing a pale, metal-like ring.
-  - **Missing:** a brick-coursing material. One course is about 1.5 px in game, so bricks would
-    have to be drawn larger than life, as vanilla's stone furnace draws its stones. Also a
-    `lathe` kit part, so that a spec could give a profile without a drawing.
+    - Form masks, the kit's default, flatten the dome's sunlit side, so it keeps image masks.
+  - **Missing:** a `lathe` kit part, so that a spec could give a profile without a drawing.
 
 ### Reactor containment: BWR Mark I
 

@@ -43,6 +43,18 @@ assert bpy.data.materials["FA_Paint_Green#6f6d48"] == paint
 rgb = paint.node_tree.nodes["FA_Paint"].outputs[0].default_value
 assert all(abs(a - b) < 1e-4 for a, b in zip(rgb[:3], fr.hex_lin("#6f6d48")))
 
+# Brick is coursed, tinted or not, and stays coursed when the library is rebuilt; paint is not.
+def coursed(mat):
+    nodes = {n.bl_idname for n in mat.node_tree.nodes}
+    return "ShaderNodeTexBrick" in nodes and "ShaderNodeBump" in nodes
+brick = fr.hex_material("#66463a", "FA_Brick")
+assert brick.name == "FA_Brick#66463a" and coursed(brick) and coursed(bpy.data.materials["FA_Brick"])
+assert not coursed(paint)
+fr.create_material_library()
+assert coursed(bpy.data.materials["FA_Brick#66463a"])
+bsdf = next(n for n in brick.node_tree.nodes if n.bl_idname == "ShaderNodeBsdfPrincipled")
+assert bsdf.inputs["Normal"].links[0].from_node.bl_idname == "ShaderNodeBump"   # joints sit back
+
 for bad, words in (({"paint": None}, "palette role 'paint' is empty"), ({"paint": "#12345"}, "six hex digits"),
                    ({"paint": "mask#123456"}, "a hex colour goes on")):
     try:

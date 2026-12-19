@@ -30,27 +30,30 @@ keywords: [fired, masonry, banded]
 # compared with the drawings, less what the sheet does not show: the stack and the firebox housings
 blueprint: {file: ../kiln-study/kiln.yaml, skip: [stack_base, stack, firebox_se, firebox_sw, firebox_ne, firebox_nw,
                                                   fire_e, fire_w]}
-palette: {paint: "concrete#66463a", light: "concrete#66463a", accent: red, frame: iron, metal: bare_steel, deck: "concrete#8a8070"}
+palette: {paint: "brick#7a5a4a", light: "brick#7a5a4a", accent: red, frame: iron, metal: steel, deck: "concrete#8a8070"}
 prototype:
   copy: furnace/stone-furnace
   crafting_categories: [smelting]
   crafting_speed: 1
-# fired brick: a rough, speckled face (grain), soot on the crown (stains), scorched and lime-bloomed
-# patches, and dust on the tops for the highlights
+# coursed brick (the `brick` material): the crown, stack and fireboxes paler, bleached by heat and
+# weather, which keeps vanilla's light top over darker walls and gives the dome its sunlit side;
+# the fittings dark cast iron. A rough, speckled face (grain), soot (stains), scorched and
+# lime-bloomed patches, and dust on the tops
 # the fire holes light the ground at night and flicker (kit_mod.py, LightDefinition per mouth)
 light: {intensity: 0.4, size: 4, color: [1.0, 0.55, 0.2]}
 render:
   weathering: {grain: 0.35, stains: 1.0, patches: 0.25, dust: 0.35, hue: 0.2, streaks: 0.3}
-# built and checked in game before form masks: keep the brightness masks it was packed with
+# image masks: form masks flatten the dome's sunlit side (highlights p99 0.765, under vanilla's
+# 0.779); with these it passes every metric, and it was checked in game with them
 pack: {masks: image}
 
 parts:
   # the drum: brick walls, darker than the crown (the walls take the smoke and the weather), and
-  # iron hoops. No iron ring at the top: on the drawing the crown springs from the wall's own top
-  # course (in the lathed crown), and a bright ring there read as a tank's lid. The front sits on
-  # the footprint's front edge.
-  - {id: drum, type: cylinder, at: [0, -0.29], radius: 0.95, height: 0.87, bands: 4,
-     paint: "concrete#5c4034", band_paint: "@frame"}
+  # two iron hoops (more hide the courses). No iron ring at the top: on the drawing the crown
+  # springs from the wall's own top course (in the lathed crown), and a bright ring there read as
+  # a tank's lid. The front sits on the footprint's front edge.
+  - {id: drum, type: cylinder, at: [0, -0.29], radius: 0.95, height: 0.87, bands: 2,
+     paint: "brick#5c4034", band_paint: "@frame"}
   # the crown, lathed from the drawing: the wall's top course, the ledge, the dome and the vent cap
   - {id: crown, type: mesh, file: meshes/kiln-crown.glb, on: drum.top, fit: box, size: [1.84, 1.84, 0.43],
      paint: "@paint"}
@@ -66,9 +69,9 @@ parts:
   - {id: stay_n2, type: beam, from: [-0.375, 0.35, 0], to: [-0.375, 0.35, 0.87], size: 0.05, paint: "@frame"}
 
   # the wicket: an arched doorway, bricked up in darker brick while the kiln fires
-  - {id: wicket, type: box, at: [0, -0.962], size: [0.46, 0.08, 0.4], paint: "concrete#6e4436"}
+  - {id: wicket, type: box, at: [0, -0.962], size: [0.46, 0.08, 0.4], paint: "brick#6e4436"}
   - {id: wicket_arch, type: cylinder, at: [0, -0.962], axis: y, radius: 0.23, height: 0.08, z: 0.17,
-     paint: "concrete#6e4436"}
+     paint: "brick#6e4436"}
 
   # four fireboxes at the diagonals, where the drawing's plan has them. There they sit inside the
   # thick wall; here they stand out of it as brick housings, which fill the footprint's corners and

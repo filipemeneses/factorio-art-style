@@ -35,8 +35,8 @@
   ],
   "closest": [
     "storage-tank",
-    "heat-exchanger",
-    "radar"
+    "assembling-machine-1",
+    "heat-exchanger"
   ],
   "source": "Frame 0, direction 0 (furnace)",
   "game_version": "2.1.25",
@@ -51,39 +51,39 @@
     "base"
   ],
   "metrics": {
-    "value_mean": 0.3577093183994293,
-    "value_p95": 0.6117647290229797,
-    "value_p99": 0.8832184672355652,
-    "bright_pct": 1.3028530068158513,
-    "chroma": 12.355430619312472,
-    "warmth": 0.1245785728096962,
-    "detail": 0.12068065255880356,
-    "shape_contrast": 0.1508987694978714,
-    "mid_detail": 0.04858124256134033,
-    "fine_coarse": 0.899413526058197,
-    "colour_grain": 3.784590005874634,
-    "hard_edges": 5.893791068794421,
-    "strong_pct": 2.0732494353017104,
+    "value_mean": 0.35500338673591614,
+    "value_p95": 0.686274528503418,
+    "value_p99": 0.7843137383460999,
+    "bright_pct": 0.3504531722054381,
+    "chroma": 13.114514689326448,
+    "warmth": 0.13489580154418945,
+    "detail": 0.1498199701309204,
+    "shape_contrast": 0.16900967061519623,
+    "mid_detail": 0.054738275706768036,
+    "fine_coarse": 1.0738904476165771,
+    "colour_grain": 4.85452127456665,
+    "hard_edges": 3.8833646869121203,
+    "strong_pct": 8.409567771716324,
     "cool_pct": 0.0,
-    "straight_pct": 26.31819219356311,
-    "outline_straight_pct": 50.80213903743316,
-    "pixels": 16579
+    "straight_pct": 22.758620689655174,
+    "outline_straight_pct": 53.380782918149464,
+    "pixels": 16550
   },
   "rule_measures": {
-    "light": 1.1650189889801874,
-    "light_halves": 0.10626015067100525,
-    "light_shading": 0.5824871063232422,
-    "light_runs": 0.19012218713760376,
+    "light": 1.1087424026595223,
+    "light_halves": 0.13218766450881958,
+    "light_shading": 0.47796931862831116,
+    "light_runs": 0.15726178884506226,
     "size": 1.015625,
     "footprint": 0.015625,
-    "shadow_dx": 0.3966517034491712,
+    "shadow_dx": 0.3967677895909383,
     "shadow_right": 1.296875,
     "shadow_value": 0.0,
     "shadow_alpha": 1.0
   },
   "rules": {
     "light": {
-      "value": "+1.17",
+      "value": "+1.11",
       "ok": true,
       "target": "west-light index > 0"
     },
@@ -200,7 +200,7 @@
       true
     ]
   },
-  "palette_distance": 3.534777208679234,
+  "palette_distance": 3.064515682859666,
   "palette_band": [
     0.0,
     6.93340285930738,

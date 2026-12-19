@@ -112,7 +112,7 @@ and the solver lets the loop settle from there. The autocannon turret's `ammo-fe
 ## Palette roles
 
 A material is a library name (`blue`, `cream`, `green`, `red`, `steel`, `bare_steel`, `iron`, `copper`, `brass`, `pipe`, `pipe_flange`,
-`concrete`, `rubber`, `hazard`, `mask`, `glass`, `ore_iron`, `ore_copper`, `coal`, `stone`,
+`concrete`, `rubber`, `hazard`, `mask`, `glass`, `ore_iron`, `ore_copper`, `coal`, `stone`, `brick`,
 `lamp_green`, `lamp_orange`, `lamp_blue`, `lamp_red`) or a **role** written `"@role"`. Parts
 default to roles, so the spec's `palette:` re-themes everything at once.
 
@@ -146,6 +146,13 @@ vehicles it carries the brightest pixels, as on vanilla's gun turret and car; it
 roofs and bumpers. Hazard stripes (`@trim`) are high-contrast and saturated, so use them sparingly
 on small entities: one band on a turret pedestal was enough to push colour and fine detail
 past vanilla's.
+
+`brick` is coursed masonry, for kilns, furnaces and stacks; tint it as `brick#66463a`. On walls
+the courses wrap each part round its own upright axis, so a drum's bricks narrow toward its
+silhouette. On domes they run in rings, and on flat tops square to the part. Joints are dark and
+recessed, bricks vary in tone, and worn edges turn pale clay instead of metal. A course is 0.18 m,
+about 4 px at the game's normal zoom, like the stone furnace's stones (`BRICK` in
+`blender/factorio_rig.py`). Iron hoops (`bands`) compete with the courses: use two or three.
 
 ### Weathering
 

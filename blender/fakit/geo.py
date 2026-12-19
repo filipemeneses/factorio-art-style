@@ -21,6 +21,7 @@ PALETTE = {
     "lamp_green": "FA_Lamp_Green", "lamp_orange": "FA_Lamp_Orange",
     "lamp_blue": "FA_Lamp_Blue", "lamp_red": "FA_Lamp_Red",
     "glass": "FA_Glass", "ore_iron": "FA_Ore_Iron", "ore_copper": "FA_Ore_Copper", "coal": "FA_Coal", "stone": "FA_Stone",
+    "brick": "FA_Brick",
 }
 # Palette roles. Parts default to "@role" materials, so one `palette:` block in a spec re-themes
 # the whole entity. These defaults are the Nauvis-industrial look: blue-grey paint, cream
