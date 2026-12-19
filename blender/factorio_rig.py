@@ -66,6 +66,7 @@ DEFAULTS = {
     "sun_color": [1.0, 0.96, 0.90],
     "world_color": [0.78, 0.82, 0.90],
     "world_strength": 0.55,
+    "sky": None,                   # None: one world colour; "gradient" or a SKY mapping (setup_world)
     "view_transform": "Standard",
     "look": "Medium High Contrast",
     "exposure": -0.2,
@@ -215,6 +216,44 @@ def _grid_mesh(name, width, depth, cell_w, cell_d, center):
     return me
 
 
+# A sky for reflections that is brighter overhead than at the horizon: `sky: gradient`
+# (docs/STYLE_GUIDE.md section 3). The calibrated world is one colour, so every mirror-like surface
+# reflects the same grey. Here radiance rises linearly with the sine of elevation from the horizon to
+# the zenith, as in the CIE standard overcast sky (ratio 3), with the uniform world's mean over the
+# hemisphere. Only glossy rays (reflections, and refraction through glass or water) see it: diffuse
+# light keeps the calibrated world. A gradient for every ray darkened the shaded sides of paint by
+# 0.01-0.03 and reflected no better. The ground plane still blocks everything below the horizon.
+SKY = {
+    "ratio": 3.0,          # zenith / horizon radiance
+    "warm": 0.1,           # the horizon warmer and the zenith cooler by this much (red and blue)
+}
+
+
+def sky_settings(cfg):
+    """None for the calibrated one-colour world, else the gradient's SKY settings."""
+    s = cfg.get("sky")
+    if s in (None, False, "uniform"):
+        return None
+    if s in (True, "gradient"):
+        s = {}
+    if not isinstance(s, dict):
+        raise ValueError(f"sky: use uniform, gradient or a mapping of {', '.join(SKY)}, not {s!r}")
+    unknown = sorted(set(s) - set(SKY))
+    if unknown:
+        raise ValueError(f"sky: unknown key {', '.join(unknown)} (use {', '.join(SKY)})")
+    out = {**SKY, **s}
+    if not float(out["ratio"]) >= 1.0 or not 0.0 <= float(out["warm"]) < 1.0:
+        raise ValueError("sky: ratio is at least 1 and warm between 0 and 1")
+    return out
+
+
+def sky_levels(ratio):
+    """(horizon, zenith) radiance as multiples of the uniform world's, L = h + (z - h) sin(elev),
+    with the same mean over the upper hemisphere: a mirror ball sees the same total sky."""
+    h = 2.0 / (1.0 + ratio)              # integral of L(s) ds over [0, 1] = 1
+    return h, ratio * h
+
+
 def setup_world(scene, cfg):
     world = bpy.data.worlds.get("FA_World") or bpy.data.worlds.new("FA_World")
     nt = node_tree_of(world)
@@ -224,8 +263,38 @@ def setup_world(scene, cfg):
         bg = nt.nodes.new("ShaderNodeBackground")
         out = nt.nodes.new("ShaderNodeOutputWorld")
         nt.links.new(bg.outputs["Background"], out.inputs["Surface"])
-    bg.inputs["Color"].default_value = (*cfg["world_color"], 1.0)
-    bg.inputs["Strength"].default_value = cfg["world_strength"]
+    for n in [n for n in nt.nodes if n.name.startswith("FA_Sky")]:
+        nt.nodes.remove(n)
+    base = cfg["world_color"]
+    bg.inputs["Color"].default_value = (*base, 1.0)
+    bg.inputs["Strength"].default_value = cfg["world_strength"]   # configure_pass switches it per pass
+    sky = sky_settings(cfg)
+    if sky is not None:
+        N, L = nt.nodes, nt.links
+
+        def node(kind, name, x, y):
+            n = N.new(kind)
+            n.name, n.label, n.location = name, name, (x, y)
+            return n
+        h, z = sky_levels(float(sky["ratio"]))
+        w = float(sky["warm"])
+        coord = node("ShaderNodeTexCoord", "FA_Sky_Coord", -900, 300)
+        sep = node("ShaderNodeSeparateXYZ", "FA_Sky_Up", -700, 300)
+        L.new(coord.outputs["Generated"], sep.inputs[0])      # in a world: the ray's direction
+        grad = node("ShaderNodeMix", "FA_Sky_Gradient", -500, 300)
+        grad.data_type, grad.clamp_factor = "RGBA", True      # below the horizon: the horizon
+        L.new(sep.outputs["Z"], grad.inputs["Factor"])
+        sock(grad.inputs, "A").default_value = (base[0] * h * (1 + w), base[1] * h, base[2] * h * (1 - w), 1.0)
+        sock(grad.inputs, "B").default_value = (base[0] * z * (1 - 0.6 * w), base[1] * z,
+                                                base[2] * z * (1 + 0.6 * w), 1.0)
+        path = node("ShaderNodeLightPath", "FA_Sky_Path", -500, 0)
+        pick = node("ShaderNodeMix", "FA_Sky_Rays", -300, 200)
+        pick.data_type = "RGBA"
+        L.new(path.outputs["Is Glossy Ray"], pick.inputs["Factor"])
+        sock(pick.inputs, "A").default_value = (*base, 1.0)
+        L.new(sock(grad.outputs, "Result"), sock(pick.inputs, "B"))
+        L.new(sock(pick.outputs, "Result"), bg.inputs["Color"])
+        log(f"sky: gradient {sky['ratio']}:1 in reflections, horizon {h:.2f} and zenith {z:.2f} x the uniform world")
     scene.world = world
     return bg
 
