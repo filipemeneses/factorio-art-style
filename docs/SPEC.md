@@ -97,6 +97,14 @@ report notes each draped part's length and how many of its nodes rest on parts.
 Put the held points on or just above the surfaces the path crosses: a point inside a part kinks
 the path where its neighbours are pushed out.
 
+A free loop, as vanilla's gun turret hangs its belt off the ammo box: a slack span hangs under
+the straight line between its held ends, which is usually behind the part it leaves. Hold a
+second point a few centimetres out from where the belt leaves (a lead: two held points fix the
+direction it sets off in), hold a clip where the loop should come back, and put one free point
+(left out of a `pin:` list) at the loop's bottom: the path through it sets the loop's length,
+and the solver lets the loop settle from there. The autocannon turret's `ammo-feed` does this
+(`pin: [0, 1, 3, 4]`, stiffness 0.8); guiding the bottom lower dangled it to the pedestal.
+
 ## Palette roles
 
 A material is a library name (`blue`, `cream`, `green`, `red`, `steel`, `bare_steel`, `iron`, `copper`, `brass`, `pipe`, `pipe_flange`,
