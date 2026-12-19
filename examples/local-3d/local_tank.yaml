@@ -6,7 +6,7 @@ title: Local-3D pressure tank
 kind: building
 tiles: [3, 3]
 layout: metres
-pack: {highlights: 0.4, cavity: 1.0, edges: 0.25, clarity: 0.3}
+pack: {highlights: 0.4, cavity: 1.0, edges: 0.25, clarity: 0.3, masks: image}
 palette: {paint: steel, light: cream, accent: red, frame: iron, metal: steel}
 render: {exposure: -0.2, samples: 32}
 

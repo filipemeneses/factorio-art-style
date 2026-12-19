@@ -28,7 +28,7 @@ prototype:                     # what the generated mod copies from vanilla
   crafting_speed: 1
 render: {samples: 96}          # any factorio_rig config key (see WORKFLOW.md); buildings start at exposure 0.12
 pack: {edges: 0.1}             # packer options: highlights, cavity, edges, contrast_radius,
-                               # clarity, sharpen, vapor_glow (see below)
+                               # clarity, sharpen, vapor_glow, texture_damping, masks (see below)
 frozen: {snow: 0.65}           # buildings: also render Space Age's frozen patch (below)
 remnants: true                 # buildings: also render the corpse it leaves when destroyed
 reference: {image: reference.png, features: [twin stacks, drum on a toothed wheel]}
@@ -432,13 +432,21 @@ the compiler checks the result:
 
 | Option | What it does | building | turret | vehicle |
 |---|---|---|---|---|
-| `cavity` | Multiply into pixels darker than their surroundings (gaps, undersides) | 0.84 | 1.0 | 0.6 |
-| `edges` | Screen onto pixels lighter than their surroundings (rims, lit edges) | 0.14 | 0.5 | 0.3 |
+| `cavity` | Multiply where the form is darker than its surroundings (crevices, gaps behind parts, shaded sides) | 0.6 | 0.8 | 0.45 |
+| `edges` | Screen where the form is lighter than its surroundings (sunlit rims and edges) | 0.25 | 0.5 | 0.45 |
 | `contrast_radius` | scale of those two masks, in px | 3 | 3 | 3 |
 | `clarity` | local contrast at about 6 px | 0.05 | 0.3 | 0.15 |
-| `highlights` | Screen pass on bright local peaks (the paint-over's highlight strokes) | 0.78 | 0.9 | 0.9 |
+| `highlights` | Screen pass on bright pixels where the form peaks (the paint-over's highlight strokes) | 1.0 | 1.1 | 1.2 |
 | `sharpen` | 1 px unsharp mask | 0 | 0 | 0 |
 | `vapor_glow` | [Cool light scattered by working plumes](REFERENCE.md#hammered-metal-and-lit-mist), 0–1 | 0 | — | — |
+| `masks` | where `cavity`, `edges` and `highlights` look: `auto` (the render's form passes when it has them), `image` (the image's brightness), `passes` (error without them) | auto | auto | auto |
+
+The masks follow the model's form passes ([WORKFLOW.md](WORKFLOW.md#5-pack)): a crevice
+darkens whatever its paint, and a rust patch on a flat plate doesn't. With `masks: image`, or a
+render without form passes, `kit.py` uses the defaults tuned on the image's brightness instead:
+cavity 0.84 / 1.0 / 0.6, edges 0.14 / 0.5 / 0.3 and highlights 0.78 / 0.9 / 0.9 (building /
+turret / vehicle), clarity as above. Specs packed before form passes pin `masks: image`, so
+their look stays as accepted.
 
 They match vanilla's measured pixel feel ([STYLE_GUIDE.md](STYLE_GUIDE.md#pixel-feel-measured)):
 buildings reach p99 value 0.84–0.98 while the gun turret, laser turret, car and tank all reach 1.0;

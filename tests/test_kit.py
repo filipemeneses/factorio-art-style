@@ -1,5 +1,6 @@
 import contextlib
 import io
+import json
 import os
 import sys
 import tempfile
@@ -150,7 +151,24 @@ class BuildingDefaultTests(unittest.TestCase):
         self.assertEqual(self.load("name: m\nrender: {exposure: -0.2}\n")["render"]["exposure"], -0.2)
         opts = kit.pack_options(spec)
         self.assertEqual((opts["highlights"], opts["cavity"], opts["edges"], opts["clarity"]),
-                         (0.78, 0.84, 0.14, 0.05))
+                         (1.0, 0.6, 0.25, 0.05))
+
+    def test_pack_defaults_follow_the_masks(self):
+        """Renders without form passes, and specs that ask for image masks, keep the defaults
+        tuned on the image's brightness; the spec's own values win either way."""
+        spec = self.load("name: m\npack: {edges: 0.3}\n")
+        with tempfile.TemporaryDirectory() as tmp:
+            old, new = Path(tmp, "old"), Path(tmp, "new")
+            for d, man in ((old, {"layers": [{"pass": "main", "passes_path": None}]}),
+                           (new, {"form_passes": {"names": ["normal"]},
+                                  "layers": [{"pass": "main", "passes_path": "base__passes"}]})):
+                d.mkdir()
+                (d / "manifest.json").write_text(json.dumps(man))
+            self.assertEqual(kit.pack_options(spec, old)["cavity"], 0.84)
+            self.assertEqual(kit.pack_options(spec, new)["cavity"], 0.6)
+            self.assertEqual(kit.pack_options(spec, new)["edges"], 0.3)
+        pinned = self.load("name: m\npack: {masks: image}\n")
+        self.assertEqual(kit.pack_options(pinned)["cavity"], 0.84)
 
     def test_turrets_keep_the_rig_render_defaults(self):
         spec = self.load("name: m\nkind: turret\n")

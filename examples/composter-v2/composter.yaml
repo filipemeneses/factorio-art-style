@@ -12,7 +12,7 @@ prototype:
   crafting_categories: [composting]
   crafting_speed: 1
 render: {device: cpu, samples: 12, supersample: 1, exposure: .16, weathering: {chips: .95, streaks: .9, grain: .07, hue: .19, dust: .32}}
-pack: {clarity: 0.3, texture_damping: .35, edges: .17, highlights: .68, cavity: .58}
+pack: {clarity: 0.3, texture_damping: .35, edges: .17, highlights: .68, cavity: .58, masks: image}
 reference:
   regions:
     - {feature: Feed hopper, box: [.18,.17,.4,.39], parts: [hopper, shredder], decision: Raise the timber charge above the rear grinder.}

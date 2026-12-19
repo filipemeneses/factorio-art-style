@@ -212,13 +212,164 @@ def highlights(arr, amount, lo=0.45, hi=0.85, sigma=2.0):
     return np.concatenate([np.clip(rgb + m * (screen - rgb), 0, 1), arr[..., 3:4]], axis=2)
 
 
-def process(arr, kind, args):
+# ---------------------------------------------------------------------------------------------
+# form masks: the paint-over masks from the model's passes (blender/factorio_rig.py FormPasses)
+# ---------------------------------------------------------------------------------------------
+SEAM_DEPTH_M = 0.03         # across an object boundary, a part this much nearer stands in front
+AO_OPEN, AO_SHUT = 0.92, 0.35   # AO pass: open surface, fully occluded crevice
+# the clay image: sky share of the light, and how dark a full crevice and a seam go
+CLAY_AMBIENT, CLAY_AO, CLAY_SEAM = 0.3, 0.8, 0.6
+MASK_NAMES = ("seam", "occluded", "clay", "coverage")
+
+
+def load_passes(folder, i, meta):
+    """Frame i's form passes at render size: world normals, AO (1 = open), height in metres and
+    the object number (0 = nothing)."""
+    def read(name):
+        return Image.open(os.path.join(folder, f"{i:04d}_{name}.png"))
+    ids = np.asarray(read("id"), np.int32)
+    n = np.asarray(read("normal").convert("RGB"), np.float32) / 255.0 * 2.0 - 1.0
+    return {"normal": n * (ids > 0)[..., None], "id": ids,
+            "axes": np.asarray(meta["camera_axes"], np.float32),     # right, up, back in world space
+            "ao": np.asarray(read("ao").convert("L"), np.float32) / 255.0,
+            "height": np.asarray(read("height"), np.float32) / 65535.0 * float(meta["height_m"]),
+            "sun": np.asarray(meta["sun"], np.float32)}
+
+
+def _box(x, ss):
+    """Mean over ss x ss blocks: a render-size mask at sprite size."""
+    if ss <= 1:
+        return x
+    h, w = x.shape[0] // ss * ss, x.shape[1] // ss * ss
+    return x[:h, :w].reshape(h // ss, ss, w // ss, ss).mean(axis=(1, 3))
+
+
+def form_masks(p, ss, px_per_m):
+    """_form_masks() over the part of the canvas the model covers (a moving part covers little),
+    returned at full sprite size."""
+    on = p["id"] > 0
+    H, W = on.shape
+    out_shape = (H // ss, W // ss)
+    rows, cols = np.nonzero(on.any(axis=1))[0], np.nonzero(on.any(axis=0))[0]
+    if not len(rows):
+        return {k: np.zeros(out_shape, np.float32) for k in MASK_NAMES}
+    m = 4 * ss
+    y0, x0 = max(0, (rows[0] - m) // ss * ss), max(0, (cols[0] - m) // ss * ss)
+    y1, x1 = min(H // ss * ss, -(-(rows[-1] + 1 + m) // ss) * ss), min(W // ss * ss, -(-(cols[-1] + 1 + m) // ss) * ss)
+    sub = {k: v[y0:y1, x0:x1] if isinstance(v, np.ndarray) and v.shape[:2] == (H, W) else v for k, v in p.items()}
+    out = {}
+    for k, v in _form_masks(sub, ss, px_per_m).items():
+        out[k] = np.zeros(out_shape, np.float32)
+        out[k][y0 // ss:y1 // ss, x0 // ss:x1 // ss] = v
+    return out
+
+
+def _form_masks(p, ss, px_per_m):
+    """Masks that follow form, from the passes at render size, returned at sprite size (0-1):
+
+    seam     the part behind an object boundary, within a sprite pixel of the part in front
+    occluded the AO pass, open surface 0 to crevice 1
+    clay     the model in clay: lit by the sun and the sky, darkened by both: no paint, rust
+             or grain, so its local contrast is the form's alone
+    coverage the share of each sprite pixel the model covers"""
+    n, ids, h = p["normal"], p["id"], p["height"]
+    on = ids > 0
+    # Distance along the view, from the height and the pixel's place on screen (orthographic):
+    # world z = x right_z + s up_z + depth forward_z. Only differences between neighbours count.
+    right, up, back = p["axes"]
+    rows, cols = np.indices(ids.shape, dtype=np.float32)
+    depth = (h - cols / px_per_m * right[2] + rows / px_per_m * up[2]) / -back[2]
+    near = [(0, 1), (0, -1), (1, 0), (-1, 0)]
+    seam = np.zeros(ids.shape, np.float32)
+    for dy, dx in near:          # one surface changes depth by about a pixel per pixel: past that
+        oid = np.roll(ids, (-dy, -dx), axis=(0, 1))
+        jump = depth - np.roll(depth, (-dy, -dx), axis=(0, 1)) - 1.5 / px_per_m
+        step = np.clip(jump / SEAM_DEPTH_M, 0, 1)
+        seam = np.maximum(seam, np.where(on & (oid > 0) & (oid != ids), step * step * (3 - 2 * step), 0.0))
+    edge = seam
+    for k in range(1, max(1, int(ss))):              # widen to a sprite pixel, inside the part behind
+        grown = np.zeros_like(seam)
+        for dy, dx in near:
+            same = np.roll(ids, (dy, dx), axis=(0, 1)) == ids
+            grown = np.maximum(grown, np.where(same, np.roll(edge, (dy, dx), axis=(0, 1)), 0.0))
+        edge = grown
+        seam = np.maximum(seam, grown * (1.0 - k / ss))
+    occluded = np.clip((AO_OPEN - p["ao"]) / (AO_OPEN - AO_SHUT), 0, 1) * on
+    sky = 0.5 + 0.5 * n[..., 2]
+    sun = np.clip(n @ p["sun"], 0, 1)
+    clay = (CLAY_AMBIENT * sky + (1 - CLAY_AMBIENT) * sun) * (1 - CLAY_AO * occluded) * (1 - CLAY_SEAM * seam)
+    return {"seam": _box(seam, ss), "occluded": _box(occluded, ss), "clay": _box(clay * on, ss),
+            "coverage": _box(on.astype(np.float32), ss)}
+
+
+def layer_masks(rdir, manifest, layer, direction, args):
+    """frame index -> form_masks() for one layer and direction, or None when the contrast passes
+    read the image: `--masks image`, or a render without form passes (hand-made scenes with their
+    own compositor, renders before 2026-12-19)."""
+    mode = getattr(args, "masks", "auto")
+    meta, folder = manifest.get("form_passes"), layer.get("passes_path")
+    if mode == "image" or layer["pass"] != "main":
+        return None
+    if not (meta and folder):
+        if mode == "passes":
+            raise SystemExit(f"layer {layer['name']}: the render has no form passes "
+                             "(render it again, or pack with --masks image)")
+        return None
+    path = os.path.join(rdir, folder, str(direction))
+    ss = int(manifest["supersample"])
+    px_per_m = float(manifest.get("px_per_tile", 64)) * ss
+    return lambda i: form_masks(load_passes(path, i, meta), ss, px_per_m)
+
+
+def _clay_band(masks, s1, s2):
+    """Band-pass of the clay image between s1 and s2 px (0 = unblurred), blurred within the
+    silhouette only."""
+    cov = masks["coverage"]
+
+    def blur(x, s):
+        return (gaussian(x, s) / np.maximum(gaussian(cov, s), 1e-4)) if s > 0 else x / np.maximum(cov, 1e-4)
+    return blur(masks["clay"], s1) - blur(masks["clay"], s2)
+
+
+def form_contrast(arr, masks, cavity, edges, radius=3.0):
+    """contrast() with the clay image's band-pass for masks: Multiply where the form is darker
+    than its surroundings (crevices, seams, shaded sides), Screen where it is lighter (sunlit
+    edges). A dark rust patch or a speck of grain is not a crevice here."""
+    if cavity <= 0 and edges <= 0:
+        return arr
+    rgb = arr[..., :3]
+    d = _clay_band(masks, 1.0, radius)
+    dark, lit = (np.clip(-d * 8.0, 0, 1) * cavity)[..., None], (np.clip(d * 8.0, 0, 1) * edges)[..., None]
+    rgb = rgb + dark * (rgb * rgb - rgb) + lit * ((1 - (1 - rgb) ** 2) - rgb)
+    return np.concatenate([np.clip(rgb, 0, 1), arr[..., 3:4]], axis=2)
+
+
+def form_highlights(arr, masks, amount, lo=0.45, hi=0.85):
+    """highlights() with the local-peak test taken from the clay image: bright pixels where the
+    form is lighter than around it get the full Screen, bright flat paint a third of it."""
+    if amount <= 0:
+        return arr
+    rgb = arr[..., :3]
+    lum = (rgb * [0.2126, 0.7152, 0.0722]).sum(2)
+    t = np.clip((lum - lo) / (hi - lo), 0, 1)
+    peak = np.clip(_clay_band(masks, 0.0, 2.0) * 8.0 + 0.35, 0, 1)
+    m = (amount * t * t * (3 - 2 * t) * peak)[..., None]
+    screen = 1 - (1 - rgb) * (1 - rgb)
+    return np.concatenate([np.clip(rgb + m * (screen - rgb), 0, 1), arr[..., 3:4]], axis=2)
+
+
+def process(arr, kind, args, masks=None):
+    """masks: form_masks() of this frame; main layers then take their contrast from form."""
     if kind != "glow":                       # drop denoiser speckle (alpha 1/255) everywhere
         arr = arr.copy()
         arr[..., 3] = np.where(arr[..., 3] < 2 / 255, 0, arr[..., 3])
     if kind == "main":
         arr = damp_texture(arr, getattr(args, "texture_damping", 0))
         arr = sharpen(arr, args.sharpen, args.clarity)
+        if masks is not None:
+            arr = form_contrast(arr, masks, getattr(args, "cavity", 0.0), getattr(args, "edges", 0.0),
+                                getattr(args, "contrast_radius", 3.0))
+            return form_highlights(arr, masks, getattr(args, "highlights", 0.0))
         arr = contrast(arr, getattr(args, "cavity", 0.0), getattr(args, "edges", 0.0),
                        getattr(args, "contrast_radius", 3.0))
         return highlights(arr, getattr(args, "highlights", 0.0))
@@ -898,6 +1049,10 @@ def parser():
                     help="scale of the contrast masks in px; they act between 1 px and this")
     ap.add_argument("--highlights", type=float, default=0.0,
                     help="Screen highlight pass on bright local peaks (main), 0-1.5")
+    ap.add_argument("--masks", choices=("auto", "passes", "image"), default="auto",
+                    help="what the cavity, edges and highlight masks follow: the render's form passes "
+                         "(normals, AO, height, object boundaries) or the image's brightness. auto: the "
+                         "passes when the render has them")
     ap.add_argument("--vapor-glow", type=float, default=0,
                     help="fraction of working plume colour retained after dark, 0-1")
     ap.add_argument("--shadow-levels", type=float, nargs=2, default=[0.06, 0.80], metavar=("LO", "HI"))
@@ -935,7 +1090,8 @@ def packed_still(render_dir, argv=(), direction=0):
         if ao and args.ao_strength > 0:
             frame = merge_contact_ao(frame, load_frame(ao[0], ss), args)
         sigma = (layer.get("flags") or {}).get("soften_px")
-        frame = soften(frame, sigma) if sigma else process(frame, "main", args)
+        masks = None if sigma else layer_masks(rdir, manifest, layer, direction, args)
+        frame = soften(frame, sigma) if sigma else process(frame, "main", args, masks and masks(0))
         im = Image.fromarray((np.clip(frame, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA")
         out = im if out is None else Image.alpha_composite(out, im)
     return out
@@ -996,10 +1152,11 @@ def main(argv=None):
                                 for f, c in zip(frames, cover_files)])
                 continue
             sigma = (layer.get("flags") or {}).get("soften_px")
+            masks = None if sigma else layer_masks(rdir, manifest, layer, d, args)
             if sigma and kind == "main":
                 per_dir.append([soften(f, sigma) for f in frames])
             else:
-                per_dir.append([process(f, kind, args) for f in frames])
+                per_dir.append([process(f, kind, args, masks and masks(i)) for i, f in enumerate(frames)])
             if args.vapor_glow and lname == "vapor":
                 for i, frame in enumerate(per_dir[-1]):
                     per_dir[-1][i], light = split_vapor(frame, args.vapor_glow)

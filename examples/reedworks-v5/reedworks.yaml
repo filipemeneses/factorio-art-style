@@ -8,7 +8,7 @@ animation_speed: 0.2
 keywords: [cantilevered, overgrown, aerated]
 palette: {paint: green, frame: iron, accent: red}
 mask: false
-pack: {clarity: .05, edges: .14, cavity: .84, highlights: .78}
+pack: {clarity: .05, edges: .14, cavity: .84, highlights: .78, masks: image}
 prototype:
   copy: assembling-machine/oil-refinery
   fluid_boxes: keep
