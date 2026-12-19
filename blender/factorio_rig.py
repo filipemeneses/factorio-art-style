@@ -787,9 +787,86 @@ def _pipe_material(name, across, tones):
     return mat
 
 
+# Hex colours. A spec may give "#4f6b3a" where it names a material: a paint, made from the library
+# paint nearest in colour with the hex as its colour. "brass#c49a50" tints another material instead,
+# keeping its wear, rust, roughness and metal: metals render darker than a paint of the same colour.
+# On a paint the chips still show steel; on bare metal, concrete or rubber the worn colour moves
+# with the tint. Each one is a material named BASE#hex, rebuilt with the library.
+HEX_BASES = ("FA_Paint_Cream", "FA_Paint_Blue", "FA_Paint_Green", "FA_Paint_RustRed", "FA_Steel_Dark",
+             "FA_Steel_Bare", "FA_Pipe", "FA_Pipe_Flange", "FA_Iron_Rusty", "FA_Copper", "FA_Brass",
+             "FA_Concrete", "FA_Rubber", "FA_Stone")
+_LIBRARY_ARGS = {"edge": None, "weathering": None}
+
+
+def _lab(h):
+    """sRGB hex to CIELAB (D65)."""
+    r, g, b = hex_lin(h)
+    x = (0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047
+    y = 0.2126 * r + 0.7152 * g + 0.0722 * b
+    z = (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883
+    f = [t ** (1 / 3) if t > 216 / 24389 else (24389 / 27 * t + 16) / 116 for t in (x, y, z)]
+    return 116 * f[1] - 16, 500 * (f[0] - f[1]), 200 * (f[1] - f[2])
+
+
+def _lab_hex(lab):
+    L, a, b = lab
+    fy = (L + 16) / 116
+    fx, fz = fy + a / 500, fy - b / 200
+    x, y, z = [t ** 3 if t ** 3 > 216 / 24389 else (116 * t - 16) / (24389 / 27) for t in (fx, fy, fz)]
+    x, z = x * 0.95047, z * 1.08883
+    lin = (3.2406 * x - 1.5372 * y - 0.4986 * z, -0.9689 * x + 1.8758 * y + 0.0415 * z,
+           0.0557 * x - 0.2040 * y + 1.0570 * z)
+    srgb = [12.92 * c if c <= 0.0031308 else 1.055 * c ** (1 / 2.4) - 0.055 for c in (max(0.0, v) for v in lin)]
+    return "#" + "".join("%02x" % round(min(1.0, max(0.0, c)) * 255) for c in srgb)
+
+
+def parse_hex(key):
+    """'#4f6b3a' -> ('#4f6b3a', None); 'brass#c49a50' -> ('#c49a50', 'brass'); else None."""
+    key = str(key).strip()
+    base, sep, h = key.rpartition("#")
+    if not sep or len(h) != 6 or any(c not in "0123456789abcdefABCDEF" for c in h):
+        return None
+    return "#" + h.lower(), (base or None)
+
+
+def hex_base(h):
+    """The library paint nearest to h, lightness at half weight."""
+    L, a, b = _lab(h)
+
+    def d(name):
+        L2, a2, b2 = _lab(MATERIALS[name][0])
+        return (0.5 * (L - L2)) ** 2 + (a - a2) ** 2 + (b - b2) ** 2
+    return min((n for n in HEX_BASES if n.startswith("FA_Paint")), key=d)
+
+
+def hex_recipe(h, base=None):
+    """(material name, MATERIALS-style row) for a hex colour on a base (FA_* name, or nearest)."""
+    base = base or hex_base(h)
+    if base not in HEX_BASES:
+        raise ValueError(f"{base}{h}: a hex colour goes on one of {', '.join(HEX_BASES)}")
+    paint, bare, rust, wear, rust_amt, rough, metal = MATERIALS[base]
+    if not base.startswith("FA_Paint"):          # bare surfaces wear to a lighter shade of themselves
+        p, q, n = _lab(paint), _lab(bare), _lab(h)
+        bare = _lab_hex(tuple(q[i] + n[i] - p[i] for i in range(3)))
+    return f"{base}{h}", (h, bare, rust, wear, rust_amt, rough, metal)
+
+
+def hex_material(h, base=None):
+    """The material for a hex colour, made with the library's current edge and weathering settings."""
+    name, row = hex_recipe(h, base)
+    mat = bpy.data.materials.get(name)
+    if mat is not None and mat.get("fa_hex") == h:
+        return mat
+    mat = _weathered_material(name, *row, _LIBRARY_ARGS["edge"], _LIBRARY_ARGS["weathering"])
+    mat["fa_hex"], mat["fa_hex_base"] = h, name[:-len(h)]
+    mat.use_fake_user = True
+    return mat
+
+
 def create_material_library(edge_highlights=None, weathering=None):
     """(Re)build the FA_* materials. edge_highlights overrides keys of EDGE_HIGHLIGHTS,
     weathering keys of WEATHERING."""
+    _LIBRARY_ARGS.update(edge=edge_highlights, weathering=weathering)
     made = []
     for name, (paint, bare, rust, wear, rust_amt, rough, metal) in MATERIALS.items():
         made.append(_weathered_material(name, paint, bare, rust, wear, rust_amt, rough, metal, edge_highlights,
@@ -800,6 +877,9 @@ def create_material_library(edge_highlights=None, weathering=None):
     made.append(_hazard_material(edge_highlights, weathering))
     for name, (color, strength) in LAMPS.items():
         made.append(_lamp_material(name, color, strength))
+    for m in [m for m in bpy.data.materials if m.get("fa_hex")]:
+        name, row = hex_recipe(m["fa_hex"], m["fa_hex_base"])
+        made.append(_weathered_material(name, *row, edge_highlights, weathering))
     for m in made:
         m.use_fake_user = True
     log(f"material library: {', '.join(m.name for m in made)}")

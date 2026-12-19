@@ -19,6 +19,18 @@ GREEN = (85, 96, 60)          # FA_Paint_Green's paint colour
 DARK = (40, 36, 30)
 
 
+def rendered(rgb):
+    """How a paint of this colour comes out in a look (the model concept.albedo_for inverts)."""
+    from spritesheet import lab
+    L, a, b = lab(np.array([rgb]) / 255)[0]
+    h = concept.lab_hex(((L - concept.ALBEDO_L[1]) / concept.ALBEDO_L[0], a * concept.ALBEDO_CHROMA,
+                         b * concept.ALBEDO_CHROMA))
+    return tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
+
+
+GREEN_LOOK = rendered(GREEN)  # what green paint looks like rendered
+
+
 def subject(size=(200, 300), box=(50, 60, 150, 280), colours=(GREEN, DARK), bg=None):
     """An RGBA picture: a two-colour block (top half, bottom half) on transparency or on `bg`."""
     im = Image.new("RGBA", size, (0, 0, 0, 0) if bg is None else bg + (255,))
@@ -77,9 +89,30 @@ class Colours(unittest.TestCase):
         self.assertNotIn("mask", concept.materials())
 
     def test_palette_paint_from_the_main_mid_tone(self):
-        pal = concept.suggest_palette(concept.clusters(subject()))
+        pal = concept.suggest_palette(concept.clusters(subject(colours=(GREEN_LOOK, DARK))))
         self.assertEqual(pal["paint"], "green")
         self.assertEqual(pal["frame"], "steel")             # the dark half is a neutral
+        self.assertEqual((pal["light"], pal["accent"]), ("cream", "red"))   # not the paint again
+
+    def test_lab_hex_round_trip(self):
+        from spritesheet import lab
+        for h in ("#55603c", "#b08a4a", "#1c1a18", "#2e5a82"):
+            rgb = np.array([[int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]])
+            self.assertEqual(concept.lab_hex(lab(rgb)[0]), h)
+
+    def test_albedo_inverts_the_render(self):
+        from spritesheet import lab
+        h = concept.albedo_for((40.0, -5.0, 15.0))
+        L, a, b = lab(np.array([[int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]]))[0]
+        self.assertAlmostEqual(L, 1.29 * 40 - 6.9, delta=0.5)
+        self.assertAlmostEqual(np.hypot(a, b), np.hypot(-5, 15) / 0.72, delta=0.8)
+
+    def test_palette_gives_hex_where_no_paint_is_close(self):
+        teal = subject(colours=((70, 120, 118), DARK))
+        pal = concept.suggest_palette(concept.clusters(teal))
+        self.assertTrue(pal["paint"].startswith("#"), pal)
+        self.assertIn(f'paint: "{pal["paint"]}"', concept.palette_text(pal))
+        self.assertIn("frame: steel", concept.palette_text(pal))
 
     def test_height_from_proportions(self):
         self.assertEqual(concept.height_for(1.0, 3), 0)
@@ -137,7 +170,7 @@ class RefCommand(unittest.TestCase):
     def test_kit_ref_writes_the_files(self):
         with tempfile.TemporaryDirectory() as t:
             t = Path(t)
-            subject(size=(400, 600), box=(100, 120, 300, 560)).save(t / "concept.png")
+            subject(size=(400, 600), box=(100, 120, 300, 560), colours=(GREEN_LOOK, DARK)).save(t / "concept.png")
             buf = io.StringIO()
             with redirect_stdout(buf):
                 kit.main(["ref", str(t / "concept.png"), "--out", str(t / "ex")])

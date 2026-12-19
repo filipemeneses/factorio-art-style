@@ -233,8 +233,57 @@ def _chroma(c):
     return float(np.hypot(c["lab"][1], c["lab"][2]))
 
 
+# How a paint renders in a look, measured on five single-colour test buildings (#3d3725, #6f6d48,
+# #b5a07f, #2e5a82, #9a4a2c): the mean over all their faces comes out at L = (L_albedo + 6.9) / 1.29
+# with about 0.72 of the chroma, as weathering dust and chips grey it. albedo_for() inverts that.
+ALBEDO_L = (1.29, -6.9)
+ALBEDO_CHROMA = 0.72
+HEX_CLOSE = 6.0          # within this (dE, lightness at half weight) of a library paint, name it
+
+
+def lab_hex(lab_):
+    """CIELAB (D65) to an sRGB hex, clipped into gamut."""
+    L, a, b = (float(v) for v in lab_)
+    fy = (L + 16) / 116
+    f = np.array([fy + a / 500, fy, fy - b / 200])
+    xyz = np.where(f ** 3 > 216 / 24389, f ** 3, (116 * f - 16) / (24389 / 27)) * np.array([0.95047, 1.0, 1.08883])
+    lin = np.array([[3.2406, -1.5372, -0.4986], [-0.9689, 1.8758, 0.0415], [0.0557, -0.2040, 1.0570]]) @ xyz
+    lin = np.clip(lin, 0, 1)
+    srgb = np.where(lin <= 0.0031308, 12.92 * lin, 1.055 * lin ** (1 / 2.4) - 0.055)
+    return "#" + "".join("%02x" % int(round(v * 255)) for v in np.clip(srgb, 0, 1))
+
+
+def albedo_for(lab_):
+    """The paint colour whose look comes out at this colour, as hex."""
+    L, a, b = (float(v) for v in lab_)
+    return lab_hex((np.clip(ALBEDO_L[0] * L + ALBEDO_L[1], 0, 100), a / ALBEDO_CHROMA, b / ALBEDO_CHROMA))
+
+
+def family(cols, c, hue=8.0, light=25.0):
+    """Share-weighted mean colour of the clusters of c's hue and near its lightness: one material
+    over its lit and shaded faces, as the albedo measurement took it."""
+    near = [x for x in cols if np.hypot(x["lab"][1] - c["lab"][1], x["lab"][2] - c["lab"][2]) < hue
+            and abs(x["lab"][0] - c["lab"][0]) < light] or [c]
+    w = np.array([x["share"] for x in near])
+    return (np.array([x["lab"] for x in near]) * w[:, None]).sum(0) / w.sum()
+
+
+def as_paint(cols, c, among):
+    """A library name when the albedo that renders as c's colour is close to one, else its hex."""
+    from spritesheet import lab
+    h = albedo_for(family(cols, c))
+    target = lab(np.array([[int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]]))[0]
+    name, d = nearest_material(target, among)
+    return name if d < HEX_CLOSE else h
+
+
+def palette_text(pal):
+    return "{" + ", ".join(f'{k}: "{v}"' if str(v).startswith("#") else f"{k}: {v}" for k, v in pal.items()) + "}"
+
+
 def suggest_palette(cols):
-    """A building `palette:` from the concept's colours. A suggestion: the agent decides."""
+    """A building `palette:` from the concept's colours. A suggestion: the agent decides. Paint,
+    light and accent are hex where no library paint renders close to the concept."""
     paints = ["green", "blue", "cream", "red", "copper", "brass", "concrete", "bare_steel", "steel", "iron"]
     pal = {"paint": "green", "light": "cream", "accent": "red", "frame": "iron", "metal": "steel", "deck": "steel"}
     big = [c for c in cols if c["share"] >= 0.04]
@@ -242,17 +291,24 @@ def suggest_palette(cols):
         return pal
     mid = [c for c in big if 25 <= c["lab"][0] <= 80 and c["share"] >= 0.06]   # not shadow, not glare
     coloured = [c for c in mid if _chroma(c) >= 10 and c["share"] >= 0.10]
-    if coloured or mid:                      # the biggest mid-tone, unless a colourful one covers 10 %
-        pal["paint"] = nearest_material((coloured or mid)[0]["lab"], paints)[0]
-    light = max(big, key=lambda c: c["lab"][0])
-    pal["light"] = nearest_material(light["lab"], ["cream", "bare_steel", "concrete", "pipe", "brass", "copper"])[0]
+    main = (coloured or mid or [None])[0]    # the biggest mid-tone, unless a colourful one covers 10 %
+    if main:
+        pal["paint"] = as_paint(cols, main, paints)
+
+    def other(c):                            # not the paint's own lit or shaded faces
+        return main is None or np.hypot(c["lab"][1] - main["lab"][1], c["lab"][2] - main["lab"][2]) >= 8 \
+            or abs(c["lab"][0] - main["lab"][0]) >= 25
+    lights = [c for c in big if other(c) and c["lab"][0] >= 40 and _chroma(c) < 20]   # pale, not vivid
+    if lights:
+        pal["light"] = as_paint(cols, max(lights, key=lambda c: c["lab"][0]),
+                                ["cream", "bare_steel", "concrete", "pipe", "brass", "copper"])
     dark = [c for c in big if c["lab"][0] < 30]               # frames and shade, not the paint
     if dark:
         warm = [c for c in dark if _chroma(c) >= 8]
         pal["frame"] = "iron" if warm else "steel"
-    vivid = [c for c in cols if c["share"] >= 0.015 and _chroma(c) >= 20 and nearest_material(c["lab"])[0] != pal["paint"]]
+    vivid = [c for c in cols if c["share"] >= 0.015 and _chroma(c) >= 20 and other(c)]
     if vivid:
-        pal["accent"] = nearest_material(max(vivid, key=_chroma)["lab"], ["red", "copper", "brass", "blue", "green", "cream"])[0]
+        pal["accent"] = as_paint(cols, max(vivid, key=_chroma), ["red", "copper", "brass", "blue", "green", "cream"])
     concrete = [c for c in big if 40 <= c["lab"][0] <= 70 and _chroma(c) < 12 and c["share"] >= 0.15]
     if concrete:
         pal["deck"] = "concrete"
@@ -397,7 +453,9 @@ def make_reference(image, out_dir, creature=False, model=None):
         summary["palette"] = pal
         lines.append("colours: " + "; ".join(
             f"{c['hex']} {c['share'] * 100:.0f}% ~{nearest_material(c['lab'])[0]}" for c in cols))
-        lines.append("palette (suggested): {" + ", ".join(f"{k}: {v}" for k, v in pal.items()) + "}")
+        lines.append("palette (suggested): " + palette_text(pal)
+                     + ("  (a hex is the paint that renders as the concept's colour)"
+                        if any(str(v).startswith("#") for v in pal.values()) else ""))
         if aspect >= 1.05:
             sizes = {n: round(height_for(aspect, n), 1) for n in (2, 3, 4, 5)}
             summary["height_m"] = sizes

@@ -45,7 +45,12 @@ def clay_material():
     return mat
 
 
+EMPTY = "is empty: quote a hex colour (\"#4f6b3a\"), as an unquoted # starts a YAML comment"
+
+
 def resolve_material(key, blockout=False, roles=None):
+    if key is None:
+        raise ValueError(f"a material {EMPTY}")
     key = str(key)
     for _ in range(4):                                      # roles may point at roles
         if not key.startswith("@"):
@@ -54,14 +59,23 @@ def resolve_material(key, blockout=False, roles=None):
         r = {**ROLES, **(roles or {})}
         if role not in r:
             raise ValueError(f"unknown palette role '{key}'. Roles: {', '.join(sorted(r))}")
+        if r[role] is None:
+            raise ValueError(f"palette role '{role}' {EMPTY}")
         key = str(r[role])
     if blockout and not (str(key).startswith("lamp") or key == "mask"):   # blockouts keep lights and mask
         return clay_material()
+    if "#" in key:                                          # "#4f6b3a" or "brass#c49a50"
+        import factorio_rig as fr
+        hx = fr.parse_hex(key)
+        if hx is None:
+            raise ValueError(f"'{key}': a colour is six hex digits, as '#4f6b3a' or 'brass#c49a50'")
+        base = PALETTE.get(hx[1], hx[1]) if hx[1] else None
+        return fr.hex_material(hx[0], base)
     name = PALETTE.get(key, key)
     mat = bpy.data.materials.get(name)
     if mat is None:
-        raise ValueError(f"unknown material '{key}'. Use one of: {', '.join(sorted(PALETTE))} "
-                         f"or an FA_* material name")
+        raise ValueError(f"unknown material '{key}'. Use one of: {', '.join(sorted(PALETTE))}, "
+                         f"an FA_* material name or a hex colour ('#4f6b3a', 'brass#c49a50')")
     return mat
 
 

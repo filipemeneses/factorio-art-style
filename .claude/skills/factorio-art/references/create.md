@@ -32,7 +32,9 @@ For an existing entity, start at the affected step and repeat downstream checks 
    for specific visual decisions.
 3. Fill the footprint with large masses, leaving little bare base. Add visible movement
    (gears on south faces, fans on top), then pipes, ladders, louvres, lamps, greebles and a
-   player tint mask. Set the theme once in `palette:`.
+   player tint mask. Set the theme once in `palette:`. A role takes a library name or a quoted
+   hex (`paint: "#6f6d48"`, `"brass#c49a50"` for a tinted metal): use the hex `kit.py ref`
+   suggests, since it is brightened to render at the concept's colour.
 4. For concept-based builds, record distinctive ratios and the inlet-to-outlet path before
    picking primitives, compare against a working peer at 64 and 32 px/tile, keep a baseline,
    and see [concept notes](create-concept-notes.md) for wear, overhangs, mist and lighting.

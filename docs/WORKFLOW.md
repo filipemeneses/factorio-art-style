@@ -43,7 +43,8 @@ render and score. The numbers are also in `build/NAME-form.json`.
 A request that comes with a concept image starts with `kit.py ref`. It cuts the subject out with
 a local segmentation model (about a second, shadows left out) and writes one card in place of
 the full-size image: the subject, its main colours with the nearest library material, a
-suggested `palette:`, four detail crops at the source's resolution and the height the concept's
+suggested `palette:` (in hex where no library paint renders close, brightened so it renders at
+the concept's colour), four detail crops at the source's resolution and the height the concept's
 proportions give on a few footprints. It also prints the `reference:` line for the spec. With
 it there, every `look` prints how the render compares: silhouette overlap, how much taller or
 lower the concept is at the same width and, with materials, the colour distance and any colour

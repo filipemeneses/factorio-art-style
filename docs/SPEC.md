@@ -95,6 +95,18 @@ default to roles, so the spec's `palette:` re-themes everything at once.
 
 Quote roles in YAML flow maps: `paint: "@frame"`.
 
+A material or a role can also be a **hex colour**, anywhere a library name goes:
+`palette: {paint: "#6f6d48"}` or `paint: "brass#c49a50"` on a part. A bare hex is a paint. The
+library paint nearest in colour lends its chips, rust and roughness, and the hex replaces its
+colour. Put a library name in front to tint another material instead, keeping its metal and wear
+(`steel#4a4a52`, `concrete#8a8070`). Metals render darker than a paint of the same colour. Quote
+a hex: an unquoted `#` starts a YAML comment, which leaves the role empty, and the build stops
+and says so. A paint renders about 0.72 times as saturated as its hex, and lightness drops with
+the colour (`L_look = (L_hex + 6.9) / 1.29`), as weathering greys it. So to match a concept, give
+the brighter hex that `kit.py ref` suggests, not the colour picked from the picture. The score's
+palette distance still flags colours outside vanilla's range. `tests/blender_hex.py` covers the
+materials.
+
 `steel` is dark steel for fittings. `bare_steel` is light, worn, unpainted steel. On turrets and
 vehicles it carries the brightest pixels, as on vanilla's gun turret and car; it suits barrels,
 roofs and bumpers. Hazard stripes (`@trim`) are high-contrast and saturated, so use them sparingly
