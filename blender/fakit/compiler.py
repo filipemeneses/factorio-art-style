@@ -338,6 +338,12 @@ class Compiler:
         else:
             M, mount = self.placement(p, lo, hi)
         root.matrix_world = M
+        if ptype in ("spillway", "cascade") and "into" in p and p.get("surface") == "physical":
+            # Rings spread from where the fall lands, in a physical pool's own waves.
+            from .hydraulics import reach
+            from .water import add_impact
+            add_impact(self.parts[p["into"]]["objects"], M @ Vector((0, -reach(p["height"]), 0)),
+                       p["width"], seed=len(self.parts))
         wlo, whi = _aabb([M @ c for c in _box_corners(lo, hi)])
         motions = out.get("motions", [])
         if p.get("playback") and not motions:

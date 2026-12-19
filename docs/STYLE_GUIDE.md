@@ -292,6 +292,38 @@ graphics into both when the pipes went high-res):
 Check a new machine with real pipes placed, beside a vanilla one with pipes
 (`ingame_shot.py --setup examples/chemical-works/setup-pipes.lua`).
 
+### Water (measured)
+Vanilla water is a tile shader, not a sprite ([FFF-323](https://factorio.com/blog/post/fff-323)):
+noise from the old water sprite, summed at a few scales, clamped into soft light and dark patches
+and drifted slowly. Its prototype (`base/prototypes/tile/tiles.lua`, effect `water`) sets
+`animation_speed` 0.07, `animation_scale` 0.006 and an effect colour of `{21, 147, 167}`.
+Measured in game on a patch of `water` tiles at 64 px per tile, 24 frames 5 ticks apart:
+
+| | vanilla `water` | Reedworks X pools, painted kit water | Reedworks X with `surface: physical`, clear pool by the fall |
+|---|---|---|---|
+| mean colour | `#117584`, blue-teal (sRGB 17, 117, 132) | olive to grey-green (50, 76, 52) to (79, 85, 52) | blue-teal (29, 110, 120); the raw bed murky olive (47, 50, 21) |
+| value p10 / p50 / p90 | 0.49 / 0.51 / 0.54: a narrow band | spread of 0.12 to 0.17 standard deviation | 0.41 / 0.46 / 0.53 |
+| chroma | 26 | 17 to 22 | 23 (raw bed 17) |
+| fine detail (mean gradient) | 0.035: soft | 0.11: three times busier | 0.068 |
+| main wavelength | 8 px mean, 17 to 22 px peak (0.3 tiles) | lumps and dashes | 4 px mean, 6 px peak: finer ripples |
+| pixels changing more than 8 levels a frame | 1.3% | 28% to 57% | 40%, waves and rings from the fall |
+| change over the loop | 42% of pixels | 99% | 100% |
+| correlation with frame 1 after 1, 2, 4, 8 frames | 0.96, 0.90, 0.81, 0.67 | 0.8 to 0.97 throughout: a fixed pattern | 0.64, 0.47, 0.34, 0.23 |
+| net drift | none: patches evolve in place | none: dashes flicker on the fixed pattern and the texture rocks back and forth | none: waves travel over a still bed |
+
+So vanilla water is calm, low in contrast and blue-teal, and its pattern changes slowly and
+smoothly. Kit water should keep those traits: a building's pool may be shallower and show its bed,
+but it should not flicker, glitter or read as grass. Measure with the water regions of an
+`ingame_shot.py` capture beside a vanilla patch (a setup script that lays `water` tiles next to
+the subject).
+
+Physical water gets the hue and brightness band close to vanilla and cuts the painted water's fine
+detail by a third (still 1.7 times vanilla's), and the raw bed reads as murky water instead of
+lawn. It still moves faster and finer than vanilla: its waves have to
+fit whole cycles into a 2 s loop, so the slowest travel about a metre a second, where vanilla's
+patches only evolve. A fall's sheet whitens downward and shows the dark recess behind it near
+the lip.
+
 ### Materials & weathering
 * **Rusted, painted steel** is the default. Paint is worn through on edges and corners, and
   rust collects in cavities.
