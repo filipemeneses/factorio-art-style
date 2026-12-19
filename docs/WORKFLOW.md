@@ -26,8 +26,11 @@ rule in this document, then runs sections 3–6 for you:
 To start a building, let `kit.py new` write a spec around the vanilla machine it copies: the
 footprint, the crafting fields and, for each of the machine's pipe connections, a `port` with a
 vessel standing over it, in all four facings. It passes the build checks from the first run, so
-the work starts at the form. `kit.py parts` lists every part type with its defaults, one line a
-type (`kit.py parts TYPE` for one in full).
+the work starts at the form. The body in the middle is rounded, its walls lean and the house on it
+is turned off the grid. On the grey model that took the chemical plant, assembling machine and
+oil refinery starters from 33-45 % straight lines to 25-32 (vanilla's median is 25); a 2 x 2
+has too little room and stays at 36. `kit.py parts` lists every part type with its defaults,
+one line a type (`kit.py parts TYPE` for one in full).
 
 `kit.py look` prints a `form` line for each facing: % straight lines, % straight outline and the
 share of bare ground, against vanilla's range, with the fix for a number out of range. They are

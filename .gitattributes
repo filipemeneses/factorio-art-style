@@ -1,0 +1,11 @@
+# Images, meshes and archives are binary: Git must never convert their line endings
+# (the PNG signature holds CR LF) or diff and merge them as text.
+*.png binary
+*.gif binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.zip binary
+*.ply binary
+*.glb binary
+*.blend binary

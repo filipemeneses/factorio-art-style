@@ -140,6 +140,15 @@ class StarterTests(unittest.TestCase):
         self.assertLessEqual(body["size"][0], 4 - 0.4)
         self.assertIn("house", [p["id"] for p in spec["parts"]])
 
+    def test_body_is_round_and_off_the_grid(self):
+        # square, upright boxes read 33-45 % straight lines on the grey model, these 25-32; vanilla's median is 25
+        _, spec = write(SIDES4)
+        body, house = (next(p for p in spec["parts"] if p["id"] == pid) for pid in ("body", "house"))
+        self.assertGreaterEqual(body["corner"], 0.4)
+        self.assertGreater(body["batter"], 0)
+        self.assertGreater(house["batter"], 0)
+        self.assertNotEqual(house["rot"] % 90, 0)
+
     def test_no_connections_one_facing(self):
         proto = {k: v for k, v in REFINERY.items() if k != "fluid_boxes"}
         _, spec = write(proto)

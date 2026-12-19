@@ -308,15 +308,20 @@ def starter(name, title, copy, tiles, connections=(), crafting=None):
         bw, bd = round(x1 - x0, 2), round(y1 - y0, 2)
     L = min(bw, bd)
     up = round(0.55 * L, 2)
+    # Round corners, leaning walls and a house turned off the grid: on the grey model the chemical
+    # plant, assembling machine and oil refinery starters read 33-45 % straight lines with square,
+    # upright boxes and 25-32 with these (vanilla's grey-model median is 25)
     lines += ["", "  # the body: replace it with the machine's own forms (vanilla packs round, stacked shapes).",
-              "  # A low base between the vessels, a smaller house on it, a drum beside the house, a fan on its roof",
+              "  # A low base between the vessels, a smaller house on it turned off the grid, a drum beside",
+              "  # the house, a fan on its roof",
               _part({"id": "body", "type": "housing", "at": [round(cx, 2), round(tile_n(cy, D), 2)],
-                     "size": [bw, bd, round(max(0.5, 0.6 * s), 2)], "corner": round(min(0.3, L / 6), 2),
-                     "roof": "flat", "greebles": 3}),
+                     "size": [bw, bd, round(max(0.5, 0.6 * s), 2)], "corner": round(min(0.6, L / 4), 2),
+                     "batter": 0.08, "roof": "flat", "greebles": 3}),
               _part({"id": "house", "type": "housing", "on": "body.top", "at": [round(0.15 * L, 2), round(0.12 * L, 2)],
-                     "size": [up, up, round(0.9 * s, 2)], "corner": round(min(0.3, up / 5), 2), "mask": True}),
+                     "size": [up, up, round(0.9 * s, 2)], "corner": round(min(0.6, up / 2.6), 2), "batter": 0.1,
+                     "rot": 25, "mask": True}),
               _part({"id": "drum", "type": "tank", "on": "body.top", "at": [round(-0.3 * L, 2), round(-0.05 * L, 2)],
-                     "radius": round(_clamp(0.13 * L, 0.22, 0.6), 2), "height": round(1.3 * s, 2), "bands": 3}),
+                     "radius": round(_clamp(0.17 * L, 0.25, 0.7), 2), "height": round(1.3 * s, 2), "bands": 3}),
               _part({"id": "fan", "type": "fan", "on": "house.top", "radius": round(_clamp(0.18 * up, 0.18, 0.5), 2),
                      "blades": 6, "turns": 1}),
               _part({"id": "status", "type": "lamp", "on": "drum.top", "color": "green"})]

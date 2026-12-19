@@ -11,7 +11,8 @@ For a technical check of any mod's sprite definitions, run `tools/lint.py MOD` (
 
 - Most text files are CRLF. Git Bash `sed -i` and some editors write LF: edit through a
   byte-preserving script and check with `file`. Never convert line endings in PNG or GIF files:
-  the PNG signature contains CR LF.
+  the PNG signature contains CR LF. Git treats them as binary (`.gitattributes`), and
+  `tests/test_repo_files.py` fails on any tracked PNG or GIF whose signature or end changed.
 
 ## Keep context small
 
