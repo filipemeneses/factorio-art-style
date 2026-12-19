@@ -1,0 +1,70 @@
+# Copper ore dryer, designed and reviewed by DeepSeek for the local building workflow.
+# Brief: "3x3 copper ore dryer with twin exhausts."
+# Peers: chemical plant (hot, plumbed machinery), electric furnace (heated chamber),
+# assembling machine 2 (compact green production building).
+# A horizontal cream drying drum sits at the front-right under an inspection gear train.
+# Raw copper ore arrives in the iron hopper at front-left and passes through a short feed
+# chute. A brass blower on the roof drives hot air through the copper side duct into the
+# drum; a riveted steam separator and two staggered exhaust stacks mark the back of the tile.
+name: fa-ore-dryer
+title: Copper ore dryer
+kind: building
+tiles: [3, 3]
+layout: tiles
+pack: {highlights: 0.4, cavity: 1.0, edges: 0.25, clarity: 0.3}
+loop: 32
+animation_speed: 0.5
+keywords: [hot, dusty, mechanical]
+palette: {paint: green, light: cream, accent: red, frame: iron, metal: steel, deck: concrete,
+          trim: steel}
+render: {exposure: -0.2, samples: 96}
+
+parts:
+  - {id: deck, type: plinth, at: [0, 0.02], size: [2.82, 3.96], height: 0.14, corner: 0.42,
+     paint: concrete, trim: steel}
+  - {id: kiln, type: housing, on: deck.top, at: [0.02, 0.42], size: [2.16, 2.42, 1.52],
+     paint: "@paint", frame: "@frame", roof_paint: "@metal", panels: riveted, roof: lip,
+     corner: 0.2, corner_style: chamfer, mask: true, greebles: 2}
+
+  # front-left feed hopper: the only raw-copper accent on the machine
+  - {id: feed, type: hopper, on: deck.top, at: [-0.84, -0.84], top: [1.12, 1.06],
+     bottom: [0.48, 0.48], height: 0.96, legs: 0.34, paint: "@frame", load: ore_copper,
+     fill: 0.88, chunks: 95, heap: 0.08, corner: 0.07}
+
+  # front-right horizontal drying drum, banded in copper
+  - {id: drum, type: cylinder, on: deck.top, at: [0.63, -0.86], axis: x, radius: 0.5,
+     height: 1.56, paint: "@light", bands: 4, band_paint: copper, rims: true, bolts: 14}
+
+  # roof: blower in front, steam separator behind it, staggered twin exhausts at the back
+  - {id: blower, type: fan, on: kiln.top, at: [0.0, -0.42], radius: 0.5, blades: 6,
+     turns: 1, paint: "@metal", blade_paint: brass}
+  - {id: separator, type: pressure_vessel, on: kiln.top, at: [0.0, 0.40], radius: 0.23,
+     height: 1.08, paint: "@metal"}
+  - {id: stack_l, type: chimney, on: kiln.top, at: [-0.66, 0.76], radius: 0.22,
+     height: 2.06, paint: "@frame", bands: 4, cap: false, glow: false}
+  - {id: stack_r, type: chimney, on: kiln.top, at: [0.66, 0.76], radius: 0.22,
+     height: 2.32, paint: "@frame", bands: 4, cap: false, glow: false}
+
+  # wall drive and indicators on the visible south face
+  - {id: drive, type: gears, on: kiln.south, at: [0.28, 0.72], teeth: [12, 6],
+     module: 0.045, turns: 0.25, spokes: 4, angle: 0, plate: true, paint: brass}
+  - {id: lamp_run, type: lamp, on: kiln.south, at: [0.92, 1.25], color: green, size: 0.17}
+  - {id: lamp_heat, type: lamp, on: kiln.south, at: [0.92, 1.03], color: orange, size: 0.13}
+  - {id: worklight, type: worklight, on: kiln.south, at: [-0.82, 1.22], height: 0.38,
+     reach: 0.18, watts: 1.15, color: amber}
+  - {id: ladder, type: ladder, on: stack_r.south, at: [0.0, 0.18], height: 1.6,
+     width: 0.26, paint: "@metal"}
+
+  # process connections: feed chute, copper hot-air duct, exhaust balance pipe
+  - {id: chute, type: pipe, radius: 0.14, paint: "@metal", flanges: false, collars: false,
+     bend: 0.16, path: [[-0.42, -0.84, 1.42], [-0.08, -0.84, 1.28], [0.14, -0.84, 1.16]]}
+  - {id: hotduct, type: pipe, radius: 0.14, paint: copper, flanges: true, collars: false,
+     bend: 0.2, path: [[0.18, 0.70, 2.15], [1.02, 0.73, 2.12], [1.25, 0.55, 1.78],
+                       [1.25, -0.35, 1.08], [1.12, -0.81, 0.86]]}
+  - {id: manifold, type: pipe, radius: 0.095, paint: copper, flanges: true, collars: false,
+     bend: 0.22, path: [[-0.64, 0.957, 3.46], [-0.22, 0.93, 3.60], [0.26, 0.93, 3.60],
+                        [0.68, 0.957, 3.46]]}
+
+  # exhaust plumes are visible only while the machine is working
+  - {id: steam_l, type: steam, on: stack_l, height: 1.35, playback: working}
+  - {id: steam_r, type: steam, on: stack_r, height: 1.15, playback: working}

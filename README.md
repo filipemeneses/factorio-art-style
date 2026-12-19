@@ -53,6 +53,8 @@ Optional:
   [requirements-mesh.txt](requirements-mesh.txt), for [tools/mesh_from_image.py](tools/mesh_from_image.py).
 - Paint-over and critique by a Gemini image model: `$env:GEMINI_API_KEY`
   ([paint-over](docs/WORKFLOW.md#automated-paint-over-with-gemini)).
+- Local design loop: LM Studio serving a vision-capable Gemma 4 model, for
+  [tools/gemma_building.py](tools/gemma_building.py) ([below](#design-one-with-a-local-gemma-model)).
 
 ## Quick start
 
@@ -80,6 +82,23 @@ python -m venv .venv; .venv\Scripts\python -m pip install -r requirements.txt
 
 Prefer modelling by hand? The [Blender add-on](docs/WORKFLOW.md#your-own-model-the-blender-add-on)
 gives your scene the same rig, materials and layers; its output packs and mods like a spec.
+
+## Design one with a local Gemma model
+
+Start LM Studio's local server with a vision-capable Gemma 4 model (default `127.0.0.1:1234` and
+`google/gemma-4-12b`; change them with `--port` and `--model`, and set `LM_API_TOKEN` if the server
+needs one). Load it with at least 8192 tokens of context for longer briefs and revisions.
+
+```powershell
+.venv\Scripts\python tools/gemma_building.py fa-ore-dryer "3x3 copper ore dryer with twin exhausts"
+```
+
+Use a fresh slug each run. By default it builds, packs, lints, captures the game and scores. Gemma
+sees the previews, day and night shots, an animation sample and the audit images, and can ask for a
+revised design, up to `--attempts 3`. Each attempt lands in `examples/<slug>/attempt-N/`; only its
+YAML is committed. `--until spec`, `blockout`, `look` or `mod` stops earlier. It designs
+single-facing machines with assembling-machine-2 gameplay: custom recipes and fluid connections need
+manual edits.
 
 ## Check any mod's sprites
 
