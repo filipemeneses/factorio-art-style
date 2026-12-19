@@ -31,6 +31,8 @@ pack: {edges: 0.1}             # packer options: highlights, cavity, edges, cont
                                # clarity, sharpen, vapor_glow (see below)
 frozen: {snow: 0.65}           # buildings: also render Space Age's frozen patch (below)
 remnants: true                 # buildings: also render the corpse it leaves when destroyed
+reference: {image: reference.png, features: [twin stacks, drum on a toothed wheel]}
+                               # a concept to compare every look against (kit.py ref writes it)
 parts:
   - {id: base, type: plinth}
   - {id: hall, type: housing, on: base.top, at: [0, 0.5], size: [3, 2, 1.5], mask: true}
@@ -438,6 +440,7 @@ override it.
 ## The loop for an LLM (or a person)
 
 1. Write the spec from the brief. Start with big masses, then the moving parts, then detail.
+   With a concept image, run `kit.py ref IMAGE --out FOLDER` first and work from its card.
 2. `kit.py look SPEC --blockout`: read the PNG. Fix errors and composition.
 3. `kit.py look SPEC`: the same with materials.
 4. `kit.py all SPEC --mod mods/NAME`, then `tools/ingame_shot.py mods/NAME --compare PEER`.

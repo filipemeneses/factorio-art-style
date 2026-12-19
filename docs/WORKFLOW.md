@@ -40,6 +40,22 @@ the painted look and the outline come within about 2 points of the final score. 
 range is moved up by that much. A boxy design shows up here, a minute in, not after the full
 render and score. The numbers are also in `build/NAME-form.json`.
 
+A request that comes with a concept image starts with `kit.py ref`. It cuts the subject out with
+a local segmentation model (about a second, shadows left out) and writes one card in place of
+the full-size image: the subject, its main colours with the nearest library material, a
+suggested `palette:`, four detail crops at the source's resolution and the height the concept's
+proportions give on a few footprints. It also prints the `reference:` line for the spec. With
+it there, every `look` prints how the render compares: silhouette overlap, how much taller or
+lower the concept is at the same width and, with materials, the colour distance and any colour
+the render lacks or adds, beside `build/NAME-vs-reference.png`. `verify` repeats it on the final
+sprite. The model (isnet-general-use, ONNX) is not downloaded for you: install
+`requirements-concept.txt` and put the file in `.cache/models/` (the URL is in
+`tools/concept.py`). Without it the cut uses the image's transparency, then a plain background.
+
+```powershell
+.venv\Scripts\python tools/kit.py ref concept.png --out examples/my-works
+```
+
 ```powershell
 .venv\Scripts\python tools/kit.py new examples/my-works/my_works.yaml --copy assembling-machine/chemical-plant
 ```

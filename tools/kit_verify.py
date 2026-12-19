@@ -220,8 +220,9 @@ def _json(path, since=None):
 
 
 def verify(spec_path, spec, mod, *, report=None, peer=None, setup=None, recipe=None, all_directions=False,
-           game=True, python=sys.executable):
-    """Run lint, score and the in-game check; write verify.md. Returns (path, number of problems)."""
+           game=True, python=sys.executable, concept=None):
+    """Run lint, score and the in-game check; write verify.md. Returns (path, number of problems).
+    concept: {lines, picture} from comparing the final sprite with the spec's concept image."""
     spec_path, mod = Path(spec_path).resolve(), Path(mod).resolve()
     setup = Path(setup).resolve() if setup else None
     spec_dir = spec_path.parent
@@ -299,6 +300,9 @@ def verify(spec_path, spec, mod, *, report=None, peer=None, setup=None, recipe=N
                 print(f"game: exit {code}")
 
     sections.append(("Build report", build_section(_json(report) if report else None)))
+    if concept:
+        sections.insert(1, ("Beside the concept", concept["lines"] + ["", f"Picture: `{concept['picture']}`"]))
+        look.append(concept["picture"])
     if card is not None:
         look.append("score/where.png")
     path = write_report(out / "verify.md", name, peer, sections, problems, logs, look, off)

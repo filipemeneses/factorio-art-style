@@ -4,6 +4,12 @@ Use the [creature workflow](../../../../docs/CREATURES.md) for a unit, its corps
 The [Arc Mite spec](../../../../examples/arc-mite/arc_mite.yaml) and
 [front view](../../../../examples/arc-mite/preview/anatomy.png) show a narrow stance.
 
+0. With a concept image, run `python tools/kit.py ref IMAGE --out EXAMPLE --creature` and
+   read `build/reference-card.png`: the cut-out, hex colours for `palette:` and detail crops.
+   Add the printed `reference:` line with the features to keep. `creature_kit.py look` then
+   picks the run direction whose outline is closest to the concept and prints overlap, height
+   and colour against it, with the pair in `build/look-vs-reference.png`. A concept is rarely
+   drawn from the game's camera: judge proportions and features there, not the angle.
 1. Count walking pairs separately from palps and fangs. Check the reference angle and a side
    view before judging the game view, where the abdomen can hide the far legs. Compare shell
    width to foot span, belly clearance and where the feet land relative to the face. The mite

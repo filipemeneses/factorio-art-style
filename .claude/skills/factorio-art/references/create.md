@@ -11,6 +11,11 @@ Other targets use separate guides:
 
 For an existing entity, start at the affected step and repeat downstream checks on the final build.
 
+0. With a concept image, run `python tools/kit.py ref IMAGE --out EXAMPLE` first and read
+   `EXAMPLE/build/reference-card.png`, not the source: the cut-out subject, its colours with
+   the nearest library material, four detail crops, a suggested `palette:` and the height that
+   gives the concept's proportions. Copy the `reference:` line it prints into the spec and list
+   3-5 features to keep. Look at the full image only for a detail the card lacks.
 1. Establish kind, footprint, function and three mood keywords. Pick 1–3 vanilla peers of similar
    size and role with `python tools/gamedata.py --list KIND`. Check that the function reads at a
    glance and in rows, connections are clear and neighbours remain visible. Reserve brightness,
@@ -64,8 +69,13 @@ Use the YAML path for `SPEC`, the mod folder for `MOD` and the example folder fo
    vanilla's range, measured as the score measures the packed sprite (a grey model gets +5.4
    on straight lines). Fix a `TOO HIGH` here with the fix printed under it, before any
    materials work. Check the silhouette and occlusion in every facing. `--facings east,west`
-   narrows a rerun.
-2. Run `python tools/kit.py look SPEC`. Inspect the palette and light/dark balance.
+   narrows a rerun. With `reference: {image: ...}` it also prints a `reference` line
+   (silhouette overlap, how much taller or lower the concept is at the same width) and the
+   features to keep, and writes `build/NAME-vs-reference.png`: concept, render and both
+   outlines. Read the numbers first; open the picture when they move or a feature is in doubt.
+2. Run `python tools/kit.py look SPEC`. Inspect the palette and light/dark balance. The
+   `reference` line adds the colour distance (dE under 8 is close) and any colour the render
+   is missing or adds.
 3. Run `python tools/kit.py all SPEC --mod MOD` in the background and verify completion. A
    four-facing 5x5 takes about 6 minutes on a free GPU; a running game roughly doubles it, and
    rendering facings in parallel gains little.
@@ -76,7 +86,8 @@ Use the YAML path for `SPEC`, the mod folder for `MOD` and the example folder fo
    check beside the peer (the prototype the mod copies; `--peer` changes it, and `setup.lua`
    next to the spec is used), then prints what to fix and the pictures to open:
    `ingame/pair-north.png` (beside the peer at 1:1, day over night), `ingame/facings.png` and
-   `score/where.png`. Details are in `verify/verify.md`. Buildings must be `working`. Check
+   `score/where.png`, and `verify/reference.png` beside the concept when the spec has one.
+   Details are in `verify/verify.md`. Buildings must be `working`. Check
    motion and night lighting where applicable. A locked or sleeping screen skips the game check
    and says so; lint and score still run.
 5. Follow [Audit](audit.md) for what the numbers mean. After fixes, rebuild and rerun verify

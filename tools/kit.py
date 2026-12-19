@@ -309,7 +309,11 @@ def cmd_look(a, spec, P):
         cmd_render(a, spec, P, out=out, quick=True, frames=(1, 1), config=look_cfg)
         shots[suffix] = (out, [L["name"] for L in cfg["layers"]], cfg.get("directions", 1))
     if not rotated and "" in shots:
-        look_form(spec, P, shots[""][0], getattr(a, "blockout", False))
+        still = packed_look(spec, shots[""][0])
+        look_form(spec, P, shots[""][0], getattr(a, "blockout", False), im=still)
+        if not P.facing and still is not None:     # the concept shows the building as placed
+            look_concept(spec, P, still, P.build / f"{P.name}-vs-reference.png",
+                         colours=not getattr(a, "blockout", False), model=getattr(a, "model", None))
     bg = (92, 82, 66, 255)
     path = None
     if "-remnants" in shots:                        # the corpse, beside the building's look
@@ -359,14 +363,31 @@ def cmd_look(a, spec, P):
 BLOCKOUT_STRAIGHT_ALLOWANCE = 5.4
 
 
-def look_form(spec, P, render_dir, blockout=False):
+def packed_look(spec, render_dir):
+    """Frame 0 of a render's main layers, finished as the packer finishes the sprite."""
+    import spritesheet                               # noqa: E402
+    argv = [x for k, v in pack_options(spec).items() for x in (f"--{k.replace('_', '-')}", v)]
+    return spritesheet.packed_still(render_dir, argv)
+
+
+def look_concept(spec, P, still, out, colours=True, model=None):
+    """With `reference: {image: ...}` in the spec: the concept beside the render, printed and drawn
+    (tools/concept.py). Returns the printed lines, or None without a concept."""
+    import concept                                   # noqa: E402
+    lines = concept.look_reference(spec, P.dir, still, out, colours=colours, model=model)
+    if lines:
+        print("\n".join(lines))
+    return lines
+
+
+def look_form(spec, P, render_dir, blockout=False, im=None):
     """A building's form numbers on its look, finished as the packer finishes the sprite, so they
     read as score.py's: % straight lines and % straight outline against vanilla's range, and the
     share of the footprint with no machinery over it. Prints them, with the fix for a number out
-    of range, and writes NAME-form.json."""
-    import score, spritesheet, style_checks         # noqa: E401,E402
-    argv = [x for k, v in pack_options(spec).items() for x in (f"--{k.replace('_', '-')}", v)]
-    im = spritesheet.packed_still(render_dir, argv)
+    of range, and writes NAME-form.json. im: the finished still, when the caller has it."""
+    import score, style_checks                      # noqa: E401,E402
+    if im is None:
+        im = packed_look(spec, render_dir)
     if im is None:
         return None
     try:
@@ -540,9 +561,16 @@ def cmd_verify(a, spec):
     if setup is None and (Path(a.spec).resolve().parent / "setup.lua").exists():
         setup = Path(a.spec).resolve().parent / "setup.lua"
         print(f"setup: {setup.name} next to the spec")
+    concept = None
+    if (P.renders / "manifest.json").exists():         # the final sprite beside the spec's concept
+        still = packed_look(spec, P.renders)
+        if still is not None:
+            lines = look_concept(spec, P, still, P.dir / "verify" / "reference.png", model=a.model)
+            if lines:
+                concept = {"lines": lines[:-1], "picture": "verify/reference.png"}
     path, n = verify(a.spec, spec, a.mod, report=P.report if P.report.exists() else None, peer=a.peer,
                      setup=setup, recipe=a.recipe, all_directions=not is_handmade(spec) and four_way(spec),
-                     game=not a.no_game)
+                     game=not a.no_game, concept=concept)
     head = path.read_text(encoding="utf-8").split("\n## ")[0].strip()
     print(f"\n{head}\n\nverify: {path}")
     sys.exit(1 if n else 0)
@@ -550,9 +578,10 @@ def cmd_verify(a, spec):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("command", choices=["build", "look", "render", "pack", "mod", "all", "verify", "new", "parts"])
+    ap.add_argument("command", choices=["build", "look", "render", "pack", "mod", "all", "verify", "new", "parts",
+                                        "ref"])
     ap.add_argument("spec", nargs="?", help="SPEC.yaml, or the NAME.json the Blender add-on writes for a hand-made "
-                                            "model; for parts, a part type")
+                                            "model; for parts, a part type; for ref, the concept image")
     ap.add_argument("--blockout", action="store_true", help="grey clay materials, no bevels (stage 1)")
     ap.add_argument("--quick", action="store_true", help="draft render quality")
     ap.add_argument("--only", help="comma-separated layers to render")
@@ -576,6 +605,10 @@ def main(argv=None):
     ap.add_argument("--title", help="new: the entity's title (default: from the file name)")
     ap.add_argument("--tiles", type=lambda v: [int(x) for x in v.lower().split("x")],
                     help="new: footprint WxD when the game's data is not available")
+    ap.add_argument("--out", help="ref: folder for reference.png, its cut-out and card (default: the image's)")
+    ap.add_argument("--creature", action="store_true", help="ref: report colours as hex for a creature palette")
+    ap.add_argument("--model", help="ref, look, verify: segmentation model (default: .cache/models/"
+                                    "isnet-general-use.onnx; see tools/concept.py)")
     ap.add_argument("--blender")
     a = ap.parse_args(argv)
     sys.path.insert(0, str(ROOT / "tools"))
@@ -584,7 +617,11 @@ def main(argv=None):
         print(parts_text(a.spec))
         return
     if not a.spec:
-        ap.error(f"{a.command} needs a SPEC.yaml")
+        ap.error(f"{a.command} needs " + ("the concept image" if a.command == "ref" else "a SPEC.yaml"))
+    if a.command == "ref":
+        from concept import make_reference                  # noqa: E402
+        make_reference(a.spec, a.out or Path(a.spec).resolve().parent, creature=a.creature, model=a.model)
+        return
     if a.command == "new":
         return cmd_new(a)
     spec = load_spec(a.spec)

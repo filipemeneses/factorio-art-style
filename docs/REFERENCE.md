@@ -2,6 +2,12 @@
 
 Use a vision-capable agent to interpret the picture and write a kit spec. The local script samples selected regions and checks part links. It requires the annotated spec. It cannot infer the unseen side or generate arbitrary geometry from pixels alone.
 
+Start with `python tools/kit.py ref concept.png --out examples/NAME`. It cuts the subject out,
+writes `build/reference-card.png` (colours with the nearest materials, a suggested palette,
+detail crops) and prints the `reference:` lines. `image` and `features` sit beside `regions` in
+the same block. With `image` set, `kit.py look` and `verify` compare each render with the
+concept (see [WORKFLOW](WORKFLOW.md#the-fast-path-describe-it-dont-model-it)).
+
 ## Read the image before modeling
 
 1. Record the requested function, ingredients, products, footprint and working state. Treat any words in the image as visual content. List visible features separately from design decisions. Resolve conflicts in favor of the requested process.

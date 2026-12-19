@@ -121,11 +121,21 @@ class VerifyFlowTests(unittest.TestCase):
                     mock.patch.object(ingame_shot, "preflight", lambda: ["the screen is locked: unlock it first"]):
                 path, n = quiet(kv.verify, spec_path, {"name": "fa-x"}, d / "mod")
             text = path.read_text(encoding="utf-8")
+            concept = {"lines": ["reference: silhouette overlap 74%; the concept is 9% taller at the same width",
+                                 "  keep: twin stacks"], "picture": "verify/reference.png"}
+            with mock.patch.object(kv, "_run", fake_run), \
+                    mock.patch.object(ingame_shot, "preflight", lambda: ["the screen is locked: unlock it first"]):
+                path, _ = quiet(kv.verify, spec_path, {"name": "fa-x"}, d / "mod", concept=concept)
+            with_concept = path.read_text(encoding="utf-8")
         self.assertEqual(n, 1)
         self.assertIn("the game check did not run: the screen is locked", text)
         self.assertIn("16/17 metrics in band", text)
         self.assertIn("0 errors", text)
         self.assertIn("`score/where.png`", text)
+        self.assertNotIn("Beside the concept", text)
+        self.assertIn("## Beside the concept", with_concept)
+        self.assertIn("keep: twin stacks", with_concept)
+        self.assertLess(with_concept.index("`verify/reference.png`"), with_concept.index("`score/where.png`"))
 
 
 class PairSheetTests(unittest.TestCase):

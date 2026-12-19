@@ -436,6 +436,55 @@ def cmd_look(a, spec, P):
     img.save(out)
     motion_previews(spec, P, gfx)
     print(f"look: wrote {out}")
+    look_concept(spec, P, gfx, model=getattr(a, "model", None))
+
+
+def unit_still(spec, gfx, direction, zoom=2, cell=256):
+    """The first tier's run, frame 2, in one direction, on transparency (no shadow, no glow)."""
+    info = creature_info_cached
+    tier0 = spec["tiers"][0]
+    n = info["run"]["frames"]
+    layers = [L for L in unit_layers(gfx, spec["name"], "run", spec, tier0) if L[1] not in ("shadow", "glow")]
+    rgb = np.zeros((cell, cell, 4), np.float32)
+    cover = np.zeros((cell, cell, 4), np.float32)
+    for i, (sheet, mode, tint, scale, mshift) in enumerate(layers):
+        frame = sheet.frame(direction * n + 2)
+        sh = sheet.meta["shift"]
+        args = (cell / 2, cell * 0.6, scale * zoom, (sh[0] * mshift * zoom, sh[1] * mshift * zoom))
+        place(rgb, frame, *args, mode, tint)
+        if i == 0:                                      # coverage from the main layer
+            white = frame.copy()
+            white[..., :3] = 1.0
+            place(cover, white, *args, "over", None)
+    a = cover[..., 0:1]
+    out = np.concatenate([np.clip(rgb[..., :3] / np.maximum(a, 1e-6), 0, 1), a], axis=-1)
+    return Image.fromarray((out * 255 + 0.5).astype(np.uint8), "RGBA")
+
+
+def look_concept(spec, P, gfx, model=None):
+    """With `reference: {image: ...}` in the spec: the concept beside the direction of the run
+    whose outline matches it best (a concept's viewing angle is not the game's), printed and
+    drawn to build/look-vs-reference.png."""
+    import concept                                      # noqa: E402
+    image, features = concept.reference_of(spec)
+    if not image:
+        return None
+    cut = concept.load_cut(P.dir, image, model)
+    if cut is None:
+        print(f"reference: {image} not found next to the spec")
+        return None
+    dirs = 16 if not creature_info_cached.get("quick") else 4
+    stills = [unit_still(spec, gfx, d) for d in range(dirs)]
+    best = max(range(dirs), key=lambda d: concept.compare(stills[d], cut, colours=False)[0]["overlap"])
+    nums, pic = concept.compare(stills[best], cut)
+    out = P.build / "look-vs-reference.png"
+    pic.save(out)
+    lines = [f"reference: closest direction {best} of {dirs}; {concept.describe(nums)}"]
+    if features:
+        lines.append("  keep: " + " | ".join(str(f) for f in features))
+    lines.append(f"  picture: {out.as_posix()}")
+    print("\n".join(lines))
+    return lines
 
 
 # -------------------------------------------------------------------------------------- mod
@@ -748,6 +797,7 @@ def main(argv=None):
     ap.add_argument("--mod")
     ap.add_argument("--only", help=f"render only these ({', '.join(TARGETS)})")
     ap.add_argument("--quick", action="store_true", help="4 directions and few samples")
+    ap.add_argument("--model", help="look: segmentation model for the spec's concept image (see tools/concept.py)")
     ap.add_argument("--blender")
     a = ap.parse_args(argv)
     spec = load_spec(a.spec)
