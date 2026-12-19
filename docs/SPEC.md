@@ -33,6 +33,7 @@ frozen: {snow: 0.65}           # buildings: also render Space Age's frozen patch
 remnants: true                 # buildings: also render the corpse it leaves when destroyed
 reference: {image: reference.png, features: [twin stacks, drum on a toothed wheel]}
                                # a concept to compare every look against (kit.py ref writes it)
+blueprint: kiln.yaml           # measured drawings to compare every look against (docs/BLUEPRINTS.md)
 parts:
   - {id: base, type: plinth}
   - {id: hall, type: housing, on: base.top, at: [0, 0.5], size: [3, 2, 1.5], mask: true}

@@ -26,6 +26,19 @@ python tools/ingame_shot.py mods/fa-reedworks --compare oil-refinery --recipe ba
 python tools/score.py examples/reedworks/reedworks.yaml --mod mods/fa-reedworks
 ```
 
+## From measured drawings
+
+A concept is one picture. A measured drawing gives a plan and elevations, each with a scale,
+for studying real buildings and machines. `python tools/kit.py blueprint make STUDY.yaml` fills
+each view's line art, calibrates it and checks the views against each other on their shared axes.
+It then carves a visual hull (`meshes/NAME-hull.glb`, a `type: mesh` part for the blockout) and
+writes a proportions card: the overall size and ratios, the masses per height band as part lines,
+and a compression to Factorio size against vanilla's footprints and heights. With `blueprint:
+STUDY.yaml` in a spec, every `kit.py look` draws the build over the drawings with an overlap per
+view. Sources, rules (keep drawings local, no franchise designs, no recreations of vanilla) and a
+first study of a kiln, a BWR containment, a tracked vehicle and a clarifier are in
+[BLUEPRINTS](BLUEPRINTS.md).
+
 ## Broad overhangs and reflective metal
 
 [Reedworks V](../examples/reedworks-v5/README.md) uses a tapered slab to retain a wide

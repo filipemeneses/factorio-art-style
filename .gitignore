@@ -24,3 +24,5 @@ examples/*/score/blind-*.png
 /lint/
 # built by blender/addon/build.py
 blender/addon/dist/
+# measured drawings and concept images stay local (docs/BLUEPRINTS.md: their own rights)
+examples/*/drawings/

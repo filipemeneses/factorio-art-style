@@ -1,0 +1,21 @@
+# Stage 0 of a building from a measured drawing: the kiln's visual hull (kiln.yaml) as one mesh
+# part, at the compression `blueprint make` suggests (0.36 game units a metre: 2 x 2 tiles), so
+# its proportions can be judged in the game's view before any kit part is written. `blueprint:`
+# draws the build back over the drawings on every look (build/fa-kiln-study-vs-blueprint.png).
+#
+#   python tools/kit.py blueprint make examples/kiln-study/kiln.yaml     # meshes/kiln-hull.glb
+#   python tools/kit.py look examples/kiln-study/kiln_blockout.yaml --blockout
+#
+# The `hull` line is the one make prints: the drawing's true proportions (a mesh's fit: box is a
+# uniform fit), its front on the footprint's front edge (`at` north -0.29: layout: tiles spreads
+# north values by sqrt2, and make converts them back).
+name: fa-kiln-study
+title: Kiln study
+kind: building
+tiles: [2, 2]
+keywords: [brick, round, fired]
+blueprint: kiln.yaml
+prototype:
+  copy: furnace/stone-furnace
+parts:
+  - {id: hull, type: mesh, file: meshes/kiln-hull.glb, at: [0.00, -0.29], fit: box, size: [1.96, 2.00, 1.21], paint: "@metal"}
