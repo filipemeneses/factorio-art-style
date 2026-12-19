@@ -41,6 +41,8 @@ prototype:
 light: {intensity: 0.4, size: 4, color: [1.0, 0.55, 0.2]}
 render:
   weathering: {grain: 0.35, stains: 1.0, patches: 0.25, dust: 0.35, hue: 0.2, streaks: 0.3}
+# built and checked in game before form masks: keep the brightness masks it was packed with
+pack: {masks: image}
 
 parts:
   # the drum: brick walls, darker than the crown (the walls take the smoke and the weather), and
