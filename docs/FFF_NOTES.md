@@ -2,7 +2,7 @@
 
 Notes from Wube's [Friday Facts](https://factorio.com/blog/) (FFF) posts that talk about the art
 style, how entities are designed, or what happens to the pixels. They are paraphrased: read the
-linked post for the images, which carry most of the information. Last reviewed 2026-12-17.
+linked post for the images, which carry most of the information. Last reviewed 2026-12-19.
 
 Add to this file whenever a post is read. Keep notes in your own words, with a link per post.
 
@@ -25,6 +25,7 @@ Add to this file whenever a post is read. Keep notes in your own words, with a l
 | Block compression turns frame-to-frame noise into shimmer. | 281 | Seeded, static noise in materials |
 | Terrain stays low-saturation so entities stand out; night is a colder, desaturated colour grade. | 320 | Check sprites on dark ground and at night |
 | Creatures: the walk loop matches the in-game speed so feet don't slide, legs bend at hip and knee instead of stretching, one shell sheet serves every tier through tint masks, and anatomy stays close to what could have evolved on Earth. | 268, 279, 424, 425 | `tools/creature_kit.py` (docs/CREATURES.md) |
+| Water is a cheap, stylised shader: the old water sprite sampled as noise, summed at a few scales and clamped into light and dark patches that drift slowly. It is not meant to be photoreal. | 323 | `surface: physical` water ([STYLE_GUIDE](STYLE_GUIDE.md#water-measured)): calm, low-contrast ripples that evolve in place |
 
 ## Pipeline and pixels
 
@@ -184,11 +185,25 @@ Add to this file whenever a post is read. Keep notes in your own words, with a l
   desaturates instead of a black overlay.
 * **[FFF-214 Concrete rendering](https://factorio.com/blog/post/fff-214)** (2017). Terrain is a
   world-aligned material texture plus detail sprites; transitions use shared greyscale masks.
+* **[FFF-323 Animated water](https://factorio.com/blog/post/fff-323)** (2019). Water had to keep
+  its old look, avoid photorealism and cost almost nothing on the GPU. The shader started from a
+  cloud effect: fractal noise built from a few samples of a noise texture (the old water sprite)
+  instead of computed noise, with the values clamped into lighter and darker areas. Tiles are
+  drawn one after another; world position comes from the UVs and the motion from global time,
+  not from a frame loop. Shore, reflection, transparency and foam data go to a
+  separate render target (one channel each, added together where tiles and entities overlap).
+  The first pitch was turned down mostly for how it moved; the accepted version drifts slowly
+  and quietly. A waterfall at the map edge was tried and dropped for a wobbling "jelly" edge.
+  Animated tiles broke the cached terrain, so chunks now cache draw orders instead of pixels,
+  and chunks without water keep the old path. Today's prototype (`tile-effect` "water" in
+  `base/prototypes/tile/tiles.lua`) reads `water-noise.png` with `animation_speed` 0.07,
+  `animation_scale` 0.006 and thresholds for dark, reflection and specular patches; the water
+  tile's `effect_color` is 21,147,167 (green water: 49,80,14). Measured in game, see
+  [STYLE_GUIDE](STYLE_GUIDE.md#water-measured).
 
 ## Not read in full yet
 
 [FFF-18](https://www.factorio.com/blog/post/fff-18) (oil concepts),
 [FFF-120](https://www.factorio.com/blog/post/fff-120) (early spidertron),
-[FFF-323](https://factorio.com/blog/post/fff-323) (animated water),
 [FFF-362](https://www.factorio.com/blog/post/fff-362) (spidertron),
 [FFF-401](https://factorio.com/blog/post/fff-401) (new terrain).

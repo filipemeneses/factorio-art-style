@@ -292,6 +292,31 @@ graphics into both when the pipes went high-res):
 Check a new machine with real pipes placed, beside a vanilla one with pipes
 (`ingame_shot.py --setup examples/chemical-works/setup-pipes.lua`).
 
+### Water (measured)
+Vanilla water is a tile shader, not a sprite ([FFF-323](https://factorio.com/blog/post/fff-323)):
+noise from the old water sprite, summed at a few scales, clamped into soft light and dark patches
+and drifted slowly. Its prototype (`base/prototypes/tile/tiles.lua`, effect `water`) sets
+`animation_speed` 0.07, `animation_scale` 0.006 and an effect colour of `{21, 147, 167}`.
+Measured in game on a patch of `water` tiles at 64 px per tile, 24 frames 5 ticks apart:
+
+| | vanilla `water` | Reedworks X pools, kit water before `surface: physical` |
+|---|---|---|
+| mean colour | `#117584`, blue-teal (sRGB 17, 117, 132) | olive to grey-green (50, 76, 52) to (79, 85, 52) |
+| value p10 / p50 / p90 | 0.49 / 0.51 / 0.54: a narrow band | spread of 0.12 to 0.17 standard deviation |
+| chroma | 26 | 17 to 22 |
+| fine detail (mean gradient) | 0.035: soft | 0.11: three times busier |
+| main wavelength | 8 px mean, 17 to 22 px peak (0.3 tiles) | lumps and dashes |
+| pixels changing more than 8 levels a frame | 1.3% | 28% to 57% |
+| change over the loop | 42% of pixels | 99% |
+| correlation with frame 1 after 1, 2, 4, 8 frames | 0.96, 0.90, 0.81, 0.67 | 0.8 to 0.97 throughout: a fixed pattern |
+| net drift | none: patches evolve in place | none: dashes flicker on the fixed pattern and the texture rocks back and forth |
+
+So vanilla water is calm, low in contrast and blue-teal, and its pattern changes slowly and
+smoothly. Kit water should keep those traits: a building's pool may be shallower and show its bed,
+but it should not flicker, glitter or read as grass. Measure with the water regions of an
+`ingame_shot.py` capture beside a vanilla patch (a setup script that lays `water` tiles next to
+the subject).
+
 ### Materials & weathering
 * **Rusted, painted steel** is the default. Paint is worn through on edges and corners, and
   rust collects in cavities.

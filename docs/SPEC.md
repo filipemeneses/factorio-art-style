@@ -285,14 +285,14 @@ disappears.
 | `moss` | `size: [w,d]`, `seed` 1 | Static cushions along a damp seam. Pair with [local wear](REFERENCE.md#placing-wear-and-vegetation-from-a-reference) on the host. |
 | `solar` | `size: [w,d]` | Tilted six-by-four cell rack. Rotate on a roof. Decorative only. |
 | `garden` | `width`, `drop` .7, `size` 1, `seed` 1 | Rooted fronds, moss, trailing ivy. Use `drop: 0` for roof beds and [ambient playback](REFERENCE.md#reusing-the-reedworks-ii-parts) for wind. Leave room around edges for the leaves. |
-| `cistern` | `size: [w,d]`, `raw` false | Animated surface 0.19 m above bed. Select raw for olive settling water. |
-| `cascade` | `width`, `into`, `offset`, `recess` as for spillway | Animated sheet, aerated impact and travelling wake. Target a cistern or basin with a south-facing drop. |
+| `cistern` | `size: [w,d]`, `raw` false, `surface` (none, `glints` or `physical`) | Animated surface 0.19 m above bed. Select raw for olive settling water. [`surface: physical`](#physical-water) adds `chop` .055, `wind` .6 rad, `seed` 17. |
+| `cascade` | `width`, `into`, `offset`, `recess` as for spillway, `surface` | Animated sheet, aerated impact and travelling wake. Target a cistern or basin with a south-facing drop. With `surface: physical`, a streaked transmissive sheet and foam drawn at the impact. |
 | `mist` | `height`, `density` .72 (0 exclusive to 2 inclusive), `width` .73, `wind` [.37,0], `profile` puffs / plume | Local XY drift in metres over the rise. A working plume gets its own softened layer. |
 | `worklight` | `height` .44 (min .24), `reach` .18 (min .1), `watts` 1.2, `color` amber / warm / cool | Single-facing buildings. Arm extends toward local −Y. Reflected light fades out when production stops. |
 | `steam` | `height` required | Mount on a chimney top. Translucent wisps rise and drift east. |
 | `planter` | `width` 1, `drop` 0.65, `seed` 0 | Place on a south roof edge. Rosettes sway at their stems and ivy hangs below the anchor. |
-| `basin` | `size: [width, depth]` required | Open concrete pool. Water level is 0.19 m above its base. |
-| `spillway` | `width` required, `into` basin ID, `offset` 0, `recess` 0.22 | Mount on a wall block's top. Offset moves the lip east, recess lowers it from the roof. The compiler checks landing in an earlier basin. For manual placement omit `into`, specify `height` and put the origin directly below the lip at water level. |
+| `basin` | `size: [width, depth]` required, `surface` | Open concrete pool. Water level is 0.19 m above its base. `surface: physical` and `raw` as for a cistern. |
+| `spillway` | `width` required, `into` basin ID, `offset` 0, `recess` 0.22 | Mount on a wall block's top. Offset moves the lip east, recess lowers it from the roof. The compiler checks landing in an earlier basin. For manual placement omit `into`, specify `height` and put the origin directly below the lip at water level. `surface: physical` replaces the jets with one sheet, as on a cascade. |
 | `pipe` | `path`, `radius` 0.25, `paint` pipe, `flanges` true, `bend` 2.5 × radius, `unions` [], `collars` true | Set `collars` to false or a list of [bend ends](REFERENCE.md#fine-detail-at-gameplay-zoom) while retaining end flanges. Use [bolted unions](REFERENCE.md#service-lights-pipe-routes-and-mist) between bends. See [pipe sizes](STYLE_GUIDE.md#pipes-measured). |
 | `port` | `side` south, `offset` 0, `length` 0.85, `height` 0.33, `radius` 0.315 | A fluid connection mouth: a short plain pipe in the game's colour, from the edge of the tile square inwards. Stand a body over its inner end. `offset` is the tile position along the side. Placed by `side`/`offset`, not `on`; use with `layout: tiles` ([Pipes](STYLE_GUIDE.md#pipes-measured)). It stands south of where it shows, so it casts nothing in the shadow layer (its shadow would fall past the tile edge, where vanilla's end); it keeps its contact AO. |
 | `beam` | `from`, `to`, `size` 0.12 | Strut between two points. |
@@ -307,6 +307,32 @@ disappears.
 | `furnace_mouth` | `size` [0.7, 0.5], `color` orange | Wall opening with fire in the glow layer. |
 | `mask_panel` | `size` [0.8, 0.5] | Panel that takes the runtime (player) tint. |
 | `greebles` | `area` [1, 1], `count` 6, `seed` 1 | Small boxes, pipe stubs, junction boxes and valves on a surface. |
+
+#### Physical water
+
+`surface: physical` on a `cistern`, `basin`, `cascade` or `spillway` opts in to water built in
+`blender/fakit/water.py`. Without it a part keeps its painted water, so older specs look as they
+did. The water is transmissive (IOR 1.33) over a pebbled sediment bed 15 cm down and absorbs
+with depth. Its roughness of .35 stands for ripples smaller than a pixel (Cox and Munk's slopes
+for a light breeze). `raw: true` gives turbid olive water with a drifting scum that, like an oil
+slick, calms the ripples under it. Shadow rays pass the surface, so the sun lights the bed as
+refracted light would (no caustics).
+
+Everything loops on the spec's `loop`:
+
+* Waves are Geometry Nodes on the frame: a seeded Gerstner sum whose angular frequencies are
+  whole multiples of 2π per loop, with wavenumbers from the finite-depth dispersion relation.
+  No component makes more than `loop / 4` cycles, so no crest moves over a quarter wavelength a
+  frame. Horizontal (choppy) displacement sharpens crests, and a `foam` attribute from the
+  Jacobian marks where they fold. `chop` sets the slope (.055 is a calm pool), `wind` the
+  direction in radians.
+* A fall with `into` adds rings that spread from where it lands to that pool's waves.
+* Still water drifts by running time around a circle in 4D noise space; a fall's streaks and
+  its foam flow downstream as two scrolling copies of a noise, each fading out while the other
+  fades in, a whole number of times per loop.
+
+The rings keep moving in the ambient layer when the machine stops; the sheet and its foam are in
+the working layer and stop with it.
 
 ### Generic blocks
 

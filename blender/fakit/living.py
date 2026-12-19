@@ -4,6 +4,7 @@ import random
 
 import bpy
 
+from . import water as physical
 from .hydraulics import reach, SURFACE
 
 
@@ -54,6 +55,8 @@ def planter(b, p):
 
 
 def basin(b, p):
+    if p.get("surface") == "physical":
+        return physical.basin(b, p)
     w, d = p["size"]
     water = pigment("FA_Pool", (.026, .106, .077), .19)
     b.box("bed", (w, d, .12), (0, 0, .06), "concrete")
@@ -70,6 +73,8 @@ def basin(b, p):
 
 def spillway(b, p):
     """Origin at lower pool level under lip. Tracers follow a ballistic arc."""
+    if p.get("surface") == "physical":
+        return physical.spillway(b, p)
     h, w = p["height"], p["width"]
     if min(w, h) <= 0:
         raise ValueError("spillway needs positive width and height")

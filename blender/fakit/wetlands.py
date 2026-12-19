@@ -5,6 +5,7 @@ from math import cos, sin, tau
 
 import bpy
 
+from . import water as physical
 from .hydraulics import reach, SURFACE
 from .living import motion, pigment
 
@@ -298,6 +299,8 @@ def still(t):
 
 
 def cistern(b,p):
+    if p.get("surface") == "physical":
+        return physical.cistern(b, p)
     w,d = p["size"]
     if min(w,d) < .52:
         raise ValueError("cistern needs at least .52 m across both axes")
@@ -344,6 +347,8 @@ def cistern(b,p):
 
 def cascade(b,p):
     """Corrugated falling sheet, parabolic profile, aeration and moving impact foam."""
+    if p.get("surface") == "physical":
+        return physical.cascade(b, p)
     h,w = p["height"],p["width"]
     if min(h,w) <= 0:
         raise ValueError("cascade needs positive width and height")
