@@ -23,6 +23,16 @@ rule in this document, then runs sections 3–6 for you:
                                                  write mod                          (+ critique)
 ```
 
+To start a building, let `kit.py new` write a spec around the vanilla machine it copies: the
+footprint, the crafting fields and, for each of the machine's pipe connections, a `port` with a
+vessel standing over it, in all four facings. It passes the build checks from the first run, so
+the work starts at the form. `kit.py parts` lists every part type with its defaults, one line a
+type (`kit.py parts TYPE` for one in full).
+
+```powershell
+.venv\Scripts\python tools/kit.py new examples/my-works/my_works.yaml --copy assembling-machine/chemical-plant
+```
+
 ```powershell
 .venv\Scripts\python tools/kit.py look examples/chemical-works/chemical_works.yaml --blockout
 ```

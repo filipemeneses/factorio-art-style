@@ -9,6 +9,8 @@
     python tools/kit.py all    SPEC.yaml --mod mods/my-mod  # build, render, pack, write the mod
     python tools/kit.py render SPEC.yaml --configs remnants   # only the corpse (spec `remnants:`)
     python tools/kit.py verify SPEC.yaml --mod mods/my-mod  # lint, score, in game: one verify.md
+    python tools/kit.py new    SPEC.yaml --copy assembling-machine/chemical-plant   # starter spec
+    python tools/kit.py parts  [TYPE]                      # the part catalogue, one line a type
 
 Everything generated goes into SPEC_DIR/build/ (ignored by git) except the packed sheets, which
 go into the mod, and the preview GIF, which goes into SPEC_DIR/preview/.
@@ -459,6 +461,17 @@ def cmd_mod(a, spec, P):
     write_mod(mod, mod_name, spec, rep, force=a.force_mod)
 
 
+def cmd_new(a):
+    """A starter spec around a vanilla prototype, checked by loading it back."""
+    from kit_new import new_spec                        # noqa: E402
+    new_spec(a.spec, a.copy, title=a.title, tiles=a.tiles, game=game_prototype, force=a.force)
+    spec = load_spec(a.spec)
+    ports = sum(1 for p in spec["parts"] if p.get("type") == "port")
+    print(f"wrote {a.spec}: {spec['name']}, {spec['tiles'][0]}x{spec['tiles'][1]} tiles, {ports} port(s), "
+          f"{len(spec['parts'])} parts")
+    print(f"next: python tools/kit.py look {a.spec} --blockout")
+
+
 def cmd_verify(a, spec):
     """Lint, score and the in-game check of a built mod, summed up in SPEC_DIR/verify/verify.md."""
     if not a.mod or not (Path(a.mod) / "info.json").exists():
@@ -480,8 +493,9 @@ def cmd_verify(a, spec):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("command", choices=["build", "look", "render", "pack", "mod", "all", "verify"])
-    ap.add_argument("spec", help="SPEC.yaml, or the NAME.json the Blender add-on writes for a hand-made model")
+    ap.add_argument("command", choices=["build", "look", "render", "pack", "mod", "all", "verify", "new", "parts"])
+    ap.add_argument("spec", nargs="?", help="SPEC.yaml, or the NAME.json the Blender add-on writes for a hand-made "
+                                            "model; for parts, a part type")
     ap.add_argument("--blockout", action="store_true", help="grey clay materials, no bevels (stage 1)")
     ap.add_argument("--quick", action="store_true", help="draft render quality")
     ap.add_argument("--only", help="comma-separated layers to render")
@@ -489,7 +503,7 @@ def main(argv=None):
                     help="comma-separated configs to look at, render or pack: main, pedestal, remnants")
     ap.add_argument("--mod", help="mod folder for pack / mod / all / verify")
     ap.add_argument("--reference", action="append", help="vanilla sprite to compare in the packer's preview")
-    ap.add_argument("--force", action="store_true", help="carry on past validation errors")
+    ap.add_argument("--force", action="store_true", help="carry on past validation errors; new: overwrite")
     ap.add_argument("--force-mod", action="store_true", help="replace data.lua even when it has edits of its own")
     ap.add_argument("--no-build", action="store_true", help="render/pack without rebuilding the model")
     ap.add_argument("--verbose", action="store_true", help="list every moving loop in the build report")
@@ -500,10 +514,23 @@ def main(argv=None):
     ap.add_argument("--setup", help="verify: Lua for ingame_shot --setup (default: setup.lua next to the spec)")
     ap.add_argument("--recipe", help="verify: recipe for the in-game check (ingame_shot --recipe)")
     ap.add_argument("--no-game", action="store_true", help="verify: lint and score only")
+    ap.add_argument("--copy", default="assembling-machine/assembling-machine-2",
+                    help="new: vanilla prototype to build around, TYPE/NAME")
+    ap.add_argument("--title", help="new: the entity's title (default: from the file name)")
+    ap.add_argument("--tiles", type=lambda v: [int(x) for x in v.lower().split("x")],
+                    help="new: footprint WxD when the game's data is not available")
     ap.add_argument("--blender")
     a = ap.parse_args(argv)
-    spec = load_spec(a.spec)
     sys.path.insert(0, str(ROOT / "tools"))
+    if a.command == "parts":
+        from kit_new import parts_text                      # noqa: E402
+        print(parts_text(a.spec))
+        return
+    if not a.spec:
+        ap.error(f"{a.command} needs a SPEC.yaml")
+    if a.command == "new":
+        return cmd_new(a)
+    spec = load_spec(a.spec)
     if a.command == "verify":
         return cmd_verify(a, spec)
     from kit_mod import four_way                          # noqa: E402

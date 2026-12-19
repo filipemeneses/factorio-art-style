@@ -15,9 +15,14 @@ For an existing entity, start at the affected step and repeat downstream checks 
    size and role with `python tools/gamedata.py --list KIND`. Check that the function reads at a
    glance and in rows, connections are clear and neighbours remain visible. Reserve brightness,
    height and movement for important features.
-2. Use the matching example under `examples/` (`chemical-works/chemical_works.yaml`,
-   `autocannon-turret/autocannon_turret.yaml` or `ore-hauler/ore_hauler.yaml`). Look up the
-   parts and keys you use in [SPEC](../../../../docs/SPEC.md). Consult the
+2. For a building, start with `python tools/kit.py new SPEC --copy assembling-machine/PEER`
+   (or `furnace/PEER`): it writes the footprint, crafting fields, a `port` and a vessel over
+   each of the peer's pipe connections, and a body to replace, and it passes the build checks.
+   Keep the ports and vessels; reshape the rest. For turrets and vehicles, copy
+   `autocannon-turret/autocannon_turret.yaml` or `ore-hauler/ore_hauler.yaml`. Run
+   `python tools/kit.py parts` for every part type and its defaults on one page (`parts TYPE`
+   for one in full), and read [SPEC](../../../../docs/SPEC.md) only for placement rules or
+   what a part does. `chemical-works/chemical_works.yaml` is an accepted building. Consult the
    [style measurements](../../../../docs/STYLE_GUIDE.md) or [design notes](../../../../docs/FFF_NOTES.md)
    for specific visual decisions.
 3. Fill the footprint with large masses, leaving little bare base. Add visible movement
