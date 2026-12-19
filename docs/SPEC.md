@@ -112,7 +112,7 @@ and the solver lets the loop settle from there. The autocannon turret's `ammo-fe
 ## Palette roles
 
 A material is a library name (`blue`, `cream`, `green`, `red`, `steel`, `bare_steel`, `iron`, `copper`, `brass`, `pipe`, `pipe_flange`,
-`concrete`, `rubber`, `hazard`, `mask`, `glass`, `ore_iron`, `ore_copper`, `coal`, `stone`,
+`concrete`, `rubber`, `hazard`, `mask`, `glass`, `ore_iron`, `ore_copper`, `coal`, `stone`, `brick`,
 `lamp_green`, `lamp_orange`, `lamp_blue`, `lamp_red`) or a **role** written `"@role"`. Parts
 default to roles, so the spec's `palette:` re-themes everything at once.
 
@@ -146,6 +146,13 @@ vehicles it carries the brightest pixels, as on vanilla's gun turret and car; it
 roofs and bumpers. Hazard stripes (`@trim`) are high-contrast and saturated, so use them sparingly
 on small entities: one band on a turret pedestal was enough to push colour and fine detail
 past vanilla's.
+
+`brick` is coursed masonry, for kilns, furnaces and stacks; tint it as `brick#66463a`. On walls
+the courses wrap each part round its own upright axis, so a drum's bricks narrow toward its
+silhouette. On domes they run in rings, and on flat tops square to the part. Joints are dark and
+recessed, bricks vary in tone, and worn edges turn pale clay instead of metal. A course is 0.18 m,
+about 4 px at the game's normal zoom, like the stone furnace's stones (`BRICK` in
+`blender/factorio_rig.py`). Iron hoops (`bands`) compete with the courses: use two or three.
 
 ### Weathering
 
@@ -338,7 +345,7 @@ disappears.
 | `railing` | `length` 1.5, `height` 0.4, `posts` 4, `paint` @trim | |
 | `valve` | `radius` 0.14, `paint` @accent | Hand wheel on a stem. |
 | `lamp` | `color` green, `size` 0.16 | Status light: off in the main sprite, lit in the glow layer. Colours: green, orange, blue, red. |
-| `furnace_mouth` | `size` [0.7, 0.5], `color` orange | Wall opening with fire in the glow layer. |
+| `furnace_mouth` | `size` [0.7, 0.5], `color` orange | Wall opening with embers in the glow layer. On a single-facing building with a loop, flames rise and flicker over them in an animated glow layer (`fire`, `blender/fakit/fire.py`) that loops seamlessly. Keep the opening about 0.3 m or wider, or the flame is a few pixels. With four facings the embers stay steady. |
 | `mask_panel` | `size` [0.8, 0.5] | Panel that takes the runtime (player) tint. |
 | `greebles` | `area` [1, 1], `count` 6, `seed` 1 | Small boxes, pipe stubs, junction boxes and valves on a surface. |
 

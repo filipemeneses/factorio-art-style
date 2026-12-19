@@ -127,6 +127,9 @@ def building_layers(animated, glow, mask, effects=()):
     if glow:
         layers.append({"name": "glow", "pass": "glow", "collections": solids, "frames": "still",
                        "flags": {"working_visualisation": True, "fadeout": True}})
+    if "fire" in effects:   # furnace mouths' flames (fakit/fire.py), animated over the steady glow
+        layers.append({"name": "fire", "pass": "glow", "collections": ["Fire"], "holdout": solids,
+                       "flags": {"working_visualisation": True, "fadeout": True}})
     if "service" in effects:
         layers.append({"name": "service", "pass": "glow", "collections": solids + ["ServiceLights"],
                        "frames": "still", "lights_only": True,

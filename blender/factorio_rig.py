@@ -445,7 +445,26 @@ MATERIALS = {
     "FA_Coal":            ("#1f1e1d", "#4a4844", "#2a2826", 0.30, 0.05, 0.45, 0.0),
     "FA_Stone":           ("#8c7b60", "#b0a080", "#6a5a44", 0.30, 0.10, 0.85, 0.0),
     "FA_Glass":           ("#1f2c36", "#55687a", "#2a2a2a", 0.10, 0.02, 0.12, 0.6),
+    # fired brick, coursed (BRICK below): chipped brick shows paler clay, "rust" is soot
+    "FA_Brick":           ("#7a4636", "#a8705a", "#2c221d", 0.35, 0.20, 0.90, 0.0),
 }
+# Coursed brick, for any material on FA_Brick (`brick`, `brick#66463a`). On walls the courses run
+# round the part's own upright axis, so a drum's bricks wrap it and narrow toward its silhouette,
+# the cue that reads it as round; on curved roofs they run in rings (a dome's courses) and on flat
+# tops square to the part. Joints are recessed in shading. Sizes are game metres: a course is
+# about 4 px at the game's normal zoom (32 px per tile), like the stones of vanilla's stone
+# furnace, and so several times a real brick at a building's compression.
+BRICK = {
+    "course": 0.18,        # m, course height (ring width on roofs)
+    "length": 0.40,        # m, brick length
+    "joint": 0.028,        # m, mortar joint
+    "mortar": "#3a2f29",   # joint colour: dark, as the joints between vanilla's furnace stones
+    "tones": 0.8,          # brick-to-brick colour variation (0 = all one colour)
+    "pale": "#c08a64",     # the palest brick moves toward this
+    "relief": 0.8,         # strength of the recessed joints in shading
+    "edge": "#e2c2a6",     # worn arrises: pale, dusty clay catching the sun, not polished metal
+}
+BRICK_BASES = ("FA_Brick",)
 # Edge highlights. Vanilla's crisp, bright edge lines come from rounded edges catching the western
 # sun (plus Wube's paint-over). Every edge is rounded in shading by a Bevel normal, and convex edges
 # become a lighter, smoother, more specular worn metal. Tuned (with exposure -0.2) so the demo's
@@ -484,6 +503,82 @@ LAMPS = {
     "FA_Lamp_Blue":   ("#3ab8ff", 8.0),
     "FA_Lamp_Red":    ("#ff3020", 8.0),
 }
+
+
+def _brick_nodes(N, L, node, math_node, mix_rgb, ramp, coord, geo, paint, normal, bk):
+    """(brick colour, shading normal with recessed joints) for _weathered_material: see BRICK."""
+    x0, y0 = -1700, -2100
+
+    def sep(src, x, y):
+        s = node("ShaderNodeSeparateXYZ", x, y)
+        L.new(src, s.inputs[0])
+        return s.outputs
+
+    def sq(a, x, y):
+        return math_node("MULTIPLY", a, a, x, y)
+
+    def lerp(a, b, t, x, y):            # a + (b - a) * t
+        return math_node("ADD", a, math_node("MULTIPLY", math_node("SUBTRACT", b, a, x - 120, y), t, x - 60, y), x, y)
+
+    info = node("ShaderNodeObjectInfo", x0, y0)
+    rel = node("ShaderNodeVectorMath", x0 + 150, y0, operation="SUBTRACT")   # from the part's own origin
+    L.new(geo.outputs["Position"], rel.inputs[0])
+    L.new(info.outputs["Location"], rel.inputs[1])
+    d = sep(rel.outputs["Vector"], x0 + 300, y0)
+    n = sep(geo.outputs["Normal"], x0 + 300, y0 - 200)
+    o = sep(coord.outputs["Object"], x0 + 300, y0 - 400)
+    z = sep(geo.outputs["Position"], x0 + 300, y0 - 600)["Z"]          # world height: courses line up across parts
+    dx, dy = d["X"], d["Y"]
+    level = math_node("SQRT", math_node("ADD", sq(n["X"], x0 + 450, y0 - 150), sq(n["Y"], x0 + 450, y0 - 250),
+                                        x0 + 550, y0 - 200), None, x0 + 650, y0 - 200)
+    nl = math_node("MAXIMUM", level, 1e-6, x0 + 750, y0 - 200)
+    hx, hy = math_node("DIVIDE", n["X"], nl, x0 + 850, y0 - 150), math_node("DIVIDE", n["Y"], nl, x0 + 850, y0 - 250)
+    # walls: the face's angle round the axis (0 at the front, the seam at the back) times its distance from
+    # the axis, plus the offset along the face. That is a drum's arc length and a flat face's own width.
+    phi = math_node("ARCTAN2", hx, math_node("MULTIPLY", hy, -1.0, x0 + 950, y0 - 250), x0 + 1050, y0 - 200)
+    dist = math_node("ADD", math_node("MULTIPLY", dx, hx, x0 + 950, y0), math_node("MULTIPLY", dy, hy, x0 + 950, y0 - 80),
+                     x0 + 1050, y0)
+    along = math_node("SUBTRACT", math_node("MULTIPLY", dy, hx, x0 + 950, y0 + 100),
+                      math_node("MULTIPLY", dx, hy, x0 + 950, y0 + 180), x0 + 1050, y0 + 140)
+    u_wall = math_node("ADD", math_node("MULTIPLY", phi, dist, x0 + 1150, y0 - 100), along, x0 + 1250, y0)
+    # curved roofs: courses in rings round the axis; flat tops: square to the part
+    rho = math_node("SQRT", math_node("ADD", sq(dx, x0 + 450, y0 + 250), sq(dy, x0 + 450, y0 + 330), x0 + 550, y0 + 290),
+                    None, x0 + 650, y0 + 290)
+    turn = math_node("ARCTAN2", dx, math_node("MULTIPLY", dy, -1.0, x0 + 650, y0 + 400), x0 + 750, y0 + 350)
+    u_ring = math_node("MULTIPLY", turn, rho, x0 + 850, y0 + 320)
+    v_ring = math_node("MULTIPLY", rho, -1.0, x0 + 850, y0 + 420)
+    roof = math_node("GREATER_THAN", n["Z"], 0.7, x0 + 650, y0 - 400)
+    flat = math_node("LESS_THAN", level, 0.05, x0 + 850, y0 - 400)
+    u = lerp(lerp(u_wall, u_ring, roof, x0 + 1450, y0), o["X"], flat, x0 + 1650, y0)
+    v = lerp(lerp(z, v_ring, roof, x0 + 1450, y0 - 300), o["Y"], flat, x0 + 1650, y0 - 300)
+    uv = node("ShaderNodeCombineXYZ", x0 + 1750, y0 - 150)
+    L.new(u, uv.inputs["X"])
+    L.new(v, uv.inputs["Y"])
+
+    tex = node("ShaderNodeTexBrick", x0 + 1900, y0 - 150, offset=0.5, offset_frequency=2)
+    L.new(uv.outputs["Vector"], tex.inputs["Vector"])
+    # Blender's Mortar Size is each brick's share of the joint, so half of it
+    for key, val in (("Scale", 1.0), ("Mortar Size", bk["joint"] / 2), ("Mortar Smooth", 0.3), ("Bias", 0.0),
+                     ("Brick Width", bk["length"]), ("Row Height", bk["course"])):
+        tex.inputs[key].default_value = val
+    tex.inputs["Color1"].default_value = (0.0, 0.0, 0.0, 1.0)            # so Color carries each brick's random tone
+    tex.inputs["Color2"].default_value = (1.0, 1.0, 1.0, 1.0)
+    tex.inputs["Mortar"].default_value = (0.0, 0.0, 0.0, 1.0)
+    tone = node("ShaderNodeSeparateColor", x0 + 2100, y0)
+    L.new(tex.outputs["Color"], tone.inputs[0])
+    p, s = hex_lin(paint), bk["tones"]
+    dark = (p[0] * (1 - 0.45 * s), p[1] * (1 - 0.5 * s), p[2] * (1 - 0.4 * s))   # over-fired, slightly purple
+    pale = tuple(a + (b - a) * 0.45 * s for a, b in zip(p, hex_lin(bk["pale"])))
+    shades = ramp(tone.outputs["Red"], [(0.0, dark), (0.18, tuple(c * (1 - 0.15 * s) for c in p)), (0.6, p),
+                                         (1.0, pale)], x0 + 2250, y0)
+    color = mix_rgb(tex.outputs["Fac"], shades, hex_lin(bk["mortar"]), x0 + 2500, y0)
+    bump = node("ShaderNodeBump", x0 + 2250, y0 - 400, invert=True)     # the joints sit back
+    bump.inputs["Strength"].default_value = bk["relief"]
+    if "Distance" in bump.inputs:
+        bump.inputs["Distance"].default_value = 0.006
+    L.new(tex.outputs["Fac"], bump.inputs["Height"])
+    L.new(normal, bump.inputs["Normal"])
+    return color, bump.outputs["Normal"]
 
 
 def _weathered_material(name, paint, bare, rust, wear_amt, rust_amt, rough, metal, edge=None, weathering=None):
@@ -582,6 +677,11 @@ def _weathered_material(name, paint, bare, rust, wear_amt, rust_amt, rough, meta
     L.new(bevel.outputs["Normal"], dot.inputs[0])
     L.new(geo.outputs["Normal"], dot.inputs[1])
     edge = map_range(math_node("SUBTRACT", 1.0, dot.outputs["Value"], -800, -650), 0.002, 0.06, -650, -650)
+    paint_out, shade_normal = paint_rgb.outputs[0], bevel.outputs["Normal"]
+    bk = {**BRICK} if name.split("#")[0] in BRICK_BASES else None
+    if bk:
+        paint_out, shade_normal = _brick_nodes(N, L, node, math_node, mix_rgb, ramp, coord, geo, paint, shade_normal,
+                                               bk)
 
     def mul_rgb(color, factor, x, y):
         comb = node("ShaderNodeCombineColor", x, y - 150)
@@ -656,7 +756,7 @@ def _weathered_material(name, paint, bare, rust, wear_amt, rust_amt, rough, meta
     edge_hi = math_node("MULTIPLY", math_node("MULTIPLY", edge, convex, -650, -1100), eh["amount"],
                         -500, -1100, clamp=True)
 
-    c1 = mix_rgb(chip_rim, paint_rgb.outputs[0], scaled(rust_lin, 0.75), -150, -100)
+    c1 = mix_rgb(chip_rim, paint_out, scaled(rust_lin, 0.75), -150, -100)
     c1 = mix_rgb(wear, c1, hex_lin(bare), -50, -200)
     c2 = mix_rgb(rust_mask, c1, rust_col, 50, -100)
     if wt["patches"]:
@@ -676,6 +776,11 @@ def _weathered_material(name, paint, bare, rust, wear_amt, rust_amt, rough, meta
     # the highlight takes the bare metal's colour as far as the material is metallic. Without this,
     # small coloured metal parts (cartridges, fittings), which are nearly all edge, rendered grey.
     hl = tuple(a + (b - a) * min(1.0, metal) for a, b in zip(hex_lin(eh["color"]), hex_lin(bare)))
+    # Brick has no metal under it: its worn arrises are paler clay, matte, and chipped brick is not metallic.
+    edge_rough, edge_spec, edge_metal, wear_metal = eh["roughness"], eh["specular"], eh["metallic"], 0.6
+    if bk:
+        hl = toward(hex_lin(paint), hex_lin(bk["edge"]), 0.8)
+        edge_rough, edge_spec, edge_metal, wear_metal = rough, 0.45, 0.0, 0.0
     c4 = mix_rgb(edge_hi, c3, hl, 420, -500)
 
     def lerp(a, b, t, x, y):  # a + (b - a) * t, a may be a socket
@@ -684,13 +789,13 @@ def _weathered_material(name, paint, bare, rust, wear_amt, rust_amt, rough, meta
 
     bsdf = node("ShaderNodeBsdfPrincipled", 700, 0)
     L.new(c4, bsdf.inputs["Base Color"])
-    L.new(bevel.outputs["Normal"], bsdf.inputs["Normal"])
+    L.new(shade_normal, bsdf.inputs["Normal"])
     rough_n = math_node("ADD", rough, math_node("MULTIPLY", rust_mask, 0.25, 250, 150), 350, 200, clamp=True)
-    L.new(lerp(rough_n, eh["roughness"], edge_hi, 520, 200), bsdf.inputs["Roughness"])
-    metal_n = math_node("ADD", metal, math_node("MULTIPLY", wear, 0.6, 250, 300), 350, 350, clamp=True)
-    metal_n = math_node("ADD", metal_n, math_node("MULTIPLY", edge_hi, eh["metallic"], 400, 450), 520, 350, clamp=True)
+    L.new(lerp(rough_n, edge_rough, edge_hi, 520, 200), bsdf.inputs["Roughness"])
+    metal_n = math_node("ADD", metal, math_node("MULTIPLY", wear, wear_metal, 250, 300), 350, 350, clamp=True)
+    metal_n = math_node("ADD", metal_n, math_node("MULTIPLY", edge_hi, edge_metal, 400, 450), 520, 350, clamp=True)
     L.new(metal_n, bsdf.inputs["Metallic"])
-    L.new(lerp(0.35, eh["specular"], edge_hi, 520, 500), bsdf.inputs["Specular IOR Level"])
+    L.new(lerp(0.35, edge_spec, edge_hi, 520, 500), bsdf.inputs["Specular IOR Level"])
     out = node("ShaderNodeOutputMaterial", 1000, 0)
     L.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
     mat.diffuse_color = (*hex_lin(paint), 1.0)        # viewport colour
@@ -797,7 +902,7 @@ def _pipe_material(name, across, tones):
 # with the tint. Each one is a material named BASE#hex, rebuilt with the library.
 HEX_BASES = ("FA_Paint_Cream", "FA_Paint_Blue", "FA_Paint_Green", "FA_Paint_RustRed", "FA_Steel_Dark",
              "FA_Steel_Bare", "FA_Pipe", "FA_Pipe_Flange", "FA_Iron_Rusty", "FA_Copper", "FA_Brass",
-             "FA_Concrete", "FA_Rubber", "FA_Stone")
+             "FA_Concrete", "FA_Rubber", "FA_Stone", "FA_Brick")
 _LIBRARY_ARGS = {"edge": None, "weathering": None}
 
 
