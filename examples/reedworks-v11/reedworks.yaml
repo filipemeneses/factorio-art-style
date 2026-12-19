@@ -1,0 +1,241 @@
+name: fa-reedworks-v11
+title: Reedworks XI
+kind: building
+tiles: [5, 5]
+layout: tiles
+loop: 24
+animation_speed: 0.2
+keywords: [cantilevered, overgrown, aerated]
+palette: {paint: green, frame: iron, accent: red}
+mask: false
+pack: {texture_damping: .41, clarity: .035, edges: .10, cavity: .72, highlights: .78, vapor_glow: .29}
+prototype:
+  copy: assembling-machine/oil-refinery
+  fluid_boxes: keep
+  crafting_speed: 1
+render: {samples: 16, supersample: 1, device: cpu, exposure: .12, weathering: {chips: .84, streaks: .85, grain: .065, hue: .22, dust: .37}, edge_highlights: {radius: .021}}
+
+
+motion_statuses: [working, fluid_ingredient_shortage]
+motion_checks:
+  basin: {box: [-53, 43, -31, 58], playback: ambient}
+  ivy: {box: [-85, -48, -50, -21], playback: ambient}
+  fern: {box: [127, 52, 154, 74], playback: ambient}
+  # Sample the fall above the slanted waterline and mist west of the roof ivy.
+  cascade: {box: [-26, -33, 11, -11], playback: working}
+  mist: {box: [-140, -251, -119, -227], playback: working}
+
+assemblies:
+  terraces: {pivot: [-0.7,.2], angle: 19}
+  works: {pivot: [1.47,0], angle: 8}
+
+reference:
+  regions:
+    - {feature: Cast slabs, box: [.349, .159, .42, .21], parts: [head, deck, footing], paints: {concrete: [142,136,119], green: [79,96,49]}, decision: Chip the roof and cantilever. Keep the broad faces quiet.}
+    - {feature: Pressure filter, box: [.56,.19,.68,.39], parts: [filter, receiver, manifold, gantry], decision: Collect dirt in the vessel seams and carry rust down from fasteners.}
+    - {feature: Vent plume, box: [.218,.118,.291,.298], parts: [vent, vapor], decision: Light the curling plume with a cool scatter layer that follows the same flow.}
+    - {feature: Roof garden, box: [.34,.418,.425,.524], parts: [fern, ivy, bank, reeds, grove, crest, understory], decision: Grow fern rosettes from damp joints and trail ivy below runoff.}
+    - {feature: Settling pool, box: [.39,.318,.514,.397], parts: [bed, spill, pool], decision: Separate settling water from the polished outflow.}
+    - {feature: Pipe mouths, box: [.49,.632,.875,.936], parts: [intake, return], decision: Keep one input and one output.}
+    - {feature: Solar array, box: [.29,.323,.391,.436], parts: [solar, twin], decision: Pair tilted cells on the west corner.}
+
+parts:
+  - {id: intake, type: port, side: south, offset: -1}
+
+  - {id: return, type: port, side: south, offset: 1}
+  - {id: raw, burnish: {shell: {alloy: bronze, strength: .8}, flange: {alloy: bronze, strength: .52}, bolt: {alloy: bronze, strength: .87}}, type: sight_pipe, fluid: raw, radius: .31, length: 1.09, at: [-1,-2.07], z: .106,
+     wear: [
+       {target: flange, kind: oxide, at: [-0.18,-0.45,0.51], radii: [0.27,0.17,0.26]},
+       {target: shell, kind: grime, at: [0,-0.36,.45], radii: [.56,.17,.47]},
+       {target: flange, kind: pitting, at: [-0.07,-0.47,.59], radii: [.39,.14,.29]}
+     ]}
+  - {id: clean, burnish: {shell: {alloy: nickel, strength: .8}, flange: {alloy: nickel, strength: .52}, bolt: {alloy: nickel, strength: .87}}, type: sight_pipe, fluid: clear, radius: .31, length: 1.09, at: [1,-2.07], z: .106,
+     wear: [
+       {target: flange, kind: patina, at: [0.24,-0.41,0.47], radii: [0.28,0.14,0.23]},
+       {target: shell, kind: grime, at: [0,-0.36,.45], radii: [.56,.17,.47]},
+       {target: flange, kind: pitting, at: [-0.07,-0.47,.59], radii: [.39,.14,.29]}
+     ]}
+
+  # Lay out the hydraulic circuit in a common frame before turning it.
+  - {id: footing, type: terrace, plain_cast: true, chips: [
+       {at: [-1.16,-0.87,.54], radii: [.23,.21,.29], seed: 5},
+       {at: [.21,-0.93,.68], radii: [.23,.14,.12], seed: 35}], assembly: terraces, at: [-0.96,-1.26], size: [2.38,1.83,.69], paint: concrete, finish: limestone, corner: .12,
+     wear: [
+       {target: casting, kind: runoff, at: [-0.38,-0.91,0.54], radii: [0.28,0.22,0.71]},
+       {target: casting, kind: moss, at: [0.76,-0.89,0.66], radii: [0.41,0.18,0.24]},
+       {target: casting, kind: runoff, at: [1.08,-0.88,0.52], radii: [0.23,0.17,0.49]},
+       {target: casting, kind: grime, at: [0,-0.89,.14], radii: [1.25,.26,.21]},
+       {target: casting, kind: spall, at: [-0.98,-0.88,.65], radii: [.31,.24,.23]}
+     ]}
+  - {id: pool, type: cistern, on: footing, size: [2.18,1.66], wear: [{target: coping, kind: moss, at: [-0.55,-0.78,.23], radii: [.78,.31,.16]}, {target: coping, kind: scale, at: [.53,-0.78,.25], radii: [.47,.12,.15]}], surface: physical, playback: ambient}
+  - {id: toe, type: louvre, on: footing.south, at: [.49,.19], size: [.73,.31], slats: 3}
+  - {id: marker, type: box, on: footing, at: [.63,-0.86], size: [.94,.139,.045], paint: hazard}
+  - {id: ivy, type: climber, on: footing, at: [-0.87,-0.89], width: .54, drop: .63, seed: 8, playback: ambient}
+  - {id: core, type: housing, assembly: terraces, at: [-0.75,.69], size: [1.81,2.43,1.72], corner: .21, paint: steel, panels: riveted}
+  - {id: screen, type: louvre, on: core.south, at: [0,.67], size: [1.48,.81], slats: 7}
+  - {id: west, type: terrace, assembly: terraces, at: [-1.61,.35], size: [.34,1.67,1.72], corner: .07, finish: limestone}
+  - {id: east, type: terrace, assembly: terraces, at: [.12,.31], size: [.34,1.67,1.72], corner: .06, finish: limestone}
+  - {id: deck, type: terrace, plain_cast: true, chips: [
+       {at: [-1.68,-1.24,.12], radii: [.36,.32,.33], seed: 38},
+       {at: [-1.39,-1.30,.012], radii: [.17,.11,.115], seed: 43},
+       {at: [.18,-1.31,.01], radii: [.16,.13,.116], seed: 21}], assembly: terraces, at: [-1.28,.1], z: 1.69, size: [3.46,2.60,.72], rear_inset: [1.02,.13], corner: .13, paint: concrete, finish: limestone,
+     wear: [
+       {target: casting, kind: runoff, at: [-1.41,-1.30,0.67], radii: [0.53,0.15,0.77]},
+       {target: casting, kind: runoff, at: [0.67,-1.30,0.53], radii: [0.51,0.16,0.45]},
+       {target: casting, kind: moss, at: [-1.49,-0.87,0.69], radii: [0.27,0.71,0.37]},
+       {target: casting, kind: spall, at: [-1.54,-1.23,.69], radii: [.33,.25,.26]},
+       {target: casting, kind: grime, at: [.72,-1.28,.56], radii: [.69,.18,.24]},
+       {target: casting, kind: rust_bleed, at: [.31,-1.29,.41], radii: [.16,.18,.4]},
+       {target: casting, kind: fracture, at: [-0.73,-1.29,.41], radii: [.49,.15,.42]}
+     ]}
+  - {id: spill, type: cascade, on: deck.top, into: pool, offset: .63, width: .81, recess: .265, surface: physical, playback: working}
+  - {id: bed, type: cistern, on: deck, at: [.911,-0.63], size: [1.40,1.18], wear: [{target: coping, kind: moss, at: [-0.43,-0.58,.25], radii: [.43,.19,.11]}, {target: coping, kind: scale, at: [.11,-0.58,.22], radii: [.36,.21,.07]}], raw: true, surface: physical, playback: ambient}
+  - {id: bank, type: climber, on: deck, at: [-0.16,-1.28], width: .37, drop: .68, seed: 14, playback: ambient}
+  - {id: reeds, type: garden, on: deck, at: [1.48,-1.25], width: .39, drop: .49, seed: 23, playback: ambient}
+  - {id: solar, type: solar, on: deck, at: [-1.04,-0.95], size: [.55,.68], rot: 9}
+  - {id: twin, type: solar, on: deck, at: [-0.44,-0.85], size: [.55,.68], rot: 9}
+  - {id: vent, burnish: {cap: {alloy: bronze, strength: .64}, stack: {alloy: bronze, strength: .42}}, type: chimney, on: deck, at: [-0.67,.30], height: 1.22, radius: .164, bands: 1,
+     wear: [
+       {target: stack, kind: grime, at: [0,0,1.17], radii: [.32,.32,.27], strength: 1},
+       {target: stack, kind: rust_bleed, at: [-0.08,-0.11,.50], radii: [.11,.16,.42]},
+       {target: cap, kind: pitting, at: [0,-0.11,1.25], radii: [.35,.25,.14]}
+     ]}
+  - {id: vapor, type: mist, profile: plume, on: vent, z: -0.11, height: 2.35, density: 1.52, width: .57, wind: [.19,.19], playback: working}
+  - {id: breather, type: chimney, on: deck, at: [-0.99,.035], height: .49, radius: .107, bands: 1}
+  - {id: head, type: terrace, plain_cast: true, chips: [
+       {at: [-0.88,-0.54,1.12], radii: [.28,.27,.29], seed: 52},
+       {at: [-0.59,-0.61,1.15], radii: [.19,.13,.115], seed: 31},
+       {at: [.42,.62,1.14], radii: [.25,.21,.19], seed: 27}], on: deck, at: [.54,.61], size: [1.79,1.25,1.14], corner: .075, paint: concrete, finish: limestone,
+     wear: [
+       {target: casting, kind: moss, at: [-0.52,0.26,1.16], radii: [0.52,0.38,0.18]},
+       {target: casting, kind: moss, at: [0.51,-0.57,1.16], radii: [0.58,0.31,0.22]},
+       {target: casting, kind: runoff, at: [-0.51,-0.6,1.14], radii: [0.23,0.14,1.01]},
+       {target: casting, kind: runoff, at: [0.61,-0.6,0.95], radii: [0.29,0.12,0.86]},
+       {target: casting, kind: moss, at: [0.13,0.03,1.16], radii: [0.19,0.11,0.09]},
+       {target: casting, kind: grime, at: [-0.16,-0.54,1.13], radii: [.82,.23,.14], strength: .72},
+       {target: casting, kind: fracture, at: [-0.25,-0.18,1.13], radii: [.67,.55,.19], strength: .95},
+       {target: casting, kind: spall, at: [-0.72,-0.51,1.10], radii: [.26,.23,.21]}
+     ]}
+  - {id: slot, type: louvre, on: head.south, at: [.16,.085], size: [.59,.44], slats: 5}
+  - {id: fern, type: climber, on: head, at: [.41,-0.59], width: .65, drop: .92, seed: 4, playback: ambient}
+  - {id: drift, type: climber, on: head, at: [-0.88,.25], rot: -90, width: .67, drop: .82, seed: 17, playback: ambient}
+  - {id: crest, type: fern, on: head, at: [-0.31,.32], radius: .33, seed: 16, playback: ambient}
+  - {id: grove, type: fern, on: deck, at: [-1.08,-0.34], radius: .42, leaf: strap, fronds: 13, seed: 6, playback: ambient}
+  - {id: returns, burnish: {pipe: {alloy: bronze, strength: .85}}, type: pipe, assembly: terraces, radius: .122, paint: iron, path: [[-1.17,.28,3.0],[-1.17,-0.14,3.0],[-1.17,-0.14,2.38]]}
+  - {id: light, type: lamp, on: deck.south, at: [1.21,.36], color: green, size: .134}
+
+  # The steel equipment has a shallower angle to clear the port lane.
+  - {id: receiver, type: tank, assembly: works, at: [1.47,0], radius: .814, height: 1.46, paint: green, bands: 3, top: flat}
+  - {id: gantry, burnish: {rail: {alloy: bronze, strength: .53}}, type: catwalk, on: receiver, size: [1.84,1.97]}
+  - {id: filter, burnish: {shell: {alloy: nickel, strength: .95}, clamp: {alloy: bronze, strength: .52}, bead: {alloy: nickel, strength: .78}, band: {alloy: bronze, strength: .4}, stud: {alloy: nickel, strength: .93}, rim: {alloy: bronze, strength: .73}}, type: pressure_vessel, on: gantry, radius: .66, height: 1.61,
+     wear: [
+       {target: shell, kind: oxide, at: [-0.28,-0.49,0.65], radii: [0.26,0.29,0.51]},
+       {target: shell, kind: oxide, at: [0.29,-0.44,1.03], radii: [0.39,0.35,0.16]},
+       {target: shell, kind: patina, at: [0.38,-0.45,0.53], radii: [0.22,0.24,0.23]},
+       {target: shell, kind: buff, at: [-0.32,-0.37,1.28], radii: [.40,.35,.29], strength: 1},
+       {target: band, kind: oxide, at: [-0.29,-0.36,1.46], radii: [0.45,0.32,0.26]},
+       {target: clamp, kind: polish, at: [-0.31,-0.57,1], radii: [0.27,0.28,0.41]},
+       {target: shell, kind: grime, at: [0,-0.49,1.01], radii: [.98,.58,.145], strength: 1},
+       {target: shell, kind: grime, at: [0,-0.23,1.44], radii: [.56,.45,.15]},
+       {target: shell, kind: rust_bleed, at: [.19,-0.50,1.23], radii: [.128,.27,.37], strength: .94},
+       {target: shell, kind: rust_bleed, at: [-0.48,-0.26,1.11], radii: [.13,.27,.43]},
+       {target: shell, kind: pitting, at: [-0.14,-0.48,1.29], radii: [.26,.21,.21], strength: .9},
+       {target: band, kind: pitting, at: [0,-0.55,1.00], radii: [.82,.42,.12]},
+       {target: boss, kind: grime, at: [0,-0.72,.73], radii: [.29,.23,.29]}
+     ]}
+  - {id: access, type: ladder, on: gantry.south, at: [.59,-1.44], height: 2.01, width: .31, paint: iron}
+  - {id: release, type: handwheel, on: gantry, at: [-0.55,-0.61], radius: .149}
+  - {id: back, type: terrace, at: [.68,1.53], size: [1.76,1.74,1.82], finish: limestone}
+  - {id: shed, type: kiosk, on: back, size: [1.63,1.53,1.14], rot: 16, vent: true,
+     wear: [
+       {target: fold, kind: oxide, at: [0.43,-0.69,1.18], radii: [0.47,0.62,0.26]},
+       {target: fold, kind: patina, at: [-0.57,-0.27,1.18], radii: [0.26,0.44,0.18]},
+       {target: fold, kind: oxide, at: [-0.04,0.64,1.18], radii: [0.31,0.41,0.25]},
+       {target: fold, kind: grime, at: [.21,0,1.17], radii: [.72,.65,.16]},
+       {target: fold, kind: pitting, at: [-0.53,.1,1.18], radii: [.38,.65,.12]}
+     ]}
+  - {id: manifold, collars: [0,3], burnish: {pipe: {alloy: bronze, strength: .75, hammer: .84}}, type: pipe, radius: .212, bend: .38, path: [[1.47,0,3.13],[1.47,0,3.98],[.38,.62,3.98],[.38,.82,2.79]],
+     wear: [
+       {target: pipe, kind: oxide, at: [1.46,1.04,3.38], radii: [0.36,0.38,0.24]},
+       {target: pipe, kind: oxide, at: [.38,2.19,3.59], radii: [0.41,0.41,0.29]},
+       {target: pipe, kind: buff, at: [.59,1.67,4.10], radii: [.22,.27,.23], strength: .85},
+       {target: pipe, kind: buff, at: [1.23,1.13,4.13], radii: [.25,.26,.19], strength: .85},
+       {target: pipe, kind: tarnish, at: [.83,1.38,4.12], radii: [.15,.39,.27], strength: 1},
+       {target: pipe, kind: polish, at: [1.35,.92,3.86], radii: [.19,.22,.24], strength: .62},
+       {target: pipe, kind: grime, at: [1.47,1.04,3.54], radii: [.38,.36,.22]},
+       {target: pipe, kind: pitting, at: [1.36,.93,3.79], radii: [.21,.21,.24], strength: .96},
+       {target: pipe, kind: pitting, at: [.48,1.66,4.02], radii: [.26,.22,.29], strength: .79}
+     ]}
+  - {id: bypass, collars: false, type: pipe, radius: .091, paint: iron, bend: .18, path: [[1.86,.19,2.51],[2.17,.29,2.51],[2.17,.68,2.78],[2.01,1.19,2.78],[1.43,1.19,2.78]]}
+  - {id: feed, collars: [0], burnish: {pipe: {alloy: copper, strength: .67}}, type: pipe, radius: .105, path: [[.035,-0.26,2.57],[.035,-0.26,3.07],[.51,-0.26,3.07],[.72,-0.11,2.75],[1.22,-0.12,2.55]]}
+  - {id: flash, type: beam, assembly: works, from: [.61,-0.62,1.51], to: [1.08,-0.51,.92], size: .1, paint: iron}
+  - {id: brace, type: beam, assembly: works, from: [2.28,-0.62,1.51], to: [1.81,-0.51,.92], size: .1, paint: iron}
+
+  - {id: pump, type: terrace, at: [1.46,-1.34], size: [1.78,1.39,.66], corner: .14, finish: limestone,
+     wear: [
+       {target: casting, kind: runoff, at: [-0.55,-0.68,0.62], radii: [0.44,0.2,0.56]},
+       {target: casting, kind: oxide, at: [0.47,-0.68,0.62], radii: [0.25,0.19,0.32]},
+       {target: casting, kind: spall, at: [.68,-0.66,.61], radii: [.29,.21,.26]},
+       {target: casting, kind: grime, at: [-0.31,-0.67,.16], radii: [.82,.21,.24]}
+     ]}
+  - {id: housing, type: kiosk, on: pump, at: [-0.31,.06], size: [.82,.92,.76], rot: 12,
+     wear: [
+       {target: fold, kind: oxide, at: [-0.28,-0.33,0.79], radii: [0.27,0.36,0.14]},
+       {target: fold, kind: patina, at: [0.24,0.29,0.81], radii: [0.25,0.37,0.12]},
+       {target: fold, kind: grime, at: [.05,-0.42,.8], radii: [.54,.21,.12]},
+       {target: fold, kind: pitting, at: [.15,.14,.78], radii: [.31,.35,.09]}
+     ]}
+  - {id: actuator, type: motor, on: pump, at: [.45,.06], radius: .205, length: .59, paint: green, rot: 90}
+  - {id: tap, burnish: {wheel: {alloy: copper, strength: .48}}, type: handwheel, on: pump, at: [.51,-0.4], radius: .198,
+     wear: [
+       {target: wheel, kind: polish, at: [-0.13,-0.14,0.28], radii: [0.19,0.16,0.12]}
+     ]}
+  - {id: caution, type: box, on: pump, at: [.34,-0.58], size: [.9,.157,.055], paint: hazard}
+  - {id: vine, type: climber, on: pump, at: [-0.52,-0.68], width: .59, drop: .61, seed: 13, playback: ambient}
+  - {id: suction, collars: false, burnish: {pipe: {alloy: nickel, strength: .73}}, type: pipe, radius: .118, paint: iron, path: [[.21,-1.27,.69],[.21,-1.27,1.21],[.46,-1.27,1.21],[.73,-1.39,1.09],[1.13,-1.39,1.09]],
+     wear: [
+       {target: pipe, kind: grime, at: [.21,-0.76,.88], radii: [.25,.28,.19]},
+       {target: pipe, kind: pitting, at: [.51,-0.86,1.22], radii: [.23,.24,.24]}
+     ]}
+  - {id: recirc, collars: [1], burnish: {pipe: {alloy: nickel, strength: .73}}, type: pipe, radius: .123, bend: .175, path: [[1.87,-1.39,.89],[2.26,-1.39,.89],[2.26,-1.15,.89],[2.26,-0.91,1.23],[2.26,-0.52,1.23],[1.67,-0.28,1.04]]}
+  - {id: lift, collars: [2], burnish: {pipe: {alloy: bronze, strength: .94}}, type: pipe, radius: .15, bend: .21, unions: [{segment: 1, at: .47}], path: [[-1.03,-1.41,.32],[-1.99,-1.41,.32],[-1.99,-1.41,1.19],[-2.12,-0.16,1.19],[-1.41,.16,1.19]],
+     wear: [
+       {target: pipe, kind: oxide, at: [-1.99,-0.83,1.19], radii: [0.29,0.37,0.31]},
+       {target: pipe, kind: patina, at: [-1.99,0.41,1.19], radii: [0.23,0.47,0.31]},
+       {target: pipe, kind: grime, at: [-1.99,-0.96,.58], radii: [.29,.31,.21]},
+       {target: pipe, kind: pitting, at: [-1.99,-1.04,1.02], radii: [.26,.29,.32]}
+     ]}
+  - {id: wheel, burnish: {wheel: {alloy: bronze, strength: .54}}, type: handwheel, at: [-1.99,-1.26], z: 1.23, radius: .21,
+     wear: [
+       {target: wheel, kind: polish, at: [-0.11,-0.14,0.28], radii: [0.23,0.13,0.17]}
+     ]}
+  - {id: shrubs, type: garden, on: pool, at: [-0.96,-0.28], width: .27, size: .91, drop: 0, seed: 33, playback: ambient}
+
+  - {id: apron, type: climber, on: deck, at: [1.55,-1.275], width: .29, drop: .94, seed: 41, playback: ambient}
+  - {id: mulch, type: climber, on: shed, at: [-0.56,-0.72], width: .49, drop: .67, seed: 31, playback: ambient}
+  - {id: fernbed, type: garden, on: pool, at: [-0.96,.37], width: .36, size: 1.31, drop: .28, seed: 39, playback: ambient}
+  - {id: joint, type: pipe, radius: .083, paint: copper, path: [[.09,1.67,2.78],[.09,1.67,3.28],[.09,1.29,3.28],[.09,1.29,2.87]]}
+
+
+  # Root larger plants beside water, leaving access to handwheels and panels.
+  - {id: understory, type: fern, on: bed, at: [.64,-0.43], radius: .37, leaf: strap, fronds: 12, seed: 51, playback: ambient}
+  - {id: margin, type: fern, on: pool, at: [-0.99,-0.64], radius: .42, leaf: strap, fronds: 14, seed: 24, playback: ambient}
+  - {id: sprout, type: fern, on: pump, at: [.69,-0.31], radius: .31, leaf: strap, seed: 35, playback: ambient}
+  - {id: tuft, type: fern, on: deck, at: [-0.21,-0.28], radius: .31, seed: 22, playback: ambient}
+  - {id: cap, type: moss, on: head, at: [-0.12,.46], size: [.74,.24], seed: 12}
+  - {id: fissure, type: moss, on: head, at: [.02,.04], size: [.67,.115], seed: 7, rot: 85}
+  - {id: belt, type: moss, on: deck, at: [-1.31,-0.47], size: [1.37,.21], seed: 32, rot: 68}
+  - {id: lining, type: moss, on: pool, at: [-0.44,-0.77], size: [1.15,.17], seed: 27}
+  - {id: side, type: climber, on: deck, at: [-1.14,-1.27], width: .32, drop: .60, seed: 17, playback: ambient}
+  - {id: cascade-ivy, type: climber, on: head, at: [-0.42,-0.575], width: .30, drop: .69, seed: 38, playback: ambient}
+  - {id: corner, type: fern, on: head, at: [.55,-0.28], radius: .30, leaf: strap, seed: 63, playback: ambient}
+  - {id: ledge, type: fern, on: deck, at: [-0.69,.79], radius: .29, seed: 27, playback: ambient}
+  - {id: mantle, type: climber, on: footing, at: [.27,-0.9], width: .47, drop: .49, seed: 52, playback: ambient}
+
+
+
+  # Lights cast onto the structure only in the working night layer.
+  - {id: beacon, type: worklight, on: shed, at: [.66,-0.55], height: .49, reach: .25, watts: 90}
+  - {id: inspection, type: worklight, on: gantry, at: [.69,-0.69], height: .81, reach: .17, rot: -102, watts: 40}
+  - {id: rake, type: worklight, on: deck, at: [-0.33,.06], height: .37, reach: .22, rot: -63, watts: 16}
+  - {id: weir-light, type: worklight, on: deck.south, at: [-0.64,.025], height: .27, reach: .15, color: cool, watts: 58}

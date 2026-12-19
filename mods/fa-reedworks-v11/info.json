@@ -1,0 +1,11 @@
+{
+  "name": "fa-reedworks-v11",
+  "version": "0.1.0",
+  "title": "Reedworks XI",
+  "author": "factorio-art-style kit",
+  "factorio_version": "2.1",
+  "dependencies": [
+    "base >= 2.1"
+  ],
+  "description": "Reedworks XI: built from a factorio-art-style spec."
+}

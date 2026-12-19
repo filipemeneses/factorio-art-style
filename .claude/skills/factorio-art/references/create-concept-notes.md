@@ -5,6 +5,9 @@ service lights or mist. Pair with [From a single concept](../../../../docs/REFER
 linked section at a time (`python tools/section.py LINK`). Keep the baseline and say what still
 falls short when scores pass.
 
+- For pools, basins and falls, use [physical water](../../../../docs/REFERENCE.md#water-that-reads-as-water).
+  Lay vanilla `water` tiles beside the machine in the check scene and compare with
+  `tools/measure_water.py`: hue, contrast, fine detail and frame-to-frame change.
 - For damaged concrete, check the [chip placement guide](../../../../docs/REFERENCE.md#chipped-silhouettes-and-quieter-surfaces).
   Cut across a visible edge, omit seams that would bridge the gap and verify the
   silhouette in clay. Simplify repeated details before tuning texture damping.

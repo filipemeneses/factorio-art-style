@@ -201,6 +201,30 @@ Check the mist against both roof and terrain. Use local wind and vent height to 
 open space, then tune width and density. A small negative Z offset can close a gap
 as the first puff expands. Keep the idle probe away from moving leaves.
 
+## Water that reads as water
+
+Look at the settling bed first. In [Reedworks XI](../examples/reedworks-v11/reedworks.yaml)
+it is murky olive water with drifting scum, not a lawn, and the pool below it is blue-teal
+over a pebbled bed. The fall is a streaked sheet that whitens as it drops, and rings spread
+from where it lands.
+
+```yaml
+parts:
+  - {id: pool, type: cistern, on: footing, size: [2.18,1.66], surface: physical, playback: ambient}
+  - {id: spill, type: cascade, on: deck.top, into: pool, offset: .63, width: .81, surface: physical, playback: working}
+  - {id: bed, type: cistern, on: deck, size: [1.40,1.18], raw: true, surface: physical, playback: ambient}
+```
+
+`surface: physical` builds [physical water](SPEC.md#physical-water): transmissive, with
+looping waves in the mesh, absorption with depth and a visible bed. Put the pools in
+`ambient` so they keep moving when the machine stops, and the fall in `working`.
+Compare it with vanilla water in game, not only with the refinery: lay a patch of `water`
+tiles beside the subject in the check scene, as [XI's](../examples/reedworks-v11/check.lua)
+does. `tools/measure_water.py` measures colour, contrast, fine detail, ripple size and how
+much changes a frame, on boxes about each machine's centre (`--region`, as in
+`compare_highlights.py`) and on the patch (`--tiles`, in map tiles). Compare the numbers
+with the [measured targets](STYLE_GUIDE.md#water-measured).
+
 ## Chipped silhouettes and quieter surfaces
 
 Look at the unpainted model first. In [Reedworks X](../examples/reedworks-v10/reedworks.yaml),
@@ -408,9 +432,9 @@ The picture has five ambiguous pipes. The 5×5 design has two south-facing conne
 
 For a new concept, a useful prompt is “Read this image as a design reference. Explain what the machine does, flag impossible geometry, map regions to kit parts, and build and verify an animated Factorio entity. Keep the following constraints …”
 
-## Case study: Reedworks I–X
+## Case study: Reedworks I–XI
 
-Ten versions of one 5×5 water purifier, each built on the one before. Each version's guide is a section above.
+Eleven versions of one 5×5 water purifier, each built on the one before. Each version's guide is a section above.
 
 ![Reedworks I through X from left to right, captured in Factorio](../examples/reedworks-v10/ingame/v1-v2-v3-v4-v5-v6-v7-v8-v9-v10.gif)
 
@@ -464,6 +488,11 @@ and reduces the texture on broad surfaces. Look under the solar panels and along
 the roof in the [detail comparison](../examples/reedworks-v10/ingame/details.png).
 Compare [IX and X at gameplay zoom](../examples/reedworks-v10/ingame/gameplay.gif)
 or reuse the [casting and texture settings](#chipped-silhouettes-and-quieter-surfaces).
+
+[Reedworks XI](../examples/reedworks-v11/README.md) keeps X's model and replaces its painted
+water with physical water: a blue-teal pool over a pebbled bed, a murky settling bed and a
+streaked fall. Compare [X and XI at full size](../examples/reedworks-v11/ingame/v10-v11.gif)
+beside vanilla water, or reuse the [water parts](#water-that-reads-as-water).
 
 The [image workflow](#read-the-image-before-modeling) shows how to interpret a reference, place an outlet over a
 basin and [check motion in game](../examples/reedworks-v2/ingame/motion.txt). The [first](../examples/reedworks/score/scorecard.md)

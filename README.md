@@ -100,7 +100,7 @@ flags, icons, loop seams) and gives a fix for each issue ([LINT.md](docs/LINT.md
 |---|---|---|
 | Make | [WORKFLOW.md](docs/WORKFLOW.md) | The pipeline step by step, the Blender add-on, troubleshooting |
 | Make | [SPEC.md](docs/SPEC.md) | The spec format: placement, palette, every part, motions |
-| Make | [REFERENCE.md](docs/REFERENCE.md) | Reading a concept image; the Reedworks I–X case study |
+| Make | [REFERENCE.md](docs/REFERENCE.md) | Reading a concept image; the Reedworks I–XI case study |
 | Make | [CREATURES.md](docs/CREATURES.md), [RESOURCES.md](docs/RESOURCES.md) | Creatures and nests; ore, plate and molten metal |
 | Check | [LINT.md](docs/LINT.md) | Lint any mod's sprite definitions |
 | Check | [BENCHMARKS.md](docs/BENCHMARKS.md) | Benchmark scores and their history |

@@ -1,0 +1,252 @@
+{
+  "entity": "fa-reedworks-v11",
+  "kind": "building",
+  "tiles": [
+    5,
+    5
+  ],
+  "peers": [
+    "assembling-machine-1",
+    "assembling-machine-2",
+    "assembling-machine-3",
+    "chemical-plant",
+    "centrifuge",
+    "oil-refinery",
+    "stone-furnace",
+    "steel-furnace",
+    "electric-furnace",
+    "steam-engine",
+    "steam-turbine",
+    "boiler",
+    "heat-exchanger",
+    "lab",
+    "radar",
+    "roboport",
+    "beacon",
+    "electric-mining-drill",
+    "burner-mining-drill",
+    "pumpjack",
+    "nuclear-reactor",
+    "storage-tank",
+    "gun-turret",
+    "laser-turret",
+    "flamethrower-turret",
+    "artillery-turret"
+  ],
+  "closest": [
+    "boiler",
+    "steam-engine",
+    "roboport"
+  ],
+  "source": "Frame 0, direction 0 (assembling-machine)",
+  "game_version": "2.1.25",
+  "reference": "local",
+  "spec_tiles": [
+    5,
+    5
+  ],
+  "metrics_version": 2,
+  "band_profile": "range-v1",
+  "enabled": [
+    "base"
+  ],
+  "metrics": {
+    "value_mean": 0.33452191948890686,
+    "value_p95": 0.7607843279838562,
+    "value_p99": 0.9215686321258545,
+    "bright_pct": 2.5447611961121703,
+    "chroma": 13.805204888195552,
+    "warmth": 0.08812790364027023,
+    "detail": 0.0955314114689827,
+    "shape_contrast": 0.19757898151874542,
+    "mid_detail": 0.05784463882446289,
+    "fine_coarse": 0.5502634048461914,
+    "colour_grain": 4.5853142738342285,
+    "hard_edges": 4.3193999960732725,
+    "strong_pct": 9.746542567176737,
+    "cool_pct": 30.855287374454438,
+    "straight_pct": 18.056872037914694,
+    "outline_straight_pct": 31.514830508474578,
+    "pixels": 107515
+  },
+  "rule_measures": {
+    "light": 0.6776293449931675,
+    "light_halves": 0.0372491180896759,
+    "light_shading": 0.23806095123291016,
+    "light_runs": 0.17764124274253845,
+    "size": 0.990625,
+    "footprint": 0.328125,
+    "shadow_dx": 1.112637841033861,
+    "shadow_right": 2.4375,
+    "shadow_value": 0.0,
+    "shadow_alpha": 1.0
+  },
+  "rules": {
+    "light": {
+      "value": "+0.68",
+      "ok": true,
+      "target": "west-light index > 0"
+    },
+    "shadow_layer": {
+      "value": "yes",
+      "ok": true,
+      "target": "visible separate layer"
+    },
+    "shadow_east": {
+      "value": "+1.11 / +2.44 tiles",
+      "ok": true,
+      "target": "centre and right edge both >= +0.10 tiles"
+    },
+    "shadow_black": {
+      "value": "max 0.000",
+      "ok": true,
+      "target": "max RGB <= 3/255"
+    },
+    "shadow_solid": {
+      "value": "p90 1.00",
+      "ok": true,
+      "target": "alpha p90 >= 0.95"
+    },
+    "size": {
+      "value": "0.99 x",
+      "ok": true,
+      "target": "0.75 to 1.35 x width"
+    },
+    "footprint": {
+      "value": "+0.33 tiles",
+      "ok": true,
+      "target": "-0.80 to +0.45 tiles"
+    }
+  },
+  "bands": {
+    "mean brightness": [
+      0.21731306991372135,
+      0.3785210362931726,
+      true
+    ],
+    "bright end (p95)": [
+      0.5891774961734543,
+      0.9951362540935745,
+      true
+    ],
+    "highlights (p99)": [
+      0.7786217954885173,
+      1.0,
+      true
+    ],
+    "% pixels above 0.85": [
+      0.0,
+      11.859790859280007,
+      true
+    ],
+    "colour (chroma C*)": [
+      3.646511898208276,
+      23.05187987914609,
+      true
+    ],
+    "warmth (R-B)": [
+      0.01257227280427784,
+      0.21594400970945984,
+      true
+    ],
+    "fine detail": [
+      0.07475351577581875,
+      0.2076677080434371,
+      true
+    ],
+    "shape contrast @16px/tile": [
+      0.14894684010342019,
+      0.27344780809089286,
+      true
+    ],
+    "mid detail (2-4 px)": [
+      0.035830329300033506,
+      0.1066860341121083,
+      true
+    ],
+    "fine / coarse detail": [
+      0.3619303370600192,
+      1.1929626797551665,
+      true
+    ],
+    "colour grain": [
+      2.7373744260831794,
+      9.831178067965892,
+      true
+    ],
+    "% hard 1-px edges": [
+      0.9350964928186576,
+      14.252373905876738,
+      true
+    ],
+    "% strong colour (accents)": [
+      0.0,
+      28.314535960121532,
+      true
+    ],
+    "% cool colour": [
+      0.0,
+      58.23734066519094,
+      true
+    ],
+    "% straight lines": [
+      4.866645673276998,
+      38.437731706168044,
+      true
+    ],
+    "% straight outline": [
+      0.0,
+      55.049783905042,
+      true
+    ]
+  },
+  "palette_distance": 3.495140934479037,
+  "palette_band": [
+    0.0,
+    6.93340285930738,
+    2.5362485000593127
+  ],
+  "palette_ok": true,
+  "off": [],
+  "in_band": 17,
+  "of": 17,
+  "rules_failed": [],
+  "rules_untested": [],
+  "calibration": {
+    "counts": {
+      "assembling-machine-1": 0,
+      "assembling-machine-2": 0,
+      "assembling-machine-3": 1,
+      "chemical-plant": 1,
+      "centrifuge": 0,
+      "oil-refinery": 0,
+      "stone-furnace": 2,
+      "steel-furnace": 0,
+      "electric-furnace": 0,
+      "steam-engine": 0,
+      "steam-turbine": 0,
+      "boiler": 0,
+      "heat-exchanger": 1,
+      "lab": 0,
+      "radar": 0,
+      "roboport": 0,
+      "beacon": 0,
+      "electric-mining-drill": 0,
+      "burner-mining-drill": 0,
+      "pumpjack": 4,
+      "nuclear-reactor": 0,
+      "storage-tank": 0,
+      "gun-turret": 0,
+      "laser-turret": 4,
+      "flamethrower-turret": 0,
+      "artillery-turret": 0
+    },
+    "none": 0.7692307692307693,
+    "le1": 0.8846153846153846,
+    "le2": 0.9230769230769231,
+    "p90": 2,
+    "max": 4
+  },
+  "loops_close": true,
+  "errors": 0
+}
