@@ -32,6 +32,14 @@ oil refinery starters from 33-45 % straight lines to 25-32 (vanilla's median is 
 has too little room and stays at 36. `kit.py parts` lists every part type with its defaults,
 one line a type (`kit.py parts TYPE` for one in full).
 
+`--copy` also takes a `mining-drill`, `storage-tank`, `lab`, `beacon`, `solar-panel`,
+`accumulator` or `container`, and the mod writes that type's own picture fields (its
+`graphics_set`, `pictures`, `on_animation`...) and the peer's stats the starter lists under
+`prototype` (`mining_speed`, `researching_speed`, `module_slots`...). A drill gets four facings
+even without pipes, as the place it drops its output turns with it. Storage tanks, solar panels
+and containers show one still picture, the render's first frame, so their starter has no fan,
+and the tank ships without vanilla's fluid window. Any other type stops with the list of these.
+
 `kit.py look` prints a `form` line for each facing: % straight lines, % straight outline and the
 share of bare ground, against vanilla's range, with the fix for a number out of range. They are
 measured on the look finished as the packer finishes the sprite, so they read as `score.py`'s:

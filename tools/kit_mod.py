@@ -17,6 +17,57 @@ DEFAULT_COPY = {
     "vehicle": "car/car",
 }
 
+CRAFTING = ("assembling-machine", "furnace")
+
+# The prototype types a building can copy, and so ship as. facings: 4 for a type that always
+# turns (a drill's output turns with it), "pipes" for one that turns when it has pipe
+# connections, 1 for one with a single picture. fields: the peer's stats `kit.py new` copies into
+# the spec's prototype block, written back here. optional_fluid: fluid boxes the default
+# `fluid_boxes: none` removes; the others are the machine's job and stay.
+TYPES = {
+    "assembling-machine": {"facings": "pipes", "fields": ("crafting_categories", "crafting_speed"),
+                           "optional_fluid": ("fluid_boxes",)},
+    "furnace": {"facings": "pipes", "fields": ("crafting_categories", "crafting_speed"),
+                "optional_fluid": ("fluid_boxes",)},
+    "mining-drill": {"facings": 4, "fields": ("mining_speed", "resource_searching_radius"),
+                     "optional_fluid": ("input_fluid_box",)},
+    "storage-tank": {"facings": "pipes", "fields": (), "optional_fluid": ()},
+    "lab": {"facings": 1, "fields": ("researching_speed",), "optional_fluid": ()},
+    "beacon": {"facings": 1, "fields": ("distribution_effectivity", "supply_area_distance", "module_slots"),
+               "optional_fluid": ()},
+    "solar-panel": {"facings": 1, "fields": ("production",), "optional_fluid": ()},
+    "accumulator": {"facings": 1, "fields": (), "optional_fluid": ()},
+    "container": {"facings": 1, "fields": ("inventory_size",), "optional_fluid": ()},
+}
+# types whose prototype has no frozen picture (heating still applies)
+NO_FROZEN_PATCH = ("solar-panel", "accumulator", "container")
+# types that show one still picture: the first frame of the render
+STILL_TYPES = ("storage-tank", "solar-panel", "container")
+
+
+def copied(spec):
+    """(type, name) of the vanilla prototype the mod copies."""
+    proto = spec.get("prototype") or {}
+    ptype, _, pname = (proto.get("copy") or DEFAULT_COPY[spec.get("kind", "building")]).partition("/")
+    return ptype, pname
+
+
+def check_prototype(spec, mod=None, force=False):
+    """Stop, naming what works, when a building copies a type the mod writer cannot ship, or turns
+    a type that has a single picture. Call before rendering: `kit.py all` checks first. A mod whose
+    data.lua was written by hand (kit.py keeps it) passes: it sets its own graphics fields."""
+    if spec.get("kind", "building") != "building":
+        return
+    data = Path(mod) / "data.lua" if mod else None
+    if data and data.exists() and not force and not unedited(data):
+        return
+    ptype, pname = copied(spec)
+    if ptype not in TYPES:
+        raise SystemExit(f"prototype.copy: kit.py writes the graphics of {', '.join(TYPES)}, not {ptype} "
+                         f"({ptype}/{pname})")
+    if TYPES[ptype]["facings"] == 1 and spec.get("directions", 1) != 1:
+        raise SystemExit(f"a {ptype} has one picture for every facing: drop directions: {spec['directions']}")
+
 
 def lua(v, indent=""):
     if isinstance(v, bool):
@@ -74,16 +125,30 @@ def frozen_final_fixes(name, ptype, pname):
         "-- data-updates, after data.lua copied the prototype: carry them over to this entity.",
         f'local e = data.raw["{ptype}"]["{name}"]',
         f'local source = data.raw["{ptype}"]["{pname}"]',
-        "if e and source and e.fluid_boxes and source.fluid_boxes then",
+        "local function boxes(p)",
+        "  local out = {}",
+        "  for _, box in pairs(p.fluid_boxes or {}) do",
+        '    if type(box) == "table" then',
+        "      table.insert(out, box)",
+        "    end",
+        "  end",
+        '  for _, key in pairs({ "fluid_box", "input_fluid_box", "output_fluid_box" }) do',
+        "    if p[key] then",
+        "      table.insert(out, p[key])",
+        "    end",
+        "  end",
+        "  return out",
+        "end",
+        "if e and source then",
         "  local frozen",
-        "  for _, box in pairs(source.fluid_boxes) do",
-        '    if type(box) == "table" and box.pipe_covers_frozen then',
+        "  for _, box in pairs(boxes(source)) do",
+        "    if box.pipe_covers_frozen then",
         "      frozen = box.pipe_covers_frozen",
         "      break",
         "    end",
         "  end",
-        "  for _, box in pairs(e.fluid_boxes) do",
-        '    if type(box) == "table" and box.pipe_covers and not box.pipe_covers_frozen then',
+        "  for _, box in pairs(boxes(e)) do",
+        "    if box.pipe_covers and not box.pipe_covers_frozen then",
         "      box.pipe_covers_frozen = frozen",
         "    end",
         "  end",
@@ -146,10 +211,9 @@ def remnants_lua(spec):
     ]
 
 
-def four_way_graphics(spec):
-    """Lua that joins the four packed facings into the entity's graphics_set."""
-    name = spec["name"]
-    lines = [
+def facing_sets():
+    """Lua that gathers the four packed facings: locals animation, glow and frozen by facing."""
+    return [
         "-- one model per facing: the ground plan turns with the fluid connections",
         "local sets = { north = graphics }",
         'for _, way in pairs({ "east", "south", "west" }) do',
@@ -163,13 +227,110 @@ def four_way_graphics(spec):
         '    glow[way .. "_animation"] = set.working_visualisations[1].animation',
         "  end",
         "end",
+    ]
+
+
+def four_way_graphics(spec):
+    """Lua that joins the four packed facings into the entity's graphics_set."""
+    return facing_sets() + [
         "e.graphics_set = { animation = animation, working_visualisations = { glow } }",
         "if next(frozen) then",
         "  e.graphics_set.frozen_patch = frozen",
         "  e.graphics_set.reset_animation_when_frozen = true",
         "end",
     ]
-    return lines
+
+
+# The first frame of each layer, for the types whose pictures are still (Sprite, Sprite4Way)
+STILL = [
+    "-- the first frame of each layer: this type's picture stands still",
+    "local function still(animation)",
+    "  local layers = {}",
+    "  for i, layer in ipairs(animation.layers) do",
+    "    local s = table.deepcopy(layer)",
+    "    if s.filenames then",
+    "      s.filename = s.filenames[1]",
+    "    end",
+    "    s.filenames, s.lines_per_file, s.frame_count, s.repeat_count = nil, nil, nil, nil",
+    "    s.line_length, s.animation_speed, s.frames = nil, nil, nil",
+    "    layers[i] = s",
+    "  end",
+    "  return { layers = layers }",
+    "end",
+]
+# The animation with the working glow on top, for the pictures shown only while it works
+LIT = [
+    "-- the animation with its working glow on top, for the pictures shown while it works",
+    "local function lit(animation, visualisations)",
+    "  local layers = {}",
+    "  for _, layer in ipairs(animation.layers) do",
+    "    table.insert(layers, layer)",
+    "  end",
+    "  for _, v in ipairs(visualisations or {}) do",
+    "    if v.animation then",
+    "      table.insert(layers, v.animation)",
+    "    end",
+    "  end",
+    "  return { layers = layers }",
+    "end",
+]
+
+
+def type_graphics(spec, ptype):
+    """Lua that puts the packed graphics into the fields a non-crafting type draws: its
+    graphics_set, pictures, on and off animations... (TYPES). `graphics` is the north facing's,
+    or the only one."""
+    four = four_way(spec)
+    if ptype == "mining-drill":
+        lines = four_way_graphics(spec) if four else ["e.graphics_set = graphics"]
+        return lines + [
+            "e.graphics_set_flipped = nil",
+            "e.wet_mining_graphics_set = nil              -- mining with fluid shows graphics_set too",
+            "e.wet_mining_graphics_set_flipped = nil",
+        ]
+    if ptype == "storage-tank":
+        if four:
+            lines = STILL + facing_sets() + [
+                "local picture = {}",
+                "for way, a in pairs(animation) do",
+                "  picture[way] = still(a)",
+                "end",
+                "e.pictures = { picture = picture, frozen_patch = next(frozen) and frozen or nil }",
+            ]
+        else:
+            lines = STILL + ["e.pictures = { picture = still(graphics.animation), frozen_patch = graphics.frozen_patch }"]
+        return lines + ["e.window_bounding_box = { { 0, 0 }, { 0, 0 } }  -- no fluid window: the copied one "
+                        "is drawn for the other tank"]
+    if ptype == "lab":
+        return STILL + LIT + [
+            "e.on_animation = lit(graphics.animation, graphics.working_visualisations)",
+            "e.off_animation = still(graphics.animation)",
+            "e.frozen_patch = graphics.frozen_patch",
+        ]
+    if ptype == "beacon":
+        return [
+            "-- the body always, each working visualisation while it is powered",
+            'local list = { { render_layer = "object", always_draw = true, animation = graphics.animation } }',
+            "for _, v in ipairs(graphics.working_visualisations or {}) do",
+            '  table.insert(list, { render_layer = "object", always_draw = v.always_draw or false, '
+            "animation = v.animation })",
+            "end",
+            "e.graphics_set = { animation_list = list, frozen_patch = graphics.frozen_patch,",
+            "                   reset_animation_when_frozen = graphics.reset_animation_when_frozen }",
+            "e.animation = nil",
+            "e.base_picture = nil",
+        ]
+    if ptype == "solar-panel":
+        return STILL + ["e.picture = still(graphics.animation)", "e.overlay = nil"]
+    if ptype == "accumulator":
+        return STILL + LIT + [
+            "e.chargable_graphics.picture = still(graphics.animation)",
+            "e.chargable_graphics.charge_animation = lit(graphics.animation, graphics.working_visualisations)",
+            "e.chargable_graphics.discharge_animation = lit(graphics.animation, graphics.working_visualisations)",
+        ]
+    if ptype == "container":
+        return STILL + ["e.picture = still(graphics.animation)"]
+    raise ValueError(ptype)
 
 
 def write_mod(mod, mod_name, spec, report, force=False):
@@ -177,7 +338,8 @@ def write_mod(mod, mod_name, spec, report, force=False):
     name = spec["name"]
     kind = spec.get("kind", "building")
     proto = spec.get("prototype") or {}
-    ptype, _, pname = (proto.get("copy") or DEFAULT_COPY[kind]).partition("/")
+    check_prototype(spec, mod, force)
+    ptype, pname = copied(spec)
     title = spec.get("title") or name.replace("fa-", "").replace("-", " ").capitalize()
     mod.mkdir(parents=True, exist_ok=True)
     (mod / "locale" / "en").mkdir(parents=True, exist_ok=True)
@@ -224,7 +386,7 @@ def write_mod(mod, mod_name, spec, report, force=False):
         "e.fast_replaceable_group = nil",
     ]
     body = []
-    if kind == "building":
+    if kind == "building" and ptype in CRAFTING:
         cw, cd = W / 2 - 0.3, D / 2 - 0.3
         body += [
             f"e.collision_box = {{ {{ {-cw:g}, {-cd:g} }}, {{ {cw:g}, {cd:g} }} }}",
@@ -241,6 +403,21 @@ def write_mod(mod, mod_name, spec, report, force=False):
             body.append("e.water_reflection = nil")          # the copied one is the other building's
         if four_way(spec):
             body += four_way_graphics(spec)
+    elif kind == "building":
+        body += [
+            "-- the copied machine's margin between its collision box and its tile edges",
+            "local margin = math.ceil(e.collision_box[2][1] * 2 - 0.01) / 2 - e.collision_box[2][1]",
+            f"e.collision_box = {{ {{ {-W / 2:g} + margin, {-D / 2:g} + margin }}, "
+            f"{{ {W / 2:g} - margin, {D / 2:g} - margin }} }}",
+            f"e.selection_box = {{ {{ {-W / 2:g}, {-D / 2:g} }}, {{ {W / 2:g}, {D / 2:g} }} }}",
+        ]
+        body += [f"e.{k} = {lua(proto[k])}" for k in TYPES[ptype]["fields"] if k in proto]
+        body += ["e.water_reflection = nil                   -- the copied ones are the other building's",
+                 "e.integration_patch = nil"]
+        body += type_graphics(spec, ptype)
+        if heating and ptype in NO_FROZEN_PATCH:
+            print(f"mod: a {ptype} has no frozen picture: it gets heating_energy only")
+    if kind == "building":
         if has_remnants(spec):
             body += remnants_lua(spec)
         if heating:         # Space Age: freezes without heat, then shows graphics.frozen_patch
@@ -248,7 +425,10 @@ def write_mod(mod, mod_name, spec, report, force=False):
                      f'  e.heating_energy = "{heating}"',
                      "end"]
         if proto.get("fluid_boxes", "none") == "none":
-            body += ["e.fluid_boxes = nil", "e.fluid_boxes_off_when_no_fluid_recipe = nil"]
+            if ptype in CRAFTING:
+                body += ["e.fluid_boxes = nil", "e.fluid_boxes_off_when_no_fluid_recipe = nil"]
+            else:
+                body += [f"e.{k} = nil" for k in TYPES[ptype]["optional_fluid"]]
         # the render centre is the entity position, so the selection box top is at +D/2 on screen
         top = (report.get("screen_bounds") or {}).get("y", [0, 0])[1]
         ext = max(0.0, top - D / 2)

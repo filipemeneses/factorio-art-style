@@ -57,9 +57,9 @@ def connections(proto):
             continue
         for c in box.get("pipe_connections") or []:
             side = SIDES.get(c.get("direction"))
-            if side is None or c.get("connection_type", "normal") != "normal" or "position" not in c:
+            pos = c.get("position") or (c.get("positions") or [None])[0]     # positions: one per facing
+            if side is None or c.get("connection_type", "normal") != "normal" or pos is None:
                 continue
-            pos = c["position"]
             x, y = (pos["x"], pos["y"]) if isinstance(pos, dict) else pos
             offset = float(x) if side in ("north", "south") else -float(y)
             out.add((side, offset, c.get("flow_direction", "input-output")))

@@ -21,7 +21,8 @@ For an existing entity, start at the affected step and repeat downstream checks 
    glance and in rows, connections are clear and neighbours remain visible. Reserve brightness,
    height and movement for important features.
 2. For a building, start with `python tools/kit.py new SPEC --copy assembling-machine/PEER`
-   (or `furnace/PEER`): it writes the footprint, crafting fields, a `port` and a vessel over
+   (or `furnace`, `mining-drill`, `storage-tank`, `lab`, `beacon`, `solar-panel`, `accumulator`,
+   `container`): it writes the footprint, the peer's stats, a `port` and a vessel over
    each of the peer's pipe connections, and a body to replace, and it passes the build checks.
    Keep the ports and vessels; reshape the rest. For turrets and vehicles, copy
    `autocannon-turret/autocannon_turret.yaml` or `ore-hauler/ore_hauler.yaml`. Run

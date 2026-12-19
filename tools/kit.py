@@ -627,8 +627,10 @@ def main(argv=None):
     spec = load_spec(a.spec)
     if a.command == "verify":
         return cmd_verify(a, spec)
-    from kit_mod import four_way                          # noqa: E402
+    from kit_mod import check_prototype, four_way         # noqa: E402
     from rotations import DIRECTIONS, rotate_spec         # noqa: E402
+    if a.command in ("mod", "all") and a.mod:
+        check_prototype(spec, a.mod, a.force_mod)         # before the renders, not after them
     if not is_handmade(spec) and four_way(spec):
         if spec.get("assemblies"):
             sys.exit("angled assemblies need a single-facing building")

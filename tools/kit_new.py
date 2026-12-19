@@ -5,10 +5,13 @@ parts.DEFAULTS plus every key its builder reads (`p["key"]`, `p.get("key", defau
 first line of the builder's docstring. `parts TYPE` adds the notes from docs/SPEC.md.
 
 `new SPEC.yaml --copy TYPE/NAME` writes a building spec around a vanilla prototype: its footprint,
-crafting categories and speed, and for each of its pipe connections a `port` with a vessel
-standing over the stub, in all four facings. It starts from the kit's measured render settings,
-so `kit.py build` passes the style checks (tools/style_checks.py) from the first run. It is a
-skeleton to reshape, not a design: keep the ports and the vessels over them, and replace the rest.
+the stats the mod writes back (crafting categories and speed, a drill's mining speed, a lab's
+research speed...), and for each of its pipe connections a `port` with a vessel standing over the
+stub, in all four facings. TYPE is one the mod writer ships (kit_mod.TYPES): crafting machines,
+mining drills, storage tanks, labs, beacons, solar panels, accumulators and containers. It starts
+from the kit's measured render settings, so `kit.py build` passes the style checks
+(tools/style_checks.py) from the first run. It is a skeleton to reshape, not a design: keep the
+ports and the vessels over them, and replace the rest.
 """
 
 import ast
@@ -230,17 +233,22 @@ def _part(d):
     return "  - {" + ", ".join(f"{k}: {_yaml(v)}" for k, v in d.items()) + "}"
 
 
-def starter(name, title, copy, tiles, connections=(), crafting=None):
+def starter(name, title, copy, tiles, connections=(), fields=None, *, four=None, still=False, notes=()):
     """The YAML text of a starter spec. connections: [(side, offset, flow)] from the prototype
-    (tools/style_checks.connections); crafting: {crafting_categories, crafting_speed} to keep."""
+    (tools/style_checks.connections); fields: the prototype's stats to keep, {key: value}
+    (crafting_categories, crafting_speed, mining_speed...). four: one model per facing (default:
+    with connections). still: the type shows one still picture, so the starter has no fan.
+    notes: comment lines about the type."""
     W, D = tiles
     s = _clamp(min(W, D) / 5, 0.7, 1.2)                 # height scale: a 3x3 is lower than a 5x5
-    four = bool(connections)
+    ports = bool(connections)
+    four = ports if four is None else four
     lines = [
         f"# {title}: a starter from `kit.py new`, around {copy}. Reshape it: keep each port and",
         "# the vessel over it (the game's pipe runs in under it), replace the body, add parts",
         "# (`kit.py parts` lists them). Positions are [x east, n north] in tiles on the game's grid,",
         f"# from -{W / 2:g} to {W / 2:g} across and -{D / 2:g} to {D / 2:g} north; heights and sizes are metres.",
+        *(f"# {n}" for n in notes),
         "#",
         "#   python tools/kit.py look   THIS.yaml --blockout    # grey model, every facing",
         "#   python tools/kit.py all    THIS.yaml --mod mods/NAME",
@@ -252,18 +260,19 @@ def starter(name, title, copy, tiles, connections=(), crafting=None):
         "layout: tiles",
     ]
     if four:
-        lines.append("directions: 4                  # one model per facing: the connections turn with it")
+        lines.append("directions: 4                  # one model per facing: "
+                     + ("the connections turn with it" if ports else "it turns in the game"))
     lines += ["loop: 32", "animation_speed: 0.5",
               "palette: {paint: green, light: cream, accent: red, frame: iron, metal: steel, deck: steel}",
               "prototype:", f"  copy: {copy}"]
-    for k in ("crafting_categories", "crafting_speed"):
-        if crafting and crafting.get(k) is not None:
-            lines.append(f"  {k}: {_yaml(crafting[k])}")
-    if four:
+    for k, v in (fields or {}).items():
+        if v is not None:
+            lines.append(f"  {k}: {_yaml(v)}")
+    if ports:
         lines.append("  fluid_boxes: keep")
     lines += ["", "parts:"]
     vessels = []
-    if four:
+    if ports:
         lines.append("  # the copied prototype's pipe connections, and a vessel over each (about 0.3 tiles in)")
         counts = {}
         for side, off, flow in connections:
@@ -303,7 +312,10 @@ def starter(name, title, copy, tiles, connections=(), crafting=None):
     # body would leave the east and west facings bare (one facing fills the rectangle)
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
     if four:
-        bw = bd = round(min(max(x1 - x0, y1 - y0), W - 0.4, D - 0.4), 2)
+        # a quarter turn makes an offset north one east: ports on three sides push the body off
+        # centre, and it must still fit across in every facing (0.15 m spare for its leaning walls)
+        off = max(abs(cx), abs(tile_n(cy, D)))
+        bw = bd = round(min(max(x1 - x0, y1 - y0), W - 0.4, D - 0.4, min(W, D) - 0.3 - 2 * off), 2)
     else:
         bw, bd = round(x1 - x0, 2), round(y1 - y0, 2)
     L = min(bw, bd)
@@ -313,7 +325,7 @@ def starter(name, title, copy, tiles, connections=(), crafting=None):
     # upright boxes and 25-32 with these (vanilla's grey-model median is 25)
     lines += ["", "  # the body: replace it with the machine's own forms (vanilla packs round, stacked shapes).",
               "  # A low base between the vessels, a smaller house on it turned off the grid, a drum beside",
-              "  # the house, a fan on its roof",
+              "  # the house" + ("" if still else ", a fan on its roof"),
               _part({"id": "body", "type": "housing", "at": [round(cx, 2), round(tile_n(cy, D), 2)],
                      "size": [bw, bd, round(max(0.5, 0.6 * s), 2)], "corner": round(min(0.6, L / 4), 2),
                      "batter": 0.08, "roof": "flat", "greebles": 3}),
@@ -322,10 +334,24 @@ def starter(name, title, copy, tiles, connections=(), crafting=None):
                      "rot": 25, "mask": True}),
               _part({"id": "drum", "type": "tank", "on": "body.top", "at": [round(-0.3 * L, 2), round(-0.05 * L, 2)],
                      "radius": round(_clamp(0.17 * L, 0.25, 0.7), 2), "height": round(1.3 * s, 2), "bands": 3}),
-              _part({"id": "fan", "type": "fan", "on": "house.top", "radius": round(_clamp(0.18 * up, 0.18, 0.5), 2),
-                     "blades": 6, "turns": 1}),
+              *([] if still else [_part({"id": "fan", "type": "fan", "on": "house.top",
+                                         "radius": round(_clamp(0.18 * up, 0.18, 0.5), 2), "blades": 6, "turns": 1})]),
               _part({"id": "status", "type": "lamp", "on": "drum.top", "color": "green"})]
     return "\n".join(lines) + "\n"
+
+
+def type_notes(ptype, proto):
+    """Comment lines for the starter about what the copied type shows in the game."""
+    import kit_mod                                   # noqa: E402
+    notes = []
+    if ptype == "mining-drill" and proto and proto.get("vector_to_place_result"):
+        x, y = proto["vector_to_place_result"]
+        notes.append(f"It drops what it mines at [{x + 0.0:g}, {-y + 0.0:g}] (north facing): give it a chute there.")
+    if ptype in kit_mod.STILL_TYPES:
+        notes.append(f"A {ptype} shows one still picture (the first frame): moving parts stand still.")
+    if ptype == "storage-tank":
+        notes.append("The mod ships it without the fluid window vanilla's tank has.")
+    return notes
 
 
 def new_spec(path, copy, *, title=None, tiles=None, game=None, force=False):
@@ -335,10 +361,11 @@ def new_spec(path, copy, *, title=None, tiles=None, game=None, force=False):
     path = Path(path)
     if path.exists() and not force:
         raise SystemExit(f"{path} exists: pass --force to overwrite it")
+    import kit_mod                                   # noqa: E402
     ptype = copy.partition("/")[0]
-    if ptype not in ("assembling-machine", "furnace"):
-        raise SystemExit(f"new: --copy must be an assembling-machine or furnace (the kit's mod writer sets "
-                         f"crafting fields), not {ptype}")
+    if ptype not in kit_mod.TYPES:
+        raise SystemExit(f"new: --copy TYPE/NAME takes a type the kit's mod writer ships: "
+                         f"{', '.join(kit_mod.TYPES)}; not {ptype}")
     proto = game(copy) if game else None
     if proto is None and not tiles:
         raise SystemExit(f"new: no game data for {copy}: pass --tiles WxD (and add ports by hand)")
@@ -348,9 +375,12 @@ def new_spec(path, copy, *, title=None, tiles=None, game=None, force=False):
     stem = path.stem.replace("_", "-")
     name = stem if stem.startswith("fa-") else f"fa-{stem}"
     title = title or stem.replace("-", " ").capitalize()
-    conns = style_checks.connections(proto) if proto else []
-    crafting = {k: proto.get(k) for k in ("crafting_categories", "crafting_speed")} if proto else None
-    text = starter(name, title, copy, tiles, conns, crafting)
+    conns = [(sd, off + 0.0, flow) for sd, off, flow in style_checks.connections(proto)] if proto else []
+    fields = {k: proto.get(k) for k in kit_mod.TYPES[ptype]["fields"]} if proto else None
+    facings = kit_mod.TYPES[ptype]["facings"]
+    four = facings == 4 or (facings == "pipes" and bool(conns))
+    text = starter(name, title, copy, tiles, conns, fields, four=four, still=ptype in kit_mod.STILL_TYPES,
+                   notes=type_notes(ptype, proto))
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
     return text
