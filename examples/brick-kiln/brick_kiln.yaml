@@ -78,14 +78,19 @@ parts:
   # put the fire at the front. The two in front have fire holes near the stone furnace's in size,
   # so their animated flame (furnace_mouth, fakit/fire.py) reads at the game's zoom. They sit
   # 7.5 cm further in than the back pair, to keep the mouths' lintels in the footprint, and each
-  # mouth sits on its housing's front face.
+  # mouth sits on its housing's front face. Their iron frames are heat-tinted round the fire and
+  # their lintels sooted (heat).
   - {id: firebox_se, type: box, at: [0.605, -0.718], rot: 45, size: [0.6, 0.3, 0.56], paint: "@paint", batter: 0.04}
   - {id: firebox_sw, type: box, at: [-0.605, -0.718], rot: -45, size: [0.6, 0.3, 0.56], paint: "@paint", batter: 0.04}
   - {id: firebox_ne, type: box, at: [0.658, 0.175], rot: 135, size: [0.6, 0.3, 0.56], paint: "@paint", batter: 0.04}
   - {id: firebox_nw, type: box, at: [-0.658, 0.175], rot: -135, size: [0.6, 0.3, 0.56], paint: "@paint", batter: 0.04}
-  - {id: fire_e, type: furnace_mouth, at: [0.711, -0.793], rot: 45, size: [0.3, 0.24], z: 0.03, paint: "@frame"}
-  - {id: fire_w, type: furnace_mouth, at: [-0.711, -0.793], rot: -45, size: [0.3, 0.24], z: 0.03, paint: "@frame"}
+  - {id: fire_e, type: furnace_mouth, at: [0.711, -0.793], rot: 45, size: [0.3, 0.24], z: 0.03, paint: "@frame",
+     heat: true}
+  - {id: fire_w, type: furnace_mouth, at: [-0.711, -0.793], rot: -45, size: [0.3, 0.24], z: 0.03, paint: "@frame",
+     heat: true}
 
-  # the stack in the back corner, on a square brick base: the stone furnace's smoke rises from its top
+  # the stack in the back corner, on a square brick base: the stone furnace's smoke rises from its top.
+  # Hot: its iron foot tempered and its mouth sooted (heat), as the stone furnace's mouth is black
   - {id: stack_base, type: box, at: [0.6, 0.66], size: [0.6, 0.6, 0.55], paint: "@paint", corner: 0.06, batter: 0.03}
-  - {id: stack, type: chimney, on: stack_base.top, radius: 0.17, height: 1.15, bands: 0, cap: true, paint: "@paint"}
+  - {id: stack, type: chimney, on: stack_base.top, radius: 0.17, height: 1.15, bands: 0, cap: true, paint: "@paint",
+     heat: true}

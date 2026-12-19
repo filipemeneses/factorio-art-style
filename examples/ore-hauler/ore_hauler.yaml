@@ -22,7 +22,7 @@ directions: 64
 loop: 1
 palette: {paint: steel, light: cream, accent: red, frame: iron, metal: steel}
 prototype: {copy: car/car}
-render: {samples: 64}
+render: {weathering: {variety: 0}, samples: 64}
 pack: {highlights: 1.6}        # its only bright parts are a small bare-steel roof and bumper
 
 parts:

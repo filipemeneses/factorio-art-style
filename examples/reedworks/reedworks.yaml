@@ -12,7 +12,7 @@ prototype:
   copy: assembling-machine/oil-refinery
   fluid_boxes: keep
   crafting_speed: 1
-render: {exposure: -0.2, samples: 16, supersample: 1}
+render: {weathering: {variety: 0}, exposure: -0.2, samples: 16, supersample: 1}
 
 # Normalized regions in the original 1120 x 922 concept. Paint swatches are sRGB.
 reference:

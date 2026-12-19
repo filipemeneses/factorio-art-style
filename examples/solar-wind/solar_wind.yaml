@@ -25,7 +25,7 @@ render:
   samples: 64
   supersample: 2
   exposure: 0.08
-  weathering: {chips: 0.55, streaks: 0.22, grain: 0.06, hue: 0.10, dust: 0.42, stains: 0.24, rust_tones: 0.35}
+  weathering: {variety: 0, chips: 0.55, streaks: 0.22, grain: 0.06, hue: 0.10, dust: 0.42, stains: 0.24, rust_tones: 0.35}
 pack: {highlights: 0.30, edges: 0.04, cavity: 0.50, clarity: 0.10, masks: image}
 reference:
   regions:

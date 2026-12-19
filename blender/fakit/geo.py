@@ -5,6 +5,7 @@ All objects of a part are parented to the part's root empty, which sits at the o
 part is built and is moved into place afterwards by the compiler.
 """
 import math
+import zlib
 
 import bmesh
 import bpy
@@ -247,6 +248,13 @@ def add_solidify(obj, thickness, offset=-1.0):
     return obj
 
 
+def part_tone(part_id):
+    """(value, warmth, 0), each in -1..1 and fixed per part id: the per-part tone jitter of the kit's
+    materials (WEATHERING part_tone in factorio_rig.py) reads it as the object attribute `fa_tone`."""
+    h = zlib.crc32(str(part_id).encode("utf-8"))
+    return ((h & 0xFFFF) / 32767.5 - 1.0, (h >> 16) / 32767.5 - 1.0, 0.0)
+
+
 AXIS_ROT = {"z": (0.0, 0.0, 0.0), "y": (math.pi / 2, 0.0, 0.0), "x": (0.0, math.pi / 2, 0.0)}
 
 
@@ -265,6 +273,7 @@ class Builder:
     # -- core --------------------------------------------------------------------------------
     def add(self, name, data, mat=None, loc=(0, 0, 0), rot=(0, 0, 0), parent=None, bevel=0.0):
         o = bpy.data.objects.new(f"{self.part_id}/{name}", data)
+        o["fa_tone"] = part_tone(self.part_id)
         self.coll.objects.link(o)
         o.location = loc
         o.rotation_euler = Euler(rot, "XYZ")

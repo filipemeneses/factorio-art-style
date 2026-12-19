@@ -13,7 +13,7 @@ loop: 48
 animation_speed: 0.4
 keywords: [industrial, hydro, water, power]
 palette: {paint: steel, light: cream, accent: red, frame: iron, metal: steel}
-render: {exposure: -0.2, samples: 64}
+render: {weathering: {variety: 0}, exposure: -0.2, samples: 64}
 
 parts:
   - {id: pad, type: plinth, height: 0.16, paint: "@frame"}
