@@ -331,6 +331,12 @@ or `box` (`size: [w, d, h]`). `spin: {axis, turns, symmetry, pivot}` animates it
 spins about the middle of the mesh, as a wheel standing on its edge needs, instead of its foot. Image-to-3D models such
 as **TRELLIS** or **Hunyuan3D** produce usable parts this way: generate **one part per mesh** (a
 crusher head, a bin, a pump), not the whole building, and assemble them with kit parts.
+`python tools/mesh_from_image.py PICTURE --out meshes/PART.glb` makes one with Hunyuan3D-2 on a
+local ComfyUI (`--comfy` or `FA_COMFY_URL`). It cuts the part out (`--crop` takes it from a
+concept), drops floating specks, decimates to `--faces` (40000, about 1 MB), turns the picture's
+front south (-y), scales the largest side to 1 and prints the line to paste. A part drawn from a
+3/4 view comes out squared up, its nearest face south: `orient` in 90 degree steps shows another.
+Given the raw GLB it keeps in `build/meshes/`, it cleans again without the GPU.
 
 ### Turrets and vehicles
 

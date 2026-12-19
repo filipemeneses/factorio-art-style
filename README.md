@@ -179,7 +179,8 @@ python -m venv .venv; .venv\Scripts\python -m pip install -r requirements.txt
 
 `look` writes a quick PNG to check before the full render. `all` renders, packs and writes the mod. Set `BLENDER_EXE` if Blender is not on PATH.
 
-Image-to-3D models such as TRELLIS can supply single parts (`type: mesh`), and a Gemini image
+Image-to-3D models such as Hunyuan3D-2 can supply single parts (`type: mesh`, made by
+[tools/mesh_from_image.py](tools/mesh_from_image.py) on a local ComfyUI), and a Gemini image
 model can paint over the still layer ([WORKFLOW.md](docs/WORKFLOW.md#automated-paint-over-with-gemini)).
 Both are optional; everything else runs offline.
 

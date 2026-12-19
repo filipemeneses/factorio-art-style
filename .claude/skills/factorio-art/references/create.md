@@ -84,7 +84,10 @@ Use the YAML path for `SPEC`, the mod folder for `MOD` and the example folder fo
    rendering facings in parallel gains little.
    For optional paint-over, run `python tools/paintover.py EXAMPLE/build/renders` and repack
    the `-painted` folder per [WORKFLOW](../../../../docs/WORKFLOW.md). For image-to-3D imports
-   generate individual parts only and use `type: mesh`.
+   generate individual parts only:
+   `python tools/mesh_from_image.py PART.png --out EXAMPLE/meshes/PART.glb` (`--crop X0,Y0,X1,Y1`
+   takes the part from a concept) runs Hunyuan3D-2 on a local ComfyUI, cleans the mesh, turns the
+   picture's front south and prints the `type: mesh` line to paste.
 4. Run `python tools/kit.py verify SPEC --mod MOD`. It runs lint, the score and the in-game
    check beside the peer (the prototype the mod copies; `--peer` changes it, and `setup.lua`
    next to the spec is used), then prints what to fix and the pictures to open:
